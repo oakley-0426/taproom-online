@@ -1,3 +1,4 @@
+import {sourceMarkedPaid} from './booking-lines';
 import {randomUUID} from 'node:crypto';
 import {identity,normalizeSettlementProof} from './supplier-settlement-db';
 import {requestBody,bookingError} from './booking-request';
@@ -71,6 +72,7 @@ export async function recordBookingPayment(request:Request){
     if(!Number.isSafeInteger(amount)||amount<1||amount>line.amountCents-line.paidCents||!Number.isSafeInteger(settled)||settled<0||settled>line.quantity-line.settled)fail('实付或结清桶数超过本张单的剩余额度');
     if((amount===line.amountCents-line.paidCents)!==(settled===line.quantity-line.settled))fail('请核对结清桶数与本张单剩余款项；订金可填零桶');
     const p=state.purchases.find(p=>p.id===a.purchaseId);if(!p||p.supplierId!==doc.supplierId)fail('原订购行或供应商已变化',409);
+    if(sourceMarkedPaid(p.booking))fail('源表已标记付款，请核对原实付凭证，不能重复登记实付',409);
     const totals=invoiceTotals(related,p.id);
     if(p.booking){
       if(totals.quantity>p.count-p.booking.cancelled)fail('匹配数量超过原订余量',409);

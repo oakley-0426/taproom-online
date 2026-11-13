@@ -1,3 +1,4 @@
+import {sourceMarkedPaid} from './booking-lines';
 import {approvalAttachmentName,validateApprovalAttachment} from './feishu-approval-download';
 import {FeishuApprovalError} from './feishu-approval-client';
 import {createHash,randomUUID} from 'node:crypto';
@@ -108,6 +109,7 @@ async function validateAllocations(db:Db,session:ClientSession,doc:BookingInvoic
   const sums=invoiceTotals(rows),ids=[...sums.keys()];
   const purchases=await db.collection('purchases').find({id:{$in:ids}},{session}).toArray();
   if(purchases.length!==ids.length||purchases.some(p=>p.supplierId!==doc.supplierId))invoiceFail('只能匹配所选供应商的具体订购明细',409);
+  if(purchases.some(p=>sourceMarkedPaid(p.booking)))invoiceFail('源表已标记付款，请核对原实付凭证，不能重复匹配付款申请',409);
   const byId=new Map(purchases.map(p=>[p.id,p]));
   for(const row of rows)if(row.confirmAlias){
     const targets=row.allocations.map(a=>byId.get(a.purchaseId));

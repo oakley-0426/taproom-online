@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import {initial,command,validate} from '../lib/domain';
-import {purchaseOrders} from '../lib/purchase-orders';
+import {arrivalRangeLabel,purchaseOrders} from '../lib/purchase-orders';
+assert.equal(arrivalRangeLabel('2027-02~2027-03'),'2027年2月至3月（具体日期待定）');
+assert.equal(arrivalRangeLabel('2026-12~2027-01'),'2026年12月至2027年1月（具体日期待定）');
+for(const invalid of [undefined,null,{},'','2027-00~2027-03','2027-02~2027-13','2027-03~2027-02','2027-02~2027-02','0000-02~2027-03','2027-2~2027-3','2027-02~2027-03\n'])assert.equal(arrivalRangeLabel(invalid),'');
 import {purchaseOrderReference} from '../lib/procurement';
 const actor={id:'admin',name:'合成管理员'},input={beerId:'fixed-normal',supplierId:'s',supplierName:'合成供应商',supplierVersion:1,defaultSettlementTerms:'monthly',settlementTerms:'monthly',logistics:'reserved',liters:20,count:2,purchasePrice:'1000'};
 let state=initial('admin');

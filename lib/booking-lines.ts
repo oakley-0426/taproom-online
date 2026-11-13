@@ -3,8 +3,12 @@ import {optionalCalendarDate,purchaseAmountCents,purchasePaymentProgress,type Pu
 export type BookingEvent={kind:'reschedule'|'cancel'|'payment';at:string;by:string;reason:string;quantity:number;from?:string;to?:string;received?:number;amountCents?:number;invoiceId?:string};
 export type BookingPlan={
   orderDate:string;orderNote:string;originalArrival:string;expectedArrival:string;labelPrice:string;originalQuantity:number;
+  sourceKind?:'seasonal-workbook';sourceHash?:string;sourceRow?:number;sourcePaymentStatus?:string;sourceQuotedPrice?:string;sourceArrivalRange?:string;
   cancelled:number;settled:number;history:BookingEvent[];checkedQuantity?:number;checkedCents?:number;
 };
+export function sourceMarkedPaid(booking:Pick<BookingPlan,'sourceKind'|'sourcePaymentStatus'>|undefined){
+  return booking?.sourceKind==='seasonal-workbook'&&booking.sourcePaymentStatus==='已付款';
+}
 export function arrivalPeriod(value:unknown){
   if(typeof value==='string'&&/^\d{4}-(0[1-9]|1[0-2])$/.test(value))return value;
   const date=optionalCalendarDate(value,'预计到货时间');
@@ -42,8 +46,8 @@ export function bookingProjection(p:Purchase){
     }
   }
   add(expectedArrival,remaining,active-previousReceipts);
-  return {supplierId:p.supplierId,supplierName:p.supplierName,orderDate:b?.orderDate||p.createdAt.slice(0,10),orderNote:b?.orderNote||'',
-    createdAt:p.createdAt,createdBy:p.createdBy,expectedArrival,originalArrival:b?.originalArrival||'',labelPrice:b?.labelPrice||'',
+  return {supplierId:p.supplierId,supplierName:p.supplierName,orderDate:b?.sourceKind==='seasonal-workbook'?b.orderDate:b?.orderDate||p.createdAt.slice(0,10),orderNote:b?.orderNote||'',
+    createdAt:p.createdAt,createdBy:p.createdBy==='seasonal-workbook-import'?'季节预订表导入':p.createdBy,sourcePaidAmountUnknown:sourceMarkedPaid(b)&&money.paidCents===null,expectedArrival,originalArrival:b?.originalArrival||'',labelPrice:b?.labelPrice||'',
     ordered:p.count,received,cancelled,remaining,settled,paidCents:money.paidCents,estimateCents:amount(unsettled),
     actualBalanceCents:null as number|null,checkedAmountCents:null as number|null,approvals:[] as {id:string;status:string}[],originalEstimateCents:amount(p.count),calendar,history:b?.history||[],complete:remaining===0&&unsettled===0,planned:!!b};
 }

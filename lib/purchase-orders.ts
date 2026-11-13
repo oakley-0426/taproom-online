@@ -3,6 +3,14 @@ import {bookingProjection} from './booking-lines';
 export type PurchaseOrderLine=ReturnType<typeof bookingProjection>&{lineId:string;purchaseId:string;beerId:string;beerName:string;liters:number;ordered:number;received:number;purchaseCost:string};
 export type PurchaseOrderGroup={id:string;number:string;source:'explicit'|'image-import'|'legacy-single';purchaseIds:string[];lines:PurchaseOrderLine[]};
 export type PurchaseOrderImport={id:string;name?:string;registration?:{purchaseIds:string[]}|null;registered?:{purchaseIds:string[]}|null};
+export function arrivalRangeLabel(value:unknown):string{
+ if(typeof value!=='string'||value.length!==15)return '';
+ const match=/^(\d{4})-(0[1-9]|1[0-2])~(\d{4})-(0[1-9]|1[0-2])$/.exec(value);
+ if(!match||match[1]==='0000'||match[3]==='0000'||value.slice(0,7)>=value.slice(8))return '';
+ const [,startYear,startMonth,endYear,endMonth]=match;
+ const end=startYear===endYear?'':endYear+'年';
+ return startYear+'年'+Number(startMonth)+'月至'+end+Number(endMonth)+'月（具体日期待定）';
+}
 /** Only persisted references establish a common order. Similar names, costs, dates and image hashes never do. */
 export function purchaseOrders(state:Pick<Store,'purchases'|'beers'>,{imports=[]}:{imports?:PurchaseOrderImport[]}={}):PurchaseOrderGroup[]{
  const imported=new Map<string,PurchaseOrderImport>();
@@ -15,7 +23,7 @@ export function purchaseOrders(state:Pick<Store,'purchases'|'beers'>,{imports=[]
   const lineId=purchase.orderRef?.lineId||purchase.id;
   if(group.lines.some(line=>line.lineId===lineId))throw Error('同一订购单的明细编号重复，请人工核查');
   const progress=bookingProjection(purchase);
-  group.purchaseIds.push(purchase.id);group.lines.push({lineId,purchaseId:purchase.id,beerId:purchase.beerId,beerName:state.beers.find(beer=>beer.id===purchase.beerId)?.name||purchase.sourceItem?.beerName||'酒款资料受权限限制',liters:purchase.liters,...progress,purchaseCost:purchase.purchasePrice});orders.set(id,group);
+  group.purchaseIds.push(purchase.id);group.lines.push({lineId,purchaseId:purchase.id,beerId:purchase.beerId,beerName:state.beers.find(beer=>beer.id===purchase.beerId)?.name||purchase.sourceItem?.beerName||'酒款资料受权限限制',liters:purchase.liters,...progress,purchaseCost:purchase.booking?.sourceKind==='seasonal-workbook'&&purchase.booking.sourceQuotedPrice!==undefined?purchase.booking.sourceQuotedPrice:purchase.purchasePrice});orders.set(id,group);
  }
  return [...orders.values()];
 }

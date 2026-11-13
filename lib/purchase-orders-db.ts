@@ -7,7 +7,7 @@ import {newBooking} from './booking-lines';
 import {command} from './domain';
 import {authorizeCommit,audit,requirePermissions,type AuthorizedActor} from './authorization';
 import {bindConfirmedPurchaseSupply,resolvePurchaseSupplier,verifyPurchaseSupplier} from './procurement-db';
-import {purchaseOrders,type PurchaseOrderImport} from './purchase-orders';
+import {arrivalRangeLabel,purchaseOrders,type PurchaseOrderImport} from './purchase-orders';
 import {requiredCommandPermissions,type Permission} from './permissions';
 import {purchaseCorrection,purchaseCorrectionKeys} from './purchase-correction';
 import {preparePurchaseMasterDrafts} from './purchase-master-data';
@@ -16,12 +16,34 @@ import type {AssistantSupplier} from './system-assistant-tools';
 export const orderReadPermissions:Permission[]=['purchase.view','beer.view','supplier.view'];
 export const orderWritePermissions:Permission[]=[...orderReadPermissions,'purchase.edit'];
 export class PurchaseOrderConflict extends Error{}
+export type PendingReservation={
+ id:string;beerName:string;supplierName:string;quantity:number;arrivalNote:string;orderNote:string;expectedArrival:string;arrivalRange?:string;
+};
 export async function readPurchaseOrders(user:AuthorizedActor){
  requirePermissions(user,orderReadPermissions);
- const snapshot=await readStoreWithRelated(user.id,async(db,session)=>{
+ const snapshot=await readStoreWithRelated(user.id,async(db,session,{state})=>{
   const rows=await db.collection('purchase_import_sources').find({'registered.purchaseIds':{$exists:true}},{session,projection:{_id:1,name:1,'registered.purchaseIds':1}}).toArray();
   const invoices=await db.collection<InvoiceLedger>('booking_payment_invoices').find({status:{$ne:'draft'}},{session,projection:{rows:1,status:1,payments:1}}).toArray();
-  return {invoices,imports:rows.map(row=>({id:String(row._id),name:String(row.name),registered:row.registered})) as PurchaseOrderImport[]};
+  const reserved=await db.collection('catalog_research').aggregate<PendingReservation&{sourceHash:string;sourceRow:number}>([
+   {$match:{'seasonalReservation.status':'pending','seasonalReservation.quantity':1}},
+   {$sort:{'seasonalReservation.sourceHash':1,'seasonalReservation.row':1,_id:1}},
+   {$project:{_id:0,id:{$toString:'$_id'},beerName:{$arrayElemAt:['$values',0]},supplierName:{$arrayElemAt:['$values',9]},
+    quantity:'$seasonalReservation.quantity',sourceHash:'$seasonalReservation.sourceHash',sourceRow:'$seasonalReservation.row',
+    arrivalNote:'$seasonalReservation.arrivalNote',arrivalRange:'$seasonalReservation.arrivalRange',orderNote:'$seasonalReservation.orderNote',expectedArrival:'$seasonalReservation.expectedArrival'}}
+  ],{session}).toArray();
+  const sourceKeys=new Set(state.purchases.filter(p=>p.booking?.sourceHash&&p.booking.sourceRow).map(p=>p.booking!.sourceHash+':'+p.booking!.sourceRow));
+  const pendingReservations:PendingReservation[]=[];
+  const text=(value:unknown)=>typeof value==='string'?value:'';
+  for(const item of reserved){
+   if(typeof item.sourceHash!=='string'||!/^[a-f0-9]{64}$/.test(item.sourceHash)||!Number.isSafeInteger(item.sourceRow)||item.sourceRow<1)continue;
+   const sourceKey=item.sourceHash+':'+item.sourceRow;
+   if(sourceKeys.has(sourceKey))continue;
+   sourceKeys.add(sourceKey);
+   pendingReservations.push({id:item.id,beerName:text(item.beerName),supplierName:text(item.supplierName),quantity:item.quantity,
+    arrivalNote:text(item.arrivalNote),orderNote:text(item.orderNote),expectedArrival:text(item.expectedArrival),
+    ...(arrivalRangeLabel(item.arrivalRange)?{arrivalRange:item.arrivalRange}:{})});
+  }
+  return {pendingReservations,invoices,imports:rows.map(row=>({id:String(row._id),name:String(row.name),registered:row.registered})) as PurchaseOrderImport[]};
  });
  const orders=purchaseOrders(snapshot.state,{imports:snapshot.related.imports});
  const byId=new Map(orders.flatMap(order=>order.lines.map(line=>[line.purchaseId,line] as const)));
@@ -34,7 +56,7 @@ export async function readPurchaseOrders(user:AuthorizedActor){
    line.approvals.push({id:String(doc._id),status:doc.status});
   }
  }
- return {revision:snapshot.revision,orders};
+ return {revision:snapshot.revision,orders,pendingReservations:snapshot.related.pendingReservations};
 }
 /** One explicitly confirmed order header, many independently identified beer lines, one existing store transaction. */
 export async function createPurchaseOrder(user:AuthorizedActor,input:any,key:string){

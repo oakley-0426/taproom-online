@@ -5,7 +5,8 @@ import {Button} from '@/components/ui/button';
 import {Input} from '@/components/ui/input';
 import {dayOf,type Store} from '@/lib/domain';
 import {can,type Permission} from '@/lib/permissions';
-import type {PurchaseOrderGroup,PurchaseOrderLine} from '@/lib/purchase-orders';
+import {arrivalRangeLabel,type PurchaseOrderGroup,type PurchaseOrderLine} from '@/lib/purchase-orders';
+import type {PendingReservation} from '@/lib/purchase-orders-db';
 import InvoiceWorkbench from './preorder-invoice-workbench';
 import ArrivalField from './preorder-arrival-field';
 import {useUnsavedChanges} from './use-unsaved-changes';
@@ -14,7 +15,7 @@ import './preorder.css';
 type Line=PurchaseOrderLine&{orderId:string;number:string};
 type Props={state:Store;me:{id:string;permissions:Permission[]};revision:number;mode:'calendar'|'orders';disabled?:boolean};
 type Slice=Line['calendar'][number]&{line:Line};
-type Read={revision:number;orders:PurchaseOrderGroup[]};
+type Read={revision:number;orders:PurchaseOrderGroup[];pendingReservations:PendingReservation[]};
 const cash=(cents:number|null|undefined)=>cents==null?'待核对':'¥'+(cents/100).toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2});
 const arrival=(date:string)=>date?(date.length===7?date+' · 日期待定':date):'预计时间待补';
 function sum(rows:{estimateCents:number|null}[]){
@@ -27,6 +28,21 @@ function depositRows(parts:Slice[]){
 function monthShift(month:string,delta:number){const [year,m]=month.split('-').map(Number);return new Date(Date.UTC(year,m-1+delta,1)).toISOString().slice(0,7);}
 const approvalLabel:Record<string,string>={draft:'待核对',matched:'已核对',submitting:'提交中',unknown:'待查询',submitted:'审批中',approved:'审批通过',failed:'提交失败',rejected:'已拒绝',canceled:'已撤销'};
 const changeLabel={reschedule:'预计到货改期',cancel:'取消',payment:'实际付款'};
+
+function PendingReservations({rows,canViewCatalog}:{rows:PendingReservation[];canViewCatalog:boolean}){
+ if(!rows.length)return null;
+ return <details id="pending-reservations" open>
+   <summary>资料待补订购 · {rows.length} 款 · {rows.reduce((n,row)=>n+row.quantity,0)} 桶</summary>
+   <p>请按原表核对缺项。补成正式订购单后计入到货与待付款汇总。</p>
+   {rows.map(item=><article key={item.id} className="preorder-line">
+     <header><strong>{item.beerName||'酒名待补'}</strong><span>{item.quantity} 桶</span></header>
+     <p>{item.supplierName||'供应商待补'} · 预计到货 {item.expectedArrival?arrival(item.expectedArrival):arrivalRangeLabel(item.arrivalRange)||'待补'}</p>
+     {item.arrivalNote&&<p>原表时间备注：{item.arrivalNote}</p>}
+     {item.orderNote&&<p>{item.orderNote}</p>}
+     {canViewCatalog&&<div className="supplier-actions"><a href={'/catalog?catalogRow='+encodeURIComponent(item.id)}>查看酒款工作表中的这款酒</a></div>}
+   </article>)}
+ </details>;
+}
 
 function PlanChange({line,revision,onDone}:{line:Line;revision:number;onDone:()=>void}){
  const [action,setAction]=useState<''|'reschedule'|'cancel'>(''),[date,setDate]=useState(''),[count,setCount]=useState(''),[reason,setReason]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false),[unknown,setUnknown]=useState(false);
@@ -78,12 +94,12 @@ export default function PreorderWorkspace({state,me,revision,mode,disabled=false
    return <article className={'preorder-line'+(original&&focus===line.purchaseId?' is-focused':'')} key={line.purchaseId} data-booking-line={line.purchaseId}>
      <header><div><strong>{line.beerName}</strong> <small>{line.liters} L / 桶</small></div>
      {canPay&&isDue&&<label className="preorder-check"><input type="checkbox" aria-label={'选择 '+line.number+' '+line.beerName+' 明细 '+line.lineId} checked={marked} disabled={disabled||!!invoice||!!selectedSupplier&&selectedSupplier!==line.supplierId} onChange={()=>choose(line)}/>选入付款单</label>}</header>
-     <p>{line.supplierName||'供应商待核对'} · {line.number} · 订购日 {line.orderDate}</p>
+     <p>{line.supplierName||'供应商待核对'} · {line.number} · 订购日 {line.orderDate||'原表未提供'}</p>
      {period&&<p className="info-box">本期到货 {period.remaining} 桶 · 本期预计待付 {cash(period.estimateCents)}</p>}
      <dl><div><dt>订购 / 实收 / 取消</dt><dd>{line.ordered} / {line.received} / {line.cancelled} 桶</dd></div><div><dt>预计到货</dt><dd>{arrival(line.expectedArrival)}</dd></div>
      <div><dt>标签单价 / 折后单价</dt><dd>{line.labelPrice?'¥'+line.labelPrice:'待补'} / {line.purchaseCost?'¥'+line.purchaseCost:'待核对'}</dd></div>
      <div><dt>整行原始预估 / 整行预计待付</dt><dd>{cash(line.originalEstimateCents)} / {cash(line.estimateCents)}</dd></div>
-     <div><dt>实际已付 / 结清桶数</dt><dd>{cash(line.paidCents)} / {line.settled} 桶</dd></div>
+     <div><dt>实际已付 / 结清桶数</dt><dd>{line.sourcePaidAmountUnknown?'源表已付，实付金额待核对':cash(line.paidCents)} / {line.settled} 桶</dd></div>
      {line.labelPrice&&line.paidCents!==null&&line.settled>0&&line.settled===line.ordered-line.cancelled&&<div><dt>结清差额（标签价 − 实付）</dt><dd>{cash(Math.round(Number(line.labelPrice)*100)*line.settled-line.paidCents)}</dd></div>}<div><dt>单据实际余额（整行）</dt><dd>{line.checkedAmountCents==null?'无已核对单据':cash(line.actualBalanceCents)}</dd></div><div><dt>付款审批</dt><dd>{line.approvals.map(a=>approvalLabel[a.status]||a.status).join('、')||'暂无申请'}</dd></div></dl>
      {original&&<><p>首次预计 {arrival(line.originalArrival)} · 录入人 {line.createdBy} · 录入时间 {new Date(line.createdAt).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai'})}</p>{line.orderNote&&<p>订购备注 {line.orderNote}</p>}
      {line.history.length>0&&<details><summary>变更与实付记录（{line.history.length}）</summary><ul>{line.history.map((h,i)=><li key={i}>{new Date(h.at).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai'})} · {h.by} · {changeLabel[h.kind]} {h.quantity} 桶 {h.from&&arrival(h.from)+' → '+arrival(h.to||'')} {h.amountCents!==undefined&&cash(h.amountCents)} {h.reason}</li>)}</ul></details>}
@@ -109,11 +125,12 @@ export default function PreorderWorkspace({state,me,revision,mode,disabled=false
    <details><summary>待跟进 · {new Set(overdue.map(s=>s.line.purchaseId)).size} 条</summary>{bySupplier(overdue)}{!overdue.length&&<p>没有逾期待办。</p>}</details>
    {!!unplanned.length&&<details><summary>预计到货时间待补 · {unplanned.length} 条</summary>{bySupplier(unplanned)}</details>}</>:
    <><div className="preorder-toolbar"><h2>订购记录</h2><div className="supplier-actions">{(['orders','suppliers'] as const).map(v=><Button key={v} variant={v===view?'default':'outline'} aria-pressed={v===view} disabled={disabled||!!invoice} onClick={()=>{setView(v);resetSelection();}}>{v==='orders'?'按订购单查看':'按供应商查看'}</Button>)}</div></div>
-   {view==='orders'?<>{!groups.length&&<p>暂无订购记录。</p>}<div className="preorder-orders">{[...groups].reverse().map(g=><button key={g.id} disabled={disabled} onClick={()=>openOrder(g.id)}><strong>{g.number}</strong><span>{g.lines[0]?.supplierName} · {g.lines[0]?.orderDate}</span><span>{g.lines.length} 条明细 · {g.lines.every(l=>l.complete)?'已完成':'待办中'} · 预计待付 {sum(g.lines)}</span></button>)}</div></>:
+   {view==='orders'?<>{!groups.length&&<p>暂无订购记录。</p>}<div className="preorder-orders">{[...groups].reverse().map(g=><button key={g.id} disabled={disabled} onClick={()=>openOrder(g.id)}><strong>{g.number}</strong><span>{g.lines[0]?.supplierName} · 订购日 {g.lines[0]?.orderDate||'原表未提供'}</span><span>{g.lines.length} 条明细 · {g.lines.every(l=>l.complete)?'已完成':'待办中'} · 预计待付 {sum(g.lines)}</span></button>)}</div></>:
    <><label>选择供应商<select disabled={disabled} value={supplierId} onChange={e=>{setSupplier(e.target.value);resetSelection();}}>{supplierOptions.map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>
    <p className="info-box">待到货 {supplierLines.reduce((n,l)=>n+l.remaining,0)} 桶 · 预计待付 {sum(supplierLines)}</p>
    <label>筛选明细<select value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">全部</option><option value="receive">待到货</option><option value="pay">待付款</option></select></label>
    {supplierLines.filter(l=>filter==='all'||(filter==='receive'?l.remaining>0:l.ordered-l.cancelled>l.settled)).map(l=>row(l))}{!supplierLines.length&&<p>该供应商暂无订购。</p>}</>}</>}
+   <PendingReservations rows={read.pendingReservations||[]} canViewCatalog={can(me,'catalog.view')}/>
    {selectedGroup&&<section id="booking-original" className="preorder-original"><div className="preorder-toolbar"><h3>原订购单 · {selectedGroup.number}</h3><Button variant="ghost" disabled={disabled} onClick={()=>openOrder('')}>关闭原单</Button></div>{lines.filter(l=>l.orderId===selectedGroup.id).map(l=>row(l,true))}</section>}
    {selectedLines.length>0&&<div className="preorder-selection" role="region" aria-label="已选待付款明细"><strong>{selectedLines[0].supplierName} · 已选 {selectedLines.length} 条</strong><div className="supplier-actions"><Button disabled={disabled||!!invoice} onClick={()=>setInvoice(selectedLines.map(l=>l.purchaseId))}>上传付款单并核对</Button><Button variant="ghost" disabled={!!invoice} onClick={resetSelection}>清空选择</Button></div></div>}
    {invoice&&<InvoiceWorkbench state={state} me={me} purchaseIds={invoice} orders={groups} onClose={()=>setInvoice(null)} onSaved={refreshAll}/>}</>}

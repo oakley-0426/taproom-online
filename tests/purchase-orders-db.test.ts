@@ -13,6 +13,31 @@ async function fixture(){for(const c of await db.collections())await c.deleteMan
 const body=()=>({number:'合成订购单 A',revision:0,confirmed:true,lines:[row(),row('fixed-chat',30,'1500')]});
 try{await createIndexes(db);
  await test('a confirmed multi-beer order is atomic, independently identified and idempotent without stock or payment writes',async()=>{await fixture();const input=body(),key=randomUUID(),created=await output(await orders.POST(req(input,'admin',key)));assert.equal(created.result.purchaseIds.length,2);const snap=await readStore('admin');assert.equal(snap.state.kegs.length,0);assert.equal(snap.state.purchases.length,2);assert(snap.state.purchases.every(item=>item.orderRef?.id===created.result.orderId&&item.paymentStatus==='unpaid'));const replay=await output(await orders.POST(req(input,'admin',key)));assert.equal(replay.reused,true);assert.equal((await readStore('admin')).revision,snap.revision);await output(await orders.POST(req({...input,number:'不同单'},'admin',key)),409);const list=await output(await orders.GET(req()));assert.equal(list.orders.length,1);assert.deepEqual(list.orders[0].lines.map((item:any)=>[item.beerId,item.liters,item.purchaseCost]),[['fixed-normal',20,'1000'],['fixed-chat',30,'1500']]);});
+ await test('pending seasonal reservations expose only order fields, exclude exact registered sources, and keep the same names from other rows',async()=>{
+  await fixture();
+  const sourceHash='4'.repeat(64),values=Array<string>(30).fill('');
+  values[0]='合成同名酒';values[9]='合成供应商';values[15]='865';values[27]='不公开原始资料';
+  const pending=(id:string,sourceRow:number,status='pending')=>({_id:id as any,values,privateData:'不公开原件',seasonalReservation:{
+   sourceHash,row:sourceRow,status,quantity:1,expectedArrival:'',arrivalNote:'27年2-3月',orderNote:'待补规格与报价',privateField:'来源细节'
+  }});
+  await db.collection('catalog_research').insertMany([pending('registered',2),pending('pending-A',3),pending('pending-A-copy',3),pending('other',4,'archived')]);
+  const created=await output(await orders.POST(req({...body(),orderDate:'2026-11-13',orderNote:'来源已核对',lines:[{...row(),count:1,labelPrice:'1080',expectedArrival:'2027-02'}]})));
+  await db.collection('purchases').updateOne({_id:created.result.purchaseIds[0]},{$set:{
+   'booking.sourceKind':'seasonal-workbook','booking.sourceHash':sourceHash,'booking.sourceRow':2
+  }});
+  const result=await output(await orders.GET(req(undefined,'reader')));
+  assert.deepEqual(result.pendingReservations,[{id:'pending-A',beerName:'合成同名酒',supplierName:'合成供应商',quantity:1,arrivalNote:'27年2-3月',orderNote:'待补规格与报价',expectedArrival:''}]);
+  assert.equal(result.orders.length,1);assert.equal(result.orders[0].lines.length,1);assert.equal(result.orders[0].lines[0].ordered,1);
+  for(const range of ['2027-02~2027-03','2027-02~2027-13','2027-03~2027-02']){
+   await db.collection('catalog_research').updateOne({_id:'pending-A' as any},{$set:{'seasonalReservation.arrivalRange':range}});
+   const listed=await output(await orders.GET(req(undefined,'reader')));
+   const original=result.pendingReservations[0];
+   assert.deepEqual(listed.pendingReservations,[range==='2027-02~2027-03'?{...original,arrivalRange:range}:original]);
+   assert.deepEqual(listed.orders,result.orders);
+  }
+  await db.collection('users').updateOne({_id:'reader' as any},{$set:{deny:['purchase.view']}});
+  await output(await orders.GET(req(undefined,'reader')),403);
+ });
  await test('confirmed orders remember each distinct supply relationship once and retain other suppliers',async()=>{
   await fixture();
   const suppliers=db.collection('suppliers');

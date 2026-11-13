@@ -84,6 +84,10 @@ try {
     const draft=await action(a.invoice,'saveDraft',[{...row('r','p1'),allocations:[]}]);
     await denied(action(draft,'save',[{...row('r','p1'),amountCents:123}]),400);
     await denied(action(draft,'save',[row('r','p3')]),409);
+    await db.collection('purchases').insertOne({_id:'source-paid' as any,id:'source-paid',supplierId:'s',count:1,beerId:'beer',liters:20,paymentStatus:'paid',purchasePrice:'',booking:{sourceKind:'seasonal-workbook',sourcePaymentStatus:'已付款',settled:1}});
+    await denied(action(draft,'save',[row('external','source-paid')]),409);
+    await db.collection('purchases').deleteOne({_id:'source-paid' as any});
+
     const split={...row('r','p1'),quantity:2,amountCents:183600,allocations:[...row('r','p1').allocations,...row('r','p2').allocations]};
     await denied(action(draft,'save',[{...split,confirmAlias:true}]),400);
     const matched=await action(draft,'save',[split]);assert.equal(sends,0);
