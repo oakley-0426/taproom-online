@@ -1,0 +1,46 @@
+{
+  "layers": [
+    {
+      "name": "0/0/0/0/0 · <编组> + <编组>",
+      "sourcePath": "0/0/0/0/0",
+      "image": "/posters/layers/15/0.webp",
+      "x": 0,
+      "y": 0,
+      "width": 2250,
+      "height": 3855
+    },
+    {
+      "name": "0/0/0/1/0 · <路径> + <路径> + <路径> + <路径> + <路径> + <路径> + <路径> + <编组> + <编组>",
+      "sourcePath": "0/0/0/1/0",
+      "image": "/posters/layers/15/1.webp",
+      "x": 295,
+      "y": 920,
+      "width": 1764,
+      "height": 1723
+    },
+    {
+      "name": "0/0/1 · <编组>",
+      "sourcePath": "0/0/1",
+      "image": "/posters/layers/15/2.webp",
+      "x": 169,
+      "y": 3396,
+      "width": 1068,
+      "height": 87
+    },
+    {
+      "name": "0/1 · 椭圆 1",
+      "sourcePath": "0/1",
+      "image": "/posters/layers/15/3.webp",
+      "x": 99,
+      "y": 2831,
+      "width": 1373,
+      "height": 193
+    }
+  ],
+  "artwork": {
+    "x": 1544,
+    "y": 3096,
+    "width": 540,
+    "height": 540
+  }
+}

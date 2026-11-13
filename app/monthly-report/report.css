@@ -1,0 +1,80 @@
+.mr-report { width:100%; max-width:1380px; margin:0 auto; padding:16px clamp(16px,2vw,32px) 72px; container:monthly-report / inline-size; min-width:0; color:#283c2e; font-size:14px; }
+.mr-controls, .mr-section-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px 20px; }
+.mr-controls label, .mr-section-head label { display:flex; flex-wrap:wrap; align-items:center; gap:8px; font-size:13px; color:#4b5847; font-weight:600; }
+.mr-report :is(input,select) { display:block; width:auto; max-width:100%; min-width:0; min-height:44px; padding:8px 12px; border:1px solid #bbc6b6; border-radius:8px; background:#fff; color:#25382c; }
+.mr-report .mr-controls label { display:inline-flex; flex-flow:row nowrap; align-items:center; gap:10px; margin:0; white-space:nowrap; }
+.mr-controls .mr-cutoff { display:flex; flex-wrap:wrap; align-items:center; gap:2px 12px; margin:0; font-size:12px; color:#566250; line-height:1.5; }
+.mr-cutoff span { white-space:nowrap; }
+.mr-tabs { display:flex; flex-wrap:wrap; gap:4px; margin:8px 0 12px; border-bottom:1px solid #d3dccd; padding:0 0 6px; }
+.mr-tabs button, .mr-more { appearance:none; color:#40513c; min-height:44px; padding:9px 15px; border:1px solid transparent; background:transparent; border-radius:8px; font-size:14px; cursor:pointer; }
+.mr-tabs button[aria-current=page] { background:#28543e; color:#fff; font-weight:650; }
+.mr-tabs button:hover:not([aria-current]), .mr-more:hover { background:#e9efe4; }
+.mr-section { background:#fff; border:1px solid #d9dfd3; border-radius:14px; padding:clamp(14px,1.5vw,20px); margin:0 0 12px; min-width:0; }
+.mr-section h2 { color:#243c2c; font-size:clamp(17px,2vw,22px); line-height:1.4; margin:0 0 12px; letter-spacing:normal; }
+.mr-section h2 small { display:inline-block; font-size:13px; font-weight:500; color:#5c6858; }
+.mr-section-head h2 { margin:0; }
+.mr-section-head { margin-bottom:12px; }
+.mr-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr)); gap:10px; margin:14px 0; }
+.mr-overview-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.mr-overview-grid .mr-metric { display:flex; flex-direction:column; }
+.mr-overview-grid .mr-metric small { margin-top:auto; }
+.mr-section > .mr-context:last-child { margin-bottom:0; }
+@container monthly-report (min-width:1200px) {
+  .mr-overview-grid { grid-template-columns:repeat(6,minmax(0,1fr)); }
+}
+.mr-metric { border-radius:10px; background:#f1f4ea; padding:14px; min-width:0; }
+.mr-metric dt { color:#44543e; font-size:13px; }
+.mr-metric dd { margin:5px 0; color:#25392c; font-weight:650; font-variant-numeric:tabular-nums; font-size:clamp(21px,2vw,28px); line-height:1.25; overflow-wrap:anywhere; }
+.mr-metric small, .mr-context, .mr-empty { font-size:13px; line-height:1.7; color:#53604e; }
+.mr-context { margin:8px 0 12px; }
+.mr-empty { padding:18px 0; margin:0; }
+.mr-notes { padding:14px 16px; background:#faf4e8; color:#604c29; border-radius:10px; margin:12px 0; line-height:1.6; }
+.mr-notes h3 { font-size:14px; margin:0; }
+.mr-notes ul { margin:4px 0 0; padding-left:20px; list-style:disc; font-size:13px; }
+.mr-table-wrap { max-width:100%; overflow:auto; min-width:0; scrollbar-width:thin; }
+.mr-table-wrap table { border-collapse:collapse; width:100%; text-align:left; font-size:13px; line-height:1.55; font-variant-numeric:tabular-nums; }
+.mr-table-wrap :is(th,td) { padding:10px 12px; border-bottom:1px solid #e1e5db; vertical-align:middle; width:auto; min-width:64px; max-width:32ch; overflow-wrap:anywhere; }
+.mr-table-wrap th { background:#f3f6ef; color:#42513c; font-weight:650; white-space:nowrap; }
+.mr-table-wrap tr:hover td { background:#fafbf6; }
+.mr-link { cursor:pointer; appearance:none; border:0; padding:4px 0; background:transparent; font:inherit; color:#235d3f; text-align:left; text-decoration:underline; text-underline-offset:3px; }
+.mr-more { display:inline-flex; align-items:center; margin:8px 0; border-color:#d0d8c9; }
+.mr-keg { border-top:1px solid #dde3d7; }
+.mr-keg summary { cursor:pointer; padding:14px 4px; }
+.mr-keg summary::marker { color:#476344; }
+.mr-keg summary span { display:inline-block; vertical-align:middle; max-width:100%; }
+.mr-keg summary span:first-child { width:min(60%,36rem); padding-right:12px; }
+.mr-keg summary small { display:block; color:#5b6857; margin:4px 0 0; font-size:12px; overflow-wrap:anywhere; }
+.mr-keg>div { border-left:2px solid #bbc8b2; padding:2px 0 8px 12px; margin-bottom:14px; }
+.mr-keg p { margin:5px 0; }
+.mr-issue { color:#805724; }
+.mr-share span { display:block; }
+.mr-share meter { width:min(100%,120px); height:9px; }
+.mr-report :is(button,summary,input,select,a,[tabindex]):focus-visible { outline:2px solid #866023; outline-offset:2px; }
+@media(max-width:700px) {
+  .mr-report { padding:14px 10px 72px; }
+  .mr-report :is(input,select) { font-size:16px; }
+
+  .mr-section-head label { align-items:flex-start; flex-direction:column; }
+  .mr-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
+  .mr-metric { padding:10px; }
+  .mr-metric small { font-size:12px; }
+  .mr-table-wrap :is(th,td) { min-width:76px; }
+  .mr-keg summary span:first-child { width:55%; }
+}
+@container monthly-report (max-width:620px) {
+  .mr-controls { gap:6px 12px; }
+  .mr-controls .mr-cutoff { flex-direction:column; align-items:flex-end; margin-left:auto; }
+  .mr-tabs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:2px 4px; }
+  .mr-tabs button { padding:6px 4px; }
+  .mr-overview-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+  .mr-overview-grid .mr-metric { padding:10px; }
+}
+@container monthly-report (max-width:360px) {
+  .mr-controls .mr-cutoff { flex-direction:row; margin-left:0; }
+}
+.mr-board-detail { color:#53604e; font-size:12px; line-height:1.55; }
+.mr-board-detail summary { cursor:pointer; padding:5px 0; color:#416447; }
+.mr-board-detail div { margin:5px 0; }
+.mr-board-detail small { display:block; }
+.mr-board-unassigned { margin-top:14px; }
+.mr-report .board-live-nav button { min-width:40px; min-height:44px; }

@@ -1,0 +1,12 @@
+'use client';
+import {useEffect,useRef,useState} from 'react';
+import {Button} from '@/components/ui/button';
+export default function ImageSearchSatisfaction({draftKey,savedDraftId,disabled=false}:{draftKey?:string;savedDraftId?:string;disabled?:boolean}){
+ const reference=JSON.stringify(savedDraftId?{savedDraftId}:{draftKey}),[choice,C]=useState<boolean|null>(null),[message,M]=useState(''),[saving,S]=useState(false),[failed,F]=useState(false),attempt=useRef<{key:string;value:boolean}|null>(null),scope=useRef(reference),sequence=useRef(0),locked=useRef(false);scope.current=reference;
+ useEffect(()=>{let current=true;const ticket=++sequence.current;locked.current=false;C(null);M('');F(false);S(false);attempt.current=null;void fetch('/api/catalog/search/decision?'+new URLSearchParams(JSON.parse(reference)),{cache:'no-store'}).then(async r=>{const data=await r.json();if(!r.ok)throw Error(data.message);if(current&&ticket===sequence.current){C(data.satisfied);M(data.satisfied===null?'':'已保存');}}).catch(()=>{if(current&&ticket===sequence.current)M('暂未读到评价，可重新选择');});return()=>{current=false;};},[reference]);
+ async function save(value:boolean){if(locked.current||disabled)return;locked.current=true;const ticket=++sequence.current,captured=reference;C(value);S(true);F(false);M('保存中…');if(!attempt.current||attempt.current.value!==value)attempt.current={key:crypto.randomUUID(),value};
+  try{const r=await fetch('/api/catalog/search/decision',{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':attempt.current.key},body:JSON.stringify({...JSON.parse(reference),event:'image-satisfaction',satisfied:value})}),data=await r.json();if(!r.ok)throw Error(data.message||'评价未保存');if(scope.current===captured&&ticket===sequence.current){M('已保存');attempt.current=null;}}
+  catch(error){if(scope.current===captured&&ticket===sequence.current){M((error as Error).message);F(true);}}finally{if(scope.current===captured&&ticket===sequence.current){locked.current=false;S(false);}}
+ }
+ return <div className="prep-image-satisfaction" role="group" aria-label="本次图片搜索是否满意？"><span>本次图片搜索是否满意？</span>{[true,false].map(value=><Button key={String(value)} type="button" size="sm" variant={choice===value?'default':'outline'} aria-pressed={choice===value} disabled={disabled||saving} onClick={()=>void save(value)}>{value?'是':'否'}</Button>)}<small role="status">{message}</small>{failed&&choice!==null&&<Button type="button" size="sm" variant="outline" disabled={disabled||saving} onClick={()=>void save(choice)}>重试保存评价</Button>}</div>;
+}

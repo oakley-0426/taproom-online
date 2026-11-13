@@ -1,0 +1,97 @@
+/* Own the complete launcher here. The theme may change its palette, but the
+   unread badge and connection dot must always use the button as their anchor. */
+body .feedback-entry.feedback-widget-trigger {
+  position: fixed;
+  z-index: 160;
+  right: calc(max(20px, env(safe-area-inset-right)) + var(--feedback-widget-shift-x, 0px));
+  bottom: calc(max(20px, env(safe-area-inset-bottom)) + var(--feedback-widget-shift-y, 0px));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  min-width: 46px;
+  height: 46px;
+  min-height: 46px;
+  padding: 0;
+  border: 1px solid #d7ddcc;
+  border-radius: 50%;
+  background: #fffefa;
+  box-shadow: 0 3px 14px #29342112;
+  color: #5c6850;
+  font-size: 13px;
+  line-height: 1.5;
+  font-weight: 750;
+  text-decoration: none;
+  pointer-events: auto;
+  transition: background .15s, border-color .15s, box-shadow .15s;
+}
+body .feedback-entry.feedback-widget-trigger:hover {background: #f1f4e8; border-color: #a6b495; box-shadow: 0 4px 15px #29342120;}
+body .feedback-entry.feedback-widget-trigger:active {background: #e6edda; box-shadow: inset 0 1px 3px #2934211c;}
+body .feedback-entry.feedback-widget-trigger:focus-visible {outline: 3px solid #7d9667; outline-offset: 4px;}
+body .feedback-entry.feedback-widget-trigger > span:first-of-type {display: none;}
+body .feedback-entry.feedback-widget-trigger .feedback-unread {position: absolute; top: -6px; right: -6px; display: grid; place-items: center; min-width: 21px; height: 21px; padding: 0 5px; border: 2px solid #fffefa; border-radius: 12px; background: #414c38; color: #fffefa; font-size: 10px; font-weight: 750; line-height: 17px; font-variant-numeric: tabular-nums; white-space: nowrap;}
+body .feedback-entry.feedback-widget-trigger .feedback-connection-dot {position: absolute; right: 0; bottom: 1px; width: 10px; height: 10px; border: 2px solid #fffefa; background: #708342;}
+body .feedback-entry.feedback-widget-trigger .feedback-connection-dot[data-connected=false] {background: #b47a36;}
+/* Custom dialogs without the shared close control keep their own close layout. */
+.feedback-widget-trigger-slot {position: sticky; top: 0; z-index: 3; display: flex; align-items: center; justify-content: flex-end; min-width: 0; min-height: 46px; padding: 0 58px 8px 0; background: inherit; pointer-events: none;}
+body .feedback-widget-trigger-slot .feedback-entry.feedback-widget-trigger {position: relative; inset: auto; margin: 0; flex-shrink: 0;}
+/* Both controls stay in the business dialog's focus scope and scroll together.
+   The layer has no flow height/background; only the two buttons accept pointers. */
+[data-slot=dialog-content]:has(> .dialog-floating-controls) {grid-template-columns: minmax(0, 1fr); scroll-padding-top: 62px;}
+.dialog-floating-controls {position: sticky; top: 0; z-index: 4; order: -1; display: flex; align-items: flex-start; justify-content: flex-end; gap: 12px; width: max-content; max-width: 100%; height: 0; min-height: 0; margin-left: auto; margin-bottom: calc(-1 * var(--dialog-controls-flow-gap, 1rem)); padding: 0; background: transparent; pointer-events: none;}
+[data-dialog-floating-layout=grid] > .dialog-floating-controls {grid-area: 1 / 1; align-self: start; justify-self: end; margin-bottom: 0;}
+[data-dialog-floating-layout=grid] > :first-child {grid-area: 1 / 1;}
+.dialog-floating-controls > .feedback-widget-trigger-slot {display: contents;}
+.dialog-floating-controls > [data-slot=dialog-close] {position: relative; inset: auto; display: grid; place-items: center; flex-shrink: 0; width: 46px; min-width: 46px; height: 46px; padding: 0; border: 1px solid #d7ddcc; border-radius: 50%; background: #fffefa; box-shadow: 0 3px 14px #29342112; color: #5c6850; opacity: 1; pointer-events: auto;}
+.dialog-floating-controls > [data-slot=dialog-close]:hover {background: #f1f4e8; border-color: #a6b495;}
+.dialog-floating-controls > [data-slot=dialog-close]:active {background: #e6edda;}
+.dialog-floating-controls > [data-slot=dialog-close]:focus-visible {outline: 3px solid #7d9667; outline-offset: 4px;}
+.dialog-floating-controls > [data-slot=dialog-close] svg {width: 20px; height: 20px; stroke-width: 1.75;}
+/* Leave local space beside the heading, rather than a blank full-width row. */
+[data-slot=dialog-content]:has(> .dialog-floating-controls) > :is([data-slot=dialog-title],[data-slot=dialog-header]):first-child {min-height: 46px; padding-inline-end: 62px;}
+[data-slot=dialog-content]:has(> .dialog-floating-controls > .feedback-widget-trigger-slot) > :is([data-slot=dialog-title],[data-slot=dialog-header]):first-child {padding-inline-end: 120px;}
+.feedback-widget-overlay {position: fixed; inset: 0; z-index: 200; background: #28231845;}
+.feedback-widget-dialog {
+  position: fixed;
+  z-index: 201;
+  top: max(12px, env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
+  bottom: max(12px, env(safe-area-inset-bottom));
+  width: min(640px, calc(100vw - 24px));
+  display: flex;
+  flex-direction: column;
+  border: 1px solid #cbbb99;
+  border-radius: 13px;
+  background: #f6f2e8;
+  box-shadow: -8px 0 35px #2d241e33;
+  outline: none;
+  overflow: hidden;
+  pointer-events: auto;
+}
+.feedback-widget-header {display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 18px 20px; background: #fff8de; border-bottom: 1px solid #ddd0b2; flex-shrink: 0;}
+.feedback-widget-header h2 {font-size: 20px; font-weight: 800;}
+.feedback-widget-header p {font-size: 12px; color: #6f6047; margin-top: 5px;}
+.feedback-widget-header>button {display: grid; place-items: center; width: 46px; height: 46px; border: 1px solid #d7ddcc; border-radius: 50%; background: #fffefa; color: #5c6850; flex-shrink: 0;}
+.feedback-widget-header>button:hover {background: #f1f4e8; border-color: #a6b495;}
+.feedback-widget-header>button:active {background: #e6edda;}
+.feedback-widget-hint {font-size: 12px; color: #6f6047; line-height: 1.6; padding: 11px 20px 0; flex-shrink: 0;}
+.feedback-widget-body {padding: 15px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; flex: 1; scrollbar-gutter: stable;}
+.feedback-widget-body .feedback-panel {gap: 17px;}
+.feedback-widget-body .feedback-card {padding: 17px;}
+.feedback-widget-body .feedback-form-grid, .feedback-widget-body .feedback-layout {grid-template-columns: 1fr;}
+.feedback-widget-body .feedback-wide {grid-column: auto;}
+.feedback-widget-body .feedback-list {max-height: 255px;}
+.feedback-widget-body .feedback-card textarea {min-height: 78px;}
+.feedback-widget-footer {display: flex; align-items: center; justify-content: space-between; gap: 15px; padding: 12px 20px max(12px, env(safe-area-inset-bottom)); border-top: 1px solid #ddd0b2; background: #fffdf7; flex-shrink: 0; font-size: 13px;}
+.feedback-widget-footer button {min-width: 44px; min-height: 44px; padding: 8px 12px; border-radius: 7px; border: 1px solid #d9c9aa; color: #775427;}
+.feedback-widget-footer button:disabled {opacity:1;background:#eaece5;color:#61675b;}
+@media (max-width: 700px) {
+  body .feedback-entry.feedback-widget-trigger {right: calc(max(12px, env(safe-area-inset-right)) + var(--feedback-widget-shift-x, 0px)); bottom: calc(max(12px, env(safe-area-inset-bottom)) + var(--feedback-widget-shift-y, 0px));}
+  .feedback-widget-dialog {top: max(6px, env(safe-area-inset-top)); right: 6px; bottom: max(6px, env(safe-area-inset-bottom)); width: calc(100vw - 12px); border-radius: 10px; max-height: calc(100dvh - 12px);}
+  .feedback-widget-header {padding: 14px 15px;}
+  .feedback-widget-hint {padding: 9px 15px 0; font-size: 11px;}
+  .feedback-widget-body {padding: 11px;}
+  .feedback-widget-footer {padding-left: 15px; padding-right: 15px;}
+}
+@media (prefers-reduced-motion: reduce) {body .feedback-entry.feedback-widget-trigger {transition: none;}}
+@media print {.feedback-widget-trigger, .feedback-widget-overlay, .feedback-widget-dialog {display: none !important;}}

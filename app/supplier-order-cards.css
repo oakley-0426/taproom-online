@@ -1,0 +1,68 @@
+.supplier-order-tasks { display:grid; gap:12px; }
+.supplier-order-tasks > :is(h2, p), .supplier-order-foot > p { margin:0; }
+.supplier-order-foot {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:4px 16px;
+}
+.supplier-order-foot > a {
+  display:inline-flex;
+  align-items:center;
+  min-height:44px;
+  text-decoration:underline;
+  text-underline-offset:3px;
+}
+.supplier-order-header,.supplier-info-card>header,.supplier-order-heading { display:flex; align-items:start; justify-content:space-between; gap:12px; }
+.supplier-order-unit { border:1px solid var(--nm-line,#e5e3db); border-radius:14px; overflow:hidden; min-width:0; background:var(--nm-surface,#fffefa); color:var(--nm-ink,#292b28); }
+.supplier-order-unit>summary { padding:16px; cursor:pointer; font-weight:650; background:var(--nm-surface-soft,#f6f3ec); color:var(--nm-ink,#292b28); overflow-wrap:anywhere; }
+.supplier-order-unit>summary:hover { background:var(--accent,#f6ecd7); }
+.supplier-order-body { display:grid; gap:14px; padding:16px; }
+/* One product per row; details expand below their own product. */
+.supplier-order-beers { display:grid; grid-template-columns:minmax(0,1fr); gap:14px; align-items:start; }
+.supplier-beer-unit { display:grid; gap:12px; min-width:0; border:1px solid var(--nm-line,#e5e3db); border-radius:12px; padding:14px; }
+.supplier-beer-heading { display:flex; align-items:center; flex-wrap:wrap; gap:12px 18px; min-width:0; }
+.supplier-beer-heading .supplier-beer-confirm { display:flex; flex-direction:row; align-items:center; flex:none; gap:8px; min-height:44px; cursor:pointer; font-size:12px; color:var(--nm-ink,#292b28); }
+.supplier-beer-confirm input[type=checkbox] { width:18px; height:18px; min-width:18px; min-height:18px; padding:0; margin:0; accent-color:var(--nm-primary,#30382f); }
+.supplier-beer-confirm:has(input:disabled) { cursor:default; color:var(--nm-muted,#6c6f65); }
+.supplier-beer-identity { flex:1 1 240px; min-width:0; display:flex; align-items:center; flex-wrap:wrap; gap:8px 12px; }
+.supplier-beer-unit h3,.supplier-info-card h4 { margin:0; overflow-wrap:anywhere; }
+.supplier-beer-unit h3 { font-size:16px; }
+.supplier-beer-unit p { margin:0; }
+.supplier-beer-summary { flex:0 1 auto; font-size:13px; color:var(--nm-muted,#6c6f65); overflow-wrap:anywhere; }
+.supplier-beer-facts { display:flex; flex-wrap:wrap; gap:6px 16px; font-size:.9rem; }
+.supplier-info-fields { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin-block:12px; }
+.supplier-info-fields label { display:grid; gap:4px; min-width:0; }
+.supplier-info-fields small { font-size:.76rem; color:var(--nm-muted,#6c6f65); overflow-wrap:anywhere; }
+.supplier-info-wide { grid-column:1/-1; }
+.supplier-info-fields textarea { border:1px solid var(--nm-line,#e5e3db); border-radius:8px; padding:8px; width:100%; resize:vertical; background:var(--nm-surface,#fffefa); color:var(--nm-ink,#292b28); }
+.supplier-info-card { display:grid; gap:12px; }
+.supplier-card-actions { display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
+.supplier-card-actions a { font-size:.85rem; text-decoration:underline; }
+.supplier-preparation-review { min-width:0; }
+.supplier-source-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin:0; }
+.supplier-source-fields div { min-width:0; }
+.supplier-source-fields dt { font-size:.75rem; color:var(--nm-muted,#6c6f65); }
+.supplier-source-fields dd { margin:0; overflow-wrap:anywhere; }
+.supplier-order-unit input,.supplier-order-unit select { max-width:100%; }
+.supplier-order-body label { min-width:0; }
+.supplier-order-heading small { overflow-wrap:anywhere; }
+.supplier-order-status { display:inline-flex; align-items:center; font-size:.8rem; border-radius:20px; padding:3px 8px; background:var(--nm-surface-soft,#f6f3ec); color:var(--nm-ink,#292b28); }
+.supplier-order-unit :is(summary,a,input,select,textarea):focus-visible { outline:3px solid var(--nm-focus,#94651c); outline-offset:3px; }
+@media(max-width:900px) { .supplier-info-fields { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:600px) {
+ .supplier-order-body { padding:10px; }
+ .supplier-beer-unit { padding:12px; }
+ .supplier-beer-heading { gap:8px 12px; align-items:flex-start; }
+ .supplier-beer-heading .supplier-beer-confirm { flex-direction:column; width:30px; gap:0; padding-top:4px; }
+ .supplier-beer-confirm>span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+ .supplier-beer-identity { flex:1 1 0; }
+ .supplier-beer-summary { flex-basis:100%; }
+ .supplier-info-fields,.supplier-source-fields { grid-template-columns:1fr; }
+ .supplier-info-wide { grid-column:auto; }
+ .supplier-order-header { flex-direction:column; }
+}
+.supplier-return-button{border-color:#ae4c2e;color:#953e25}.supplier-return-dialog{width:min(560px,calc(100vw - 32px));max-height:85dvh;overflow:auto;border:1px solid #d6d0c4;border-radius:14px;padding:24px;color:inherit;background:#faf9f5}.supplier-return-dialog::backdrop{background:#20201866}.supplier-return-dialog label{display:grid;gap:8px}.supplier-return-dialog textarea{width:100%;padding:10px;border:1px solid #aaa;border-radius:8px;font:inherit}.supplier-return-dialog .si-actions{margin-top:16px}
+
+.supplier-source-images{display:flex;flex-wrap:wrap;gap:12px}.supplier-source-images a{display:grid;gap:4px;max-width:160px;overflow-wrap:anywhere}.supplier-source-images img{width:120px;height:120px;object-fit:contain;background:#fff;border:1px solid #ddd;border-radius:8px}

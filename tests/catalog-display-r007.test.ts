@@ -1,0 +1,28 @@
+import assert from 'node:assert/strict';
+import {catalogFields,catalogBeer,type CatalogRow} from '../lib/catalog';
+import {catalogDisplayFields,catalogMainIndices,catalogInventoryIndices,catalogDisplayValue,catalogExportRows} from '../lib/catalog-display';
+import {editCatalogRow,mergeCatalogDrafts,encodeCatalogDraft,decodeCatalogDraft} from '../lib/catalog-drafts';
+import {analyzeMaterial,materialDisplayValues} from '../lib/catalog-material';
+import {initial} from '../lib/domain';
+assert.equal(catalogFields.length,30);assert.equal(catalogFields[3],'Untappd 评分');assert.equal(catalogFields[25],'进店价');
+const expected=['中文酒名','酒精度 ABV（%）','酒款介绍','Untappd 评分','原产地','英文酒名','酒标图','产品图','酒款海报','供应商','默认杯型','门店售价','易拉罐售价','会员杯提档','订购规格','采购价格','物流状态','下一款上枪酒','上枪状态','销售位','生产日期','到期日期','微信酒单文案','备注','未开桶数','实物总桶数','酒厂／品牌','英文酒厂／品牌','酒型','门店风味标签','苦度 IBU','所属酒板'];
+assert.equal(catalogMainIndices.length,32);assert.deepEqual(new Set(catalogMainIndices.map(i=>catalogDisplayFields[i])),new Set(expected));assert.deepEqual(catalogInventoryIndices.map(i=>catalogDisplayFields[i]),['可用备用桶数','店外预定桶数','在途待收桶数']);
+for(const hidden of [16,23,24,25])assert(!catalogMainIndices.includes(hidden));
+const values=Array(30).fill('');values[0]='合成资料';values[1]='5';values[4]='日本';values[15]='90';values[25]='100';values[16]='旧仓储文字';values[18]='旧物流文字';values[23]='旧填写人';values[24]='旧父记录';
+const row:CatalogRow={id:'row',version:1,values,brewery:'合成酒厂',breweryEnglishName:'Synthetic Brewery',style:'酸啤',styleLabel:'柏林酸小麦',tags:['酸','偏甜'],ibu:'0'};
+assert.match(catalogDisplayValue(row,15),/90.*100/);assert.match(catalogDisplayValue(row,18),/旧仓储文字.*旧物流文字.*待核对/);assert.equal(catalogDisplayValue(row,17),'未设置／待完善');assert.equal(catalogDisplayValue(row,32),'柏林酸小麦');assert.equal(catalogDisplayValue(row,34),'0');
+const csv=catalogExportRows([row]);assert.equal(csv[0].length,35);assert.equal(csv[1][csv[0].indexOf('苦度 IBU')],'0');assert.equal(row.values.length,30);assert.equal(row.values[23],'旧填写人');assert.equal(row.values[24],'旧父记录');
+const original=initial('a').beers[0],saved=catalogBeer(values,{brewery:'合成厂',style:'酸啤',origin:'日本'}, {...original,ibu:'12.50',tags:['酸']});assert.equal(saved.ibu,'12.50');assert.deepEqual(saved.tags,['酸']);
+const local=editCatalogRow(row,{ibu:'12.50',tags:['果泥','偏甜']});const draft=decodeCatalogDraft(encodeCatalogDraft('u',[local],1),'u')!;assert.equal(draft.rows[0].ibu,'12.50');assert.deepEqual(draft.rows[0].tags,['果泥','偏甜']);assert.equal(draft.rows[0].values.length,30);
+const old={...row};delete old.ibu;delete old.tags;const oldLocal=editCatalogRow(old,{values:old.values.map((v,i)=>i===27?'旧客户端修改备注':v)}),merged=mergeCatalogDrafts([row],[oldLocal])[0];assert.equal(merged.ibu,'0');assert.deepEqual(merged.tags,['酸','偏甜'],'Older drafts omitting new metadata preserve latest shared values');
+const different=mergeCatalogDrafts([{...row,ibu:'9.1',tags:['酸']}],[local])[0];assert(different.draftConflicts?.some(c=>c.field==='ibu'));assert(different.draftConflicts?.some(c=>c.field==='tags'));
+const imported=analyzeMaterial('中文酒名,酒精度 ABV（%）,英文酒名,酒厂／品牌,英文酒厂／品牌,酒型,门店风味标签,苦度 IBU\n合成酒,5,Example Beer,合成酒厂,Synthetic Brewery,酸啤,酸、偏甜,0').records[0];assert.equal(imported.values.length,30);assert.equal(imported.values[0],'合成酒');assert.equal(imported.values[1],'5');assert.equal(imported.brewery,'合成酒厂');assert.equal(imported.breweryEnglishName,'Synthetic Brewery');assert.deepEqual(imported.tags,['酸','偏甜']);assert.equal(imported.ibu,'0');assert.equal(materialDisplayValues(imported)[34],'0');
+const legacy=analyzeMaterial('酒名,酒精度,订货规格,进店价,填写人,父记录\n旧酒,5,20L/桶,100,旧录入,旧父项').records[0];assert.equal(legacy.values[14],'20L/桶');assert.equal(legacy.values[25],'100');assert.equal(legacy.values[23],'旧录入');assert.equal(legacy.values[24],'旧父项');
+console.log('PASS: 32 visible master columns + 3 inventory projections, stable 30-value protocol, legacy price/logistics/audit preservation, shared optional fields, precision/zero, draft conflicts and old/new import headers.');
+
+const stats={availableReserve:1,reservedOutside:3,transitOutstanding:1,physicalTotal:1,unopened:1,asOfDay:'2026-10-30',lines:[],needsReview:false};
+const statsLocal=editCatalogRow({...row,catalogInventory:stats},{ibu:'3'}),statsServer={...row,catalogInventory:{...stats,reservedOutside:1,transitOutstanding:2}};
+assert.equal(mergeCatalogDrafts([statsServer],[statsLocal])[0].catalogInventory?.reservedOutside,1,'Background fact updates supersede old local projection while edits survive');
+assert.equal(mergeCatalogDrafts([{...row,catalogInventory:undefined}],[statsLocal])[0].catalogInventory,undefined,'Permission cropping cannot be undone by an unsaved draft');
+assert(!encodeCatalogDraft('u',[statsLocal],1).includes('catalogInventory'),'Authority projections never enter personal draft persistence');
+assert.equal(mergeCatalogDrafts([],[statsLocal])[0].catalogInventory,undefined,'Missing server rows cannot preserve a stale authority projection');

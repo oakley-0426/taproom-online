@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {feedbackTriggerOffset,type FeedbackRect} from '../lib/feedback-trigger-position';
+const viewport={x:0,y:0,width:390,height:900},base={x:332,y:842,width:46,height:46};
+const placed=(offset:{x:number;y:number}):FeedbackRect=>({...base,x:base.x-offset.x,y:base.y-offset.y});
+const intersects=(a:FeedbackRect,b:FeedbackRect)=>a.x<b.x+b.width&&a.x+a.width>b.x&&a.y<b.y+b.height&&a.y+a.height>b.y;
+assert.deepEqual(feedbackTriggerOffset(base,viewport,[]),{x:0,y:0},'No obstacle keeps the original corner.');
+assert.deepEqual(feedbackTriggerOffset(base,viewport,[{x:base.x-40,y:base.y,width:39,height:46}]),{x:0,y:0},'A nearby non-overlapping button does not move the launcher.');
+const edit={x:198,y:831,width:149,height:44},avoided=feedbackTriggerOffset(base,viewport,[edit]);
+assert.equal(avoided.x,0);assert(avoided.y>0);assert(!intersects(placed(avoided),edit),'The worksheet edit button is completely clear.');
+assert.deepEqual(feedbackTriggerOffset(base,viewport,[{...edit,y:400}]),{x:0,y:0},'Scrolling the obstacle away restores the default corner.');
+const rightRail={x:300,y:0,width:90,height:900},left=feedbackTriggerOffset(base,viewport,[rightRail]);
+assert(left.x>0);assert(!intersects(placed(left),rightRail),'A fully occupied right edge falls back to the left.');
+const keyboard=feedbackTriggerOffset(base,{x:0,y:300,width:390,height:400},[]),aboveKeyboard=placed(keyboard);
+assert(aboveKeyboard.y>=308&&aboveKeyboard.y+aboveKeyboard.height<=692,'Visual viewport changes keep the entire launcher visible.');
+const packed=placed(feedbackTriggerOffset(base,viewport,[{x:0,y:0,width:390,height:900}]));
+assert(packed.x>=0&&packed.y>=0&&packed.x+packed.width<=390&&packed.y+packed.height<=900,'Even an impossible packed viewport never sends the launcher offscreen.');
+console.log('PASS feedback trigger geometry: unchanged defaults, mobile button clearance, scroll recovery, edge fallback and viewport bounds.');

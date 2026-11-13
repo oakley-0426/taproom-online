@@ -1,0 +1,43 @@
+import assert from 'node:assert/strict';
+import {imageCandidates} from '../lib/catalog-image-confirmation';
+import {localBeerInfoResults,researchedBeerInfoResults,beerInfoChoiceWarning} from '../lib/preparation-beer-search';
+import {researchCandidateOutcome} from '../lib/catalog-match';
+import {researchQueries,imageResearchQueries} from '../lib/catalog-research-plan';
+import {discoverMedia,productPublisherMatches,type MediaCandidate} from '../lib/catalog-media';
+import type {SearchOutcome} from '../lib/catalog-search';
+const values=Array(30).fill('');values[0]='Enjoyer';
+for(const value of ['0','65','130.5']){
+ const choices=localBeerInfoResults([{id:'saved',version:4,values,ibu:value}],'Enjoyer')[0].choices;
+ assert.equal(choices.find(item=>item.field==='ibu')?.value,value,'Saved optional IBU, including zero, remains adoptable');
+}
+for(const value of ['',undefined,'未知','-1','NaN'])assert(!localBeerInfoResults([{id:'saved',version:4,values,ibu:value}],'Enjoyer')[0].choices.some(item=>item.field==='ibu'));
+assert.equal(beerInfoChoiceWarning('酒款身份尚未确认，可人工确认。'),'');
+assert.equal(beerInfoChoiceWarning('来源冲突，须人工核对'),'来源冲突，须人工核对');
+assert(researchQueries('Enjoyer',{brewery:'Hudson Valley'}).some(item=>/IBU/.test(item.query)));
+assert(imageResearchQueries('Enjoyer','Hudson Valley').every(item=>item.query.includes('hudsonvalleybrewery.com')&&!item.query.includes('site:')),'Official preference still allows fallback publishers');
+const make=(url:string,sourceUrl:string,width=1000):MediaCandidate=>({url,sourceUrl,width,height:width,field:7,label:'Enjoyer can',kind:'product-photo',status:'needs_review',productScoped:true,manualConfirmation:true});
+const official=make('https://images.squarespace-cdn.com/enjoyer-original.jpg','https://hudsonvalleybrewery.com/blog/2026/enjoyer',1600);
+const fallback=make('https://retailer.example/enjoyer.jpg','https://retailer.example/products/enjoyer',2400);
+assert.equal(imageCandidates([fallback,official],'Enjoyer')[0].url,official.url,'Suitable official original leads a larger retailer image');
+assert.equal(imageCandidates([fallback,{...official,width:100,height:100}],'Enjoyer')[0].url,fallback.url,'Low resolution official thumbnail does not displace a useful fallback');
+assert.equal(imageCandidates([fallback,{...fallback,sourceUrl:official.sourceUrl},official],'Enjoyer').length,2,'Cross-source URL duplication keeps only one image');
+assert(!imageCandidates([{...official,url:'https://images.squarespace-cdn.com/logo.png',label:'brewery logo'}],'Enjoyer').length);
+const urls=['https://brewery.example/products/enjoyer','https://brewery.example/products/enjoyer-2020'];
+const outcome:SearchOutcome={values,sources:urls.map(url=>({url,label:'product source'})),status:'待核对',mode:'searchpro',candidates:[],message:'',ibuEvidence:urls.map((url,index)=>({value:index?'65':'70',url,quote:'Enjoyer IBU '+(index?'65':'70'),sourceValidated:true,state:'conflict'})),review:{testedAt:'',identity:'matched',warning:'',evidence:[]}};
+const candidate={key:'candidate:0',name:'Enjoyer',chineseName:'享受者',brewery:'Hudson Valley',version:'2026',specification:'',evidence:[],sources:[outcome.sources[0]],differences:[],decision:'pending' as const,decisionVersion:0};
+const scoped=researchCandidateOutcome(outcome,candidate);
+assert.deepEqual(scoped.ibuEvidence?.map(item=>item.value),['70'],'One candidate cannot inherit IBU evidence from another version');
+const choice=researchedBeerInfoResults(scoped)[0].choices.find(item=>item.field==='ibu');assert.equal(choice?.value,'70');assert.equal(choice?.manualReview,true);
+console.log('PASS: R006 exact warning removal, R007 local/zero/unknown and source-scoped IBU, R008 official original preference and fallback preservation');
+
+const publisherUrl='https://newbrew.beer/products/enjoyer';
+const productHtml=JSON.stringify({'@graph':[{'@type':'Organization',name:'New Brew Brewery',url:'https://newbrew.beer/'},{'@type':'Product',name:'Enjoyer',brand:{name:'New Brew Brewery'},image:'https://cdn.example/enjoyer-can.jpg'}]});
+const publisherHtml='<script type="application/ld+json">'+productHtml+'</script>';
+assert(productPublisherMatches(publisherHtml,publisherUrl,'Enjoyer','New Brew Brewery'));
+assert(!productPublisherMatches(publisherHtml,'https://retailer.example/products/enjoyer','Enjoyer','New Brew Brewery'));
+assert(!productPublisherMatches(publisherHtml,publisherUrl,'Enjoyer 2026','New Brew Brewery'));
+assert(!productPublisherMatches(publisherHtml,publisherUrl,'Enjoyer','Other Brewery'));
+const generic=discoverMedia(publisherHtml,publisherUrl,'Enjoyer',true,'New Brew Brewery');
+assert.equal(generic[0].brewerySource,true,'Previously unknown breweries reuse same-domain structured publisher evidence');
+assert.equal(imageCandidates([fallback,...generic],'Enjoyer')[0].url,generic[0].url);
+console.log('PASS: unknown brewery product publisher evidence ranks originals without changing URL/download admission');

@@ -1,0 +1,162 @@
+.procurement-workspace{margin-top:0}.procurement-source-status{padding:20px 22px;border:1px solid var(--nm-line,#dce3dc);border-radius:14px;background:var(--nm-surface-soft,#f6f3ec);margin-bottom:18px}.procurement-source-status>div{display:flex;align-items:center;gap:12px;margin-bottom:10px}.procurement-source-status p{line-height:1.8;margin-top:8px;max-width:980px}.procurement-flow{list-style:none;padding:0;margin:0 0 20px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}.procurement-flow li{display:flex;align-items:center;gap:9px;padding:13px 14px;border:1px solid var(--nm-line,#dce3dc);border-radius:10px;color:var(--foreground,#26362d);background:var(--nm-surface,#fff)}.procurement-flow li>span{display:grid;place-items:center;width:23px;height:23px;flex-shrink:0;border-radius:50%;background:var(--accent,#f6ecd7);font-size:12px}.procurement-stage-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:20px}.procurement-stage-tabs button{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:15px 17px;min-height:54px;border:1px solid var(--nm-line,#dce3dc);border-radius:10px;background:var(--nm-surface,#fff);text-align:left;font-weight:600}.procurement-stage-tabs button[aria-selected=true]{border-color:var(--primary,#30382f);background:var(--primary,#30382f);color:var(--primary-foreground,#fffefa)}.procurement-stage-tabs button span{font-size:12px;font-weight:400;white-space:nowrap}.procurement-stage-tabs button:disabled{cursor:default}.procurement-review-area{padding:20px;border:1px solid var(--nm-line,#dce3dc);border-radius:12px;background:var(--nm-surface,#fff);margin-bottom:18px}.procurement-review-area[hidden]{display:none}.procurement-local-note{margin:14px 0 8px;color:var(--muted-foreground,#728076);font-size:13px;line-height:1.8}.procurement-review-area .supplier-actions p{line-height:1.8;margin-top:8px}.procurement-stage-heading{margin:22px 0 16px}.procurement-stage-heading p{line-height:1.8;margin-top:6px}.procurement-totals{margin-bottom:16px}.procurement-workspace .supplier-card p{overflow-wrap:anywhere}@media(max-width:900px){.procurement-flow{grid-template-columns:repeat(2,minmax(0,1fr))}.procurement-stage-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:560px){.procurement-source-status,.procurement-review-area{padding:15px}.procurement-source-status>div{align-items:start;flex-wrap:wrap}.procurement-stage-tabs button{padding:12px 10px;font-size:13px}.procurement-flow{font-size:12px;gap:6px}.procurement-flow li{padding:10px 8px;gap:6px}.procurement-review-area .supplier-actions{flex-wrap:wrap;gap:12px}}
+.orders-workspace{display:grid;gap:20px;min-width:0}.purchase-page-intro{display:flex;align-items:center;justify-content:space-between;gap:20px}.purchase-page-intro h2{margin:6px 0;font-size:24px}.procurement-workspace .purchase-totals{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:18px 0}.purchase-totals>div{display:flex;flex-direction:column;gap:10px;padding:20px;border:1px solid var(--nm-line,#dce3dc);border-radius:14px;background:var(--nm-surface,#fff)}.purchase-totals>div:first-child{background:var(--nm-surface-soft,#f6f3ec)}.purchase-totals span{color:var(--muted-foreground,#728076);font-size:13px}.purchase-totals strong{font-size:30px;line-height:1.1;font-variant-numeric:tabular-nums}.purchase-totals small{font-size:13px;font-weight:400;margin-left:7px}.orders-workspace .procurement-stage-tabs{grid-template-columns:repeat(5,minmax(0,1fr));margin-bottom:18px}.purchase-filterbar{display:flex;align-items:end;flex-wrap:wrap;gap:12px;padding:18px;border:1px solid var(--nm-line,#dce3dc);border-radius:14px;background:var(--nm-surface,#fff)}.purchase-filterbar label{display:grid;gap:7px;flex:1 1 140px;font-size:13px;min-width:0}.purchase-filterbar .purchase-search{flex:3 1 260px}.purchase-filterbar input,.purchase-filterbar select{width:100%;min-height:44px}.purchase-result-count{margin:14px 0;font-size:13px}.purchase-list{display:grid;gap:14px}.procurement-workspace .purchase-order-card{padding:22px;border:1px solid var(--nm-line,#dce3dc);border-radius:16px;background:var(--nm-surface,#fff);min-width:0;box-shadow:0 3px 12px #172d2010}.purchase-order-heading{display:flex;align-items:center;gap:14px}.purchase-order-heading>.beer-artwork{flex-shrink:0;width:56px;height:56px}.purchase-order-name{min-width:0;flex:1}.purchase-order-name h3{font-size:19px;margin:0 0 5px;overflow-wrap:anywhere}.purchase-order-name p{font-size:14px;overflow-wrap:anywhere;margin-bottom:6px}.purchase-id{display:block;font-size:12px;color:var(--muted-foreground,#728076);overflow-wrap:anywhere}.purchase-statuses{display:flex;flex-wrap:wrap;justify-content:end;align-items:center;gap:6px;max-width:40%}.purchase-statuses .pill{white-space:normal;text-align:center}.purchase-progress{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:20px 0 16px;padding:16px;border-radius:10px;background:var(--nm-surface-soft,#f6f3ec)}.purchase-progress span{color:var(--muted-foreground,#728076);font-size:13px}.purchase-progress b{color:var(--foreground,#26362d);font-size:20px;font-variant-numeric:tabular-nums;margin:0 3px}.purchase-progress progress{width:100%;height:5px;grid-column:1/-1;accent-color:var(--primary,#30382f)}.purchase-order-foot{display:flex;justify-content:space-between;align-items:center;gap:14px}.purchase-order-foot>p{font-size:14px;overflow-wrap:anywhere}.purchase-order-foot>p>span{padding:0 6px;color:var(--muted-foreground)}.procurement-workspace .supplier-actions{flex-wrap:wrap;gap:10px}.procurement-workspace button,.procurement-workspace select,.purchase-link{min-height:44px}.purchase-order-detail{border-top:1px solid var(--nm-line,#dce3dc);margin-top:18px;padding-top:18px}.purchase-detail-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 20px;margin:14px 0}.purchase-detail-grid>div{min-width:0;display:flex;flex-direction:column;gap:6px}.purchase-detail-grid small{font-size:12px;color:var(--muted-foreground,#728076)}.purchase-detail-grid b{font-size:14px;font-weight:500;overflow-wrap:anywhere}.purchase-order-detail>p{line-height:1.8;overflow-wrap:anywhere;margin:12px 0}.purchase-editor{margin:0 0 20px;min-width:0}.purchase-editor h3{font-size:22px;margin:6px 0}.purchase-fieldset{border:0;padding:0;min-width:0;display:grid;gap:20px}.purchase-form-group{padding-top:18px;border-top:1px solid var(--nm-line,#dce3dc)}.purchase-form-group h4{font-size:15px;margin:0 0 16px}.purchase-form-group h4 small{font-weight:400;color:var(--muted-foreground);font-size:12px;margin-left:8px}.purchase-form-group label>small{font-size:12px;color:var(--muted-foreground);line-height:1.6}.purchase-wide-field{grid-column:1/-1}.purchase-form-actions{padding-top:18px;border-top:1px solid var(--nm-line,#dce3dc)}.purchase-editor .review{min-width:0}.purchase-editor .review p{line-height:1.8;overflow-wrap:anywhere}.purchase-payment-confirm{margin-bottom:20px}.purchase-source-note{margin:14px 0;line-height:1.8}.purchase-source-note summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-size:13px}.purchase-source-note p{font-size:13px;color:var(--muted-foreground)}.purchase-inline-action{font:inherit;text-decoration:underline;padding:0 5px}.purchase-overview{padding:22px;border:1px solid var(--nm-line,#dce3dc);border-radius:14px;background:var(--nm-surface,#fff);margin:0 0 20px}.purchase-overview header{align-items:center}.purchase-overview h2{font-size:20px;margin-bottom:6px}.purchase-link{display:inline-flex;align-items:center;justify-content:center;font-weight:600;font-size:14px;text-decoration:underline;text-underline-offset:5px}.purchase-overview-list{display:grid}.purchase-overview-list>a{display:flex;align-items:center;gap:16px;padding:15px 0;border-top:1px solid var(--nm-line,#dce3dc);font-size:14px}.purchase-overview-list>a>div{display:grid;gap:5px;flex:1;min-width:0;overflow-wrap:anywhere}.purchase-overview-list small{color:var(--muted-foreground);font-size:12px}.purchase-overview-list>a:hover,.purchase-overview-list>a:focus-visible{background:var(--nm-surface-soft,#f6f3ec)}
+@media(max-width:900px){.orders-workspace .procurement-stage-tabs{display:flex;overflow-x:auto;padding-bottom:6px}.orders-workspace .procurement-stage-tabs button{flex:0 0 auto;min-width:130px}.purchase-statuses{max-width:45%}.purchase-detail-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.purchase-page-intro{align-items:start;flex-wrap:wrap;gap:14px}.purchase-page-intro>button{width:100%}.purchase-page-intro h2{font-size:21px}.procurement-workspace .purchase-totals{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.purchase-totals>div{padding:15px}.purchase-totals strong{font-size:27px}.procurement-workspace .purchase-order-card{padding:15px}.purchase-order-heading{flex-wrap:wrap;gap:10px}.purchase-order-heading>.beer-artwork{width:44px;height:44px}.purchase-order-name h3{font-size:17px}.purchase-statuses{max-width:none;justify-content:start;flex-basis:100%}.purchase-progress{gap:7px;padding:12px 9px}.purchase-progress span{font-size:11px}.purchase-progress b{font-size:18px;margin:0 1px}.purchase-order-foot{align-items:start;flex-direction:column}.purchase-order-foot .supplier-actions{width:100%}.purchase-order-foot button{flex:1}.purchase-filterbar{padding:14px}.purchase-filterbar .purchase-search{flex-basis:100%}.purchase-filterbar label{flex-basis:calc(50% - 6px)}.purchase-filterbar>button{width:100%}.purchase-detail-grid{grid-template-columns:1fr 1fr;gap:16px 10px}.purchase-detail-grid b{font-size:13px}.purchase-editor .supplier-fields{grid-template-columns:1fr}.purchase-form-actions button{width:100%}.purchase-overview{padding:15px}.purchase-overview-list>a{flex-wrap:wrap;gap:10px}.purchase-overview-list>a>div{flex-basis:100%}.purchase-overview-list>a>span{font-size:12px}.purchase-overview header{align-items:start}}
+
+
+/* Keep progress filters separate from registration and source association. */
+.orders-workspace .purchase-workspace-toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: stretch;
+  gap: 10px;
+}
+.orders-workspace .purchase-workspace-toolbar .procurement-stage-tabs {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  min-width: 0;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+}
+.orders-workspace .purchase-workspace-toolbar .procurement-stage-tabs button {
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 4px;
+}
+.orders-workspace #procurement-register {
+  height: auto;
+  min-width: 0;
+  min-height: 44px;
+  padding-inline: 12px;
+}
+.orders-workspace .purchase-filterbar {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr)) auto;
+  align-items: end;
+  gap: 10px;
+  padding: 14px;
+}
+.orders-workspace .purchase-filterbar :is(input, select, button) {
+  min-width: 0;
+  height: 44px;
+}
+.orders-workspace .purchase-result-count { margin: 10px 0; }
+.orders-workspace .purchase-order-empty {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px 16px;
+  min-height: 0;
+  padding: 14px 16px;
+  text-align: start;
+}
+.orders-workspace .purchase-order-empty :is(h3, p) { margin: 0; }
+.orders-workspace .purchase-order-empty h3 { font-size: 1rem; }
+.orders-workspace .purchase-order-empty p { font-size: .875rem; }
+.orders-workspace .purchase-order-empty button { min-height: 44px; }
+.purchase-workspace-toolbar>[aria-expanded=true]{border-color:var(--primary,#30382f);box-shadow:inset 0 -2px 0 var(--primary,#30382f);font-weight:600}
+.purchase-manual-entry{border-top:1px solid var(--nm-line,#dce3dc);padding-top:16px;margin-top:16px}
+.purchase-manual-entry h3{font-size:14px;margin-bottom:12px}
+.purchase-registration-actions{display:flex;align-items:flex-start;flex-wrap:wrap;gap:10px}
+.purchase-registration-actions>.lifecycle-order-builder{flex-basis:100%;min-width:0;margin-top:0}
+/* Keep the three ways to start an order together. Open reviews and their messages
+   use a separate row, so a long status can never push the buttons apart. */
+.orders-workspace .purchase-registration-actions {
+  align-items:center;
+  gap:8px;
+}
+.orders-workspace .purchase-registration-actions > .purchase-image-entry {
+  display:contents;
+}
+.orders-workspace .purchase-registration-actions > button,
+.orders-workspace .purchase-registration-actions > .purchase-image-entry > button {
+  min-height:44px;
+  margin:0;
+}
+.orders-workspace .purchase-registration-actions > .lifecycle-order-builder,
+.orders-workspace .purchase-registration-actions > .purchase-image-entry > :is(section,p) {
+  flex:1 1 100%;
+  order:1;
+  min-width:0;
+  margin:0;
+}
+.orders-workspace .feishu-import-entry > button {min-height:44px;}
+.orders-workspace .procurement-review-area > .feishu-import {
+  margin-top:16px;
+}
+@media(max-width:560px) {
+  .orders-workspace .purchase-registration-actions > button,
+  .orders-workspace .purchase-registration-actions > .purchase-image-entry > button {
+    width:100%;
+  }
+}
+.orders-workspace .purchase-statuses{max-width:none;gap:8px 12px}
+.purchase-status-dimension{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.purchase-status-dimension>small{color:var(--muted-foreground,#728076);font-size:11px}
+.purchase-confirmation-details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 20px;margin:16px 0}
+.purchase-confirmation-details>div{min-width:0}
+.purchase-confirmation-details dt{font-size:12px;color:var(--muted-foreground,#728076);margin-bottom:5px}
+.purchase-confirmation-details dd{font-size:14px;margin:0;overflow-wrap:anywhere}
+.purchase-payment-subject h4{font-size:18px;margin:8px 0 5px}
+.purchase-confirmation-boundary{border-top:1px solid var(--nm-line,#dce3dc);padding-top:12px}
+.purchase-receipt-totals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:16px 0}
+.purchase-receipt-totals>div{min-width:0}
+.purchase-receipt-totals dt{font-size:12px;color:var(--muted-foreground,#728076);line-height:1.6}
+.purchase-receipt-totals dd{font-size:24px;font-weight:600;font-variant-numeric:tabular-nums;margin:6px 0 0}
+.purchase-receipt-summary+.purchase-form-actions{margin-top:0}
+@media(max-width:900px){
+ .orders-workspace .purchase-order-heading{flex-wrap:wrap}
+ .orders-workspace .purchase-statuses{flex-basis:100%;justify-content:flex-start}
+}
+@media(max-width:700px){
+ .purchase-confirmation-details{gap:14px 12px}
+ .purchase-receipt-totals{gap:8px}
+ .purchase-receipt-totals dt{font-size:11px}
+ .purchase-receipt-totals dd{font-size:22px}
+}
+.purchase-context-actions{display:flex;flex-wrap:wrap;gap:12px;padding:0 18px 14px}.purchase-context-actions a{font-size:12px;line-height:1.8;color:#416542;text-decoration:underline;min-height:32px;display:inline-flex;align-items:center}@media(max-width:700px){.purchase-context-actions{padding-inline:12px;gap:6px}.purchase-context-actions a{min-height:44px}.procurement-stage-tabs{overflow-x:auto;max-width:100%;flex-wrap:wrap}}
+
+/* Long order names must wrap without imposing a minimum width on receipt inputs. */
+.purchase-editor{max-width:100%;overflow-wrap:anywhere}
+.purchase-editor fieldset{min-width:0;min-inline-size:0;max-width:100%}
+.purchase-editor :is(header,.supplier-fields,.form-grid,.purchase-confirmation-details)>*{min-width:0}
+.purchase-editor :is(input,select,textarea){min-width:0;max-width:100%}
+
+@media (min-width: 901px) and (max-width: 1150px) {
+  .orders-workspace .purchase-workspace-toolbar .procurement-stage-tabs button {
+    flex-direction: column;
+    gap: 2px;
+  }
+}
+@media (max-width: 900px) {
+  .orders-workspace .purchase-workspace-toolbar {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: repeat(2, auto);
+    gap: 6px;
+  }
+  .orders-workspace .purchase-workspace-toolbar .procurement-stage-tabs {
+    grid-area: 1 / 1 / -1 / -1;
+    grid-template-columns: subgrid;
+    grid-template-rows: subgrid;
+  }
+  .orders-workspace #procurement-register {
+    grid-area: 2 / 3;
+    padding-inline: 4px;
+  }
+}
+@media (max-width: 700px) {
+  .orders-workspace .purchase-filterbar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .orders-workspace .purchase-filterbar :is(.purchase-search, button) { grid-column: 1 / -1; }
+}
+@media (max-width: 400px) {
+  .orders-workspace .purchase-workspace-toolbar .procurement-stage-tabs button {
+    flex-direction: column;
+    gap: 2px;
+  }
+}

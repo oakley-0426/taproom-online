@@ -1,0 +1,82 @@
+{
+  "layers": [
+    {
+      "name": "0/0/0 · 蓝底",
+      "sourcePath": "0/0/0",
+      "image": "/posters/layers/13/0.webp",
+      "x": 0,
+      "y": 1,
+      "width": 2250,
+      "height": 3854
+    },
+    {
+      "name": "0/0/1 · 杯子",
+      "sourcePath": "0/0/1",
+      "image": "/posters/layers/13/1.webp",
+      "x": 118,
+      "y": 396,
+      "width": 2011,
+      "height": 2655
+    },
+    {
+      "name": "0/1/0 · <编组>",
+      "sourcePath": "0/1/0",
+      "image": "/posters/layers/13/2.webp",
+      "x": 169,
+      "y": 3393,
+      "width": 1067,
+      "height": 86
+    },
+    {
+      "name": "0/6/0 · 椭圆",
+      "sourcePath": "0/6/0",
+      "image": "/posters/layers/13/3.webp",
+      "x": 89,
+      "y": 2828,
+      "width": 1611,
+      "height": 191
+    },
+    {
+      "name": "0/7/0 · 图层 21",
+      "sourcePath": "0/7/0",
+      "image": "/posters/layers/13/4.webp",
+      "x": 295,
+      "y": 1287,
+      "width": 1660,
+      "height": 1049
+    },
+    {
+      "name": "0/8/0 · <路径> + <路径>",
+      "sourcePath": "0/8/0",
+      "image": "/posters/layers/13/5.webp",
+      "x": 635,
+      "y": 2124,
+      "width": 1351,
+      "height": 515
+    },
+    {
+      "name": "0/9/0 · 图层 16",
+      "sourcePath": "0/9/0",
+      "image": "/posters/layers/13/6.webp",
+      "x": 1627,
+      "y": 1104,
+      "width": 432,
+      "height": 432
+    },
+    {
+      "name": "0/10/0 · <编组>",
+      "sourcePath": "0/10/0",
+      "image": "/posters/layers/13/7.webp",
+      "x": 318,
+      "y": 914,
+      "width": 597,
+      "height": 597
+    }
+  ],
+  "artwork": {
+    "x": 1544,
+    "y": 3091,
+    "width": 540,
+    "height": 540
+  }
+}

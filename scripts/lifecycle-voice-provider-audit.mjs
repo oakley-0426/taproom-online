@@ -1,0 +1,14 @@
+// Test-process preload: record transport outcomes only, never request bodies or headers.
+import assert from 'node:assert/strict';
+import {appendFileSync,readFileSync} from 'node:fs';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
+const output=process.env.LIFECYCLE_VOICE_NETWORK_AUDIT;
+if(output){
+ assert(path.resolve(output).startsWith(path.join(root,'outputs')+path.sep));
+ const services=new Map([['https://tokenhub.tencentmaas.com/v1/chat/completions','model'],['https://tokenhub-intl.tencentmaas.com/v1/chat/completions','model'],['https://asr.tencentcloudapi.com/','asr']]);
+ const original=globalThis.fetch,fixtureFile=process.env.LIFECYCLE_VOICE_PROVIDER_FIXTURE;let fixtureIndex=0;
+ if(fixtureFile)assert(path.resolve(fixtureFile).startsWith(path.join(root,'outputs')+path.sep));
+ globalThis.fetch=async(input,options)=>{const url=typeof input==='string'?input:input instanceof URL?input.href:input.url,service=services.get(url);if(!service){if(fixtureFile&&/^https?:/.test(url))assert(['localhost','127.0.0.1'].includes(new URL(url).hostname),'Fixture process forbids all external transport.');return original(input,options);}const entry={service,realTransport:!fixtureFile,fixture:!!fixtureFile,startedAt:new Date().toISOString()};if(service==='model'){const model=JSON.parse(options.body).model;assert(['hy3','deepseek/deepseek-v4-flash-vision-exp','deepseek-v4-flash-0731','deepseek-v4-flash-202605','deepseek/deepseek-flash'].includes(model));entry.model=model;}try{if(fixtureFile){const fixture=JSON.parse(readFileSync(fixtureFile,'utf8'));const intent=service==='model'?fixture.intents[fixtureIndex++]:undefined;if(service==='model')assert(intent,'No implicit provider fixture response is allowed.');const body=service==='asr'?{Response:{Result:fixture.transcript,RequestId:'synthetic-no-network'}}:{choices:[{index:0,finish_reason:'tool_calls',message:{role:'assistant',content:null,tool_calls:[{id:'synthetic-'+fixtureIndex,type:'function',function:{name:intent.tool,arguments:JSON.stringify(intent.args)}}]}}]};entry.status=200;return new Response(JSON.stringify(body),{status:200,headers:{'Content-Type':'application/json'}});}const response=await original(input,options);entry.status=response.status;if(!response.ok){try{const body=await response.clone().json(),raw=body?.error?.code??body?.Response?.Error?.Code,code=typeof raw==='string'||typeof raw==='number'?String(raw):'';if(/^(?:[A-Za-z][A-Za-z0-9_.]{0,80}|[0-9]{3,9})$/.test(code))entry.providerCode=code;const param=body?.error?.param;if(['model','messages','tools','tool_choice','temperature','n','max_tokens','thinking','thinking.type','reasoning_effort'].includes(param))entry.parameterCategory=param;}catch{}}return response;}catch(error){entry.transportFailed=true;throw error;}finally{appendFileSync(output,JSON.stringify(entry)+'\n',{mode:0o600});}};
+}

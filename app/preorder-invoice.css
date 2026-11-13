@@ -1,0 +1,15 @@
+.booking-invoice { width: min(780px, calc(100vw - 24px)); max-height: min(90dvh, 1000px); overflow: auto; overscroll-behavior: contain; padding: clamp(16px, 3vw, 30px); margin: auto; border: 1px solid #ccc5b8; border-radius: 16px; color: #252521; background: #fffcf6; }
+.booking-invoice::backdrop { background: rgb(20 20 16 / .55); }
+.booking-invoice header,.booking-invoice-reference,.booking-invoice-actions { display: flex; gap: 10px; justify-content: space-between; align-items: center; flex-wrap: wrap; }
+.booking-invoice header h2 { margin: 0; }
+.booking-invoice fieldset { margin: 14px 0; padding: 12px; min-width: 0; border: 1px solid #c7c3b8; border-radius: 10px; }
+.booking-invoice legend { font-weight: 700; padding: 0 4px; }
+.booking-invoice label { display: grid; gap: 4px; min-width: 0; margin: 6px 0; font-size: .9rem; }
+.booking-invoice input:not([type=checkbox]),.booking-invoice select { width: 100%; min-width: 0; min-height: 42px; padding: 7px; box-sizing: border-box; }
+.booking-invoice button { min-height: 40px; padding: 5px 12px; }
+.booking-invoice .booking-expand { display: flex; align-items: center; margin: 14px 0; }
+.booking-invoice-values { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(118px,100%),1fr)); gap: 8px; align-items: end; }
+.booking-invoice-allocation { margin: 10px 0; border-left: 3px solid #b8924d; padding: 0 0 0 10px; }
+.booking-invoice-reference,.booking-invoice-message { background: #f1ecdf; padding: 12px; border-radius: 8px; overflow-wrap: anywhere; }
+.booking-invoice .booking-invoice-actions { justify-content: flex-start; }
+@media(max-width:500px) { .booking-invoice { max-height: 94dvh; } .booking-invoice-values { grid-template-columns: repeat(2,minmax(0,1fr)); } }

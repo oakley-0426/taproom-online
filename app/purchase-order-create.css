@@ -1,0 +1,180 @@
+.preorder-create-area {
+  min-width: 0;
+  container-type: inline-size;
+}
+
+.preorder-create-area .preorder-form {
+  display: grid;
+  gap: 16px;
+  margin: 0;
+  scroll-margin-top: 3rem;
+  padding: clamp(12px, 2cqi, 24px);
+}
+
+.preorder-form > h3 {
+  margin: 0;
+  font-size: 1.15rem;
+  line-height: 1.35;
+}
+
+.preorder-form > fieldset {
+  display: grid;
+  gap: 16px;
+  margin: 0;
+}
+
+.preorder-form .preorder-header-fields,
+.preorder-form .preorder-line-fields {
+  display: grid;
+  align-items: start;
+  gap: 12px 16px;
+  min-width: 0;
+}
+
+.preorder-header-fields {
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-areas: "supplier ordered number" "arrival note note";
+}
+
+.preorder-header-fields > .purchase-image-master-field { grid-area: supplier; }
+.preorder-header-fields > .preorder-order-date { grid-area: ordered; }
+.preorder-header-fields > .preorder-number { grid-area: number; }
+.preorder-header-fields > .preorder-arrival { grid-area: arrival; }
+.preorder-header-fields > .preorder-note { grid-area: note; }
+
+.preorder-form .lifecycle-builder-lines {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+}
+
+.preorder-form .lifecycle-builder-lines > article {
+  min-width: 0;
+  padding: clamp(12px, 1.6cqi, 20px);
+  border-radius: 12px;
+}
+
+.preorder-form .lifecycle-builder-lines > article > header {
+  min-height: 36px;
+  margin: 0 0 12px;
+}
+
+.preorder-line-fields {
+  grid-template-columns: minmax(0, 2.5fr) repeat(2, minmax(0, .75fr)) minmax(0, 1.1fr) minmax(0, 1.35fr);
+}
+
+.preorder-form :is(.preorder-header-fields, .preorder-line-fields) > label,
+.preorder-form .purchase-image-master-field,
+.preorder-form .preorder-arrival {
+  align-content: start;
+  gap: 6px;
+}
+
+.preorder-form label,
+.preorder-form .purchase-image-master-field > span {
+  font-size: .8125rem;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--nm-muted, #52655a);
+}
+
+.preorder-form :is(input, select, .purchase-master-trigger) {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 44px;
+}
+
+.preorder-form input,
+.preorder-form select {
+  font-variant-numeric: tabular-nums;
+}
+
+.preorder-form .preorder-line-fields > label {
+  align-self: stretch;
+  align-content: stretch;
+  grid-template-rows: 1fr auto;
+}
+
+.preorder-form .preorder-line-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 20px;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--nm-line, #dce3dc);
+}
+
+.preorder-form .preorder-line-arrival {
+  flex: 0 1 22rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.preorder-line-arrival > small {
+  display: block;
+  margin-top: 4px;
+  color: var(--nm-muted, #52655a);
+}
+
+.preorder-form .preorder-arrival {
+  display: grid;
+  grid-template-columns: minmax(0, .95fr) minmax(0, 1.2fr);
+  align-items: end;
+  column-gap: 8px;
+}
+
+.preorder-form .preorder-arrival > label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.preorder-line-estimate {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  color: var(--nm-muted, #52655a);
+  font-size: .8125rem;
+}
+
+.preorder-line-estimate b {
+  color: var(--nm-ink, #203329);
+  font-size: 1.05rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.preorder-form .preorder-add-line { justify-self: start; }
+.preorder-form .correction { margin: 0; }
+.preorder-form .lifecycle-actions {
+  margin: 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--nm-line, #dce3dc);
+}
+
+@container (max-width: 55rem) {
+  .preorder-header-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas: "supplier ordered" "number arrival" "note note";
+  }
+  .preorder-line-fields { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .preorder-line-fields > .purchase-image-master-field { grid-column: 1 / -1; }
+}
+
+@container (max-width: 36rem) {
+  .preorder-header-fields {
+    grid-template-areas: "supplier supplier" "ordered number" "arrival arrival" "note note";
+  }
+  .preorder-line-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .preorder-form .preorder-line-arrival { flex-basis: 100%; }
+  .preorder-form .preorder-line-estimate { width: 100%; justify-content: space-between; }
+  .preorder-form .preorder-line-fields,
+  .preorder-form .preorder-header-fields { column-gap: 10px; }
+}
+
+@container (max-width: 20rem) {
+  .preorder-header-fields { grid-template-areas: "supplier supplier" "ordered ordered" "number number" "arrival arrival" "note note"; }
+  .preorder-form .preorder-arrival { grid-template-columns: minmax(0, 1fr); }
+}

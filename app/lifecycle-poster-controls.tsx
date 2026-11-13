@@ -1,0 +1,20 @@
+'use client';
+import {Check,ChevronDown} from 'lucide-react';
+import ArchivedPosterViewer from './archived-poster-viewer';
+import {Button} from '@/components/ui/button';
+import type {LifecyclePlan,LifecyclePoster} from '@/lib/lifecycle-types';
+import type {PosterField} from '@/lib/poster-renderer';
+
+type Props={legacyLayout?:boolean;plan:LifecyclePlan;priceText:string;priceField:string;fields:PosterField[];currentText:string;templateConfirmed:boolean;templateCompatible?:boolean;specialTemplate?:boolean;saveStatus?:string;saveUnavailableReason?:string;priceIncluded:boolean;busy:boolean;canSave:boolean;canReadAssets:boolean;error:string;onPriceField:(key:string)=>void;onApplyPrice:()=>void;onConfirmTemplate:(confirmed:boolean)=>void;onSave:()=>void;onRestore:(archive:LifecyclePoster)=>void};
+export default function LifecyclePosterControls({legacyLayout=false,plan,priceText,priceField,fields,currentText,templateConfirmed,templateCompatible=templateConfirmed,specialTemplate=false,saveStatus,saveUnavailableReason,priceIncluded,busy,canSave,canReadAssets,error,onPriceField,onApplyPrice,onConfirmTemplate,onSave,onRestore}:Props) {
+ const invalid=plan.validity&&(!plan.validity.purchaseCurrent||!plan.validity.beerCurrent||!plan.validity.cupCurrent),archives=plan.posterArchives??(plan.poster?[plan.poster]:[]);
+ return <section className="poster-lifecycle" aria-label="海报与准备方案">
+  <div className="poster-archive-summary"><strong>{plan.poster?`已备存 v${plan.poster.exportVersion}`:'尚未备存'}</strong><span>{priceIncluded?'杯价已写入':'杯价待写入'}</span><span className={'poster-template-status '+(templateCompatible?'is-ready':'')}>{templateCompatible&&<Check size={14}/>} {specialTemplate?'合酿模板 · 请核对':templateCompatible?'杯型已匹配':'待选择匹配背景'}</span></div>
+  {invalid&&<p role="alert" className="error-box">采购、酒款或杯型资料已变化，请返回对应准备步骤重新核对。</p>}
+  <details className="poster-price-details" open={!priceIncluded||undefined}><summary>杯型、容量与价格 · 核对 / 重新写入</summary>  <div className="poster-lifecycle-price"><label>杯型与价格写入位置<select disabled={legacyLayout} aria-label="杯型与价格文字区" value={priceField} onChange={event=>onPriceField(event.target.value)}>{fields.filter(field=>field.key==='price'||!fields.some(item=>item.key==='price')).map(field=><option key={field.key} value={field.key}>{field.label}</option>)}</select></label><div className="poster-lifecycle-write"><Button variant="outline" onClick={onApplyPrice}>{legacyLayout?'使用独立杯价新版并写入':priceIncluded?'重新写入杯型与价格':'写入杯型与价格'}</Button><span className={priceIncluded?'is-ready':''}>{priceIncluded?<><Check size={14}/>已写入，请核对预览</>:'写入后可在预览中查看'}</span></div></div>
+  </details>
+  {!templateCompatible&&<p className="poster-template-warning" role="status">请按已确认杯型选择背景；当前文字与素材保留。</p>}
+  <div className="poster-lifecycle-details-row"><details className="poster-lifecycle-details"><summary>采购与版本详情<ChevronDown size={13}/></summary><dl><div><dt>实际杯型</dt><dd>{plan.cup.catalogCupName}</dd></div><div><dt>定价杯型</dt><dd>{plan.cup.pricingCupId}</dd></div><div><dt>采购明细号</dt><dd>{plan.purchaseId}</dd></div><div><dt>准备方案</dt><dd>第 {plan.version} 版 · {plan.beerId}</dd></div></dl><p className="poster-help">备存保留模板、编辑内容、素材引用与导出文件；采用本采购确认的资料和价格。</p><p className="poster-help">写入将替换当前文字：{currentText||'（空白）'}。PNG 和可编辑 PSD 均保留写入的内容。</p></details>
+  <details className="poster-lifecycle-archives"><summary>备存与导出版本（{archives.length}）</summary>{archives.length?archives.map(archive=><article key={archive.archiveId}><div><b>v{archive.exportVersion}</b><span>{new Date(archive.archivedAt).toLocaleString('zh-CN')}</span></div><Button variant="outline" size="sm" disabled={busy} onClick={()=>onRestore(archive)}>恢复 v{archive.exportVersion}</Button>{canReadAssets&&<ArchivedPosterViewer poster={archive} canReadAssets={canReadAssets} thumbnail={false}/>} {Object.entries(archive.assets).map(([format,asset])=>asset&&canReadAssets?<a key={format} href={asset.url} download={asset.filename}>下载 {format.toUpperCase()} v{archive.exportVersion}</a>:null)}{!archive.assets.png&&!archive.assets.psd&&<small>编辑内容与素材已备存，尚无导出文件。</small>}</article>):<p className="poster-help">备存后可恢复，导出时会将文件一并归档。</p>}</details></div>
+ </section>;
+}

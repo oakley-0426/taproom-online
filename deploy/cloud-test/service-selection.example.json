@@ -1,0 +1,14 @@
+{
+  "schema": "taproom-cloud-test-services-v1",
+  "approvedFor": "taproom-test",
+  "inheritsFrom": "replace-with-explicitly-approved-source-reference",
+  "capabilities": ["model", "image", "posterCopy", "asr", "search", "research"],
+  "arguments": [
+    "--approved-model-config", "/etc/taproom-test/services/model.conf",
+    "--approved-asr-config", "/etc/taproom-test/services/asr.conf",
+    "--approved-search-config", "/etc/taproom-test/services/search.conf",
+    "--enable-model",
+    "--model", "deepseek/deepseek-flash",
+    "--research-model", "deepseek/deepseek-flash"
+  ]
+}

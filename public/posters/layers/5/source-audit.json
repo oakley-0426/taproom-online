@@ -1,0 +1,5409 @@
+{
+  "source": "特酷杯/特酷杯浅酒_画板 1.psd",
+  "width": 2250,
+  "height": 3855,
+  "layers": [
+    {
+      "path": "0",
+      "name": "图层 1",
+      "kind": "group",
+      "visible": true,
+      "ownVisible": true,
+      "bbox": [
+        0,
+        0,
+        2250,
+        3855
+      ],
+      "opacity": 255,
+      "blendMode": "pass",
+      "clipping": false,
+      "mask": false,
+      "vectorMask": false,
+      "effects": false
+    },
+    {
+      "path": "0/0",
+      "name": "<编组>",
+      "kind": "group",
+      "visible": true,
+      "ownVisible": true,
+      "bbox": [
+        0,
+        0,
+        2250,
+        3855
+      ],
+      "opacity": 255,
+      "blendMode": "pass",
+      "clipping": false,
+      "mask": false,
+      "vectorMask": false,
+      "effects": false
+    },
+    {
+      "path": "0/0/0",
+      "name": "<编组>",
+      "kind": "group",
+      "visible": true,
+      "ownVisible": true,
+      "bbox": [
+        0,
+        0,
+        2250,
+        3855
+      ],
+      "opacity": 255,
+      "blendMode": "pass",
+      "clipping": false,
+      "mask": false,
+      "vectorMask": false,
+      "effects": false
+    },
+    {
+      "path": "0/0/0/0",
+      "name": "<编组>",
+      "kind": "group",
+      "visible": true,
+      "ownVisible": true,
+      "bbox": [
+        0,
+        0,
+        2250,
+        3855
+      ],
+      "opacity": 255,
+      "blendMode": "pass",
+      "clipping": false,
+      "mask": false,
+      "vectorMask": false,
+      "effects": false
+    },
+    {
+      "path": "0/0/0/0/0",
+      "name": "<编组> + <编组>",
+      "kind": "pixel",
+      "visible": true,
+      "ownVisible": true,
+      "bbox": [
+        0,
+        0,
+        2250,
+        3855
+      ],
+      "opacity": 255,
+      "blendMode": "norm",
+      "clipping": false,
+      "mask": false,
+      "vectorMask": false,
+      "effects": false
+    },
+    {
+      "path": "0/0/0/1",
+      "name": "<编组>",
+      "kind": "group",
+      "visible": true,
+      "ownVisible": true,
+      "bbox": [
+        186,
+        1026,
+        2039,
+        2563
+      ],
+      "opacity": 255,
+      "blendMode": "pass",
+      "clipping": false,
+      "mask": false,
+      "vectorMask": false,
+      "effects": false
+    },
+    {
+      "path": "0/0/0/1/0",
+      "name": "<路径> + <路径> + <椭圆>",
+      "kind": "pixel",
+      "visible": true,
+      "ownVisible": true,
+      "bbox": [
+        186,
+        1026,
+        2039,
+        2294
+      ],
+      "opacity": 255,
+      "blendMode": "norm",
+      "clipping": false,
+      "mask": false,
+      "vectorMask": false,
+      "effects": false
+    },
+    {
+      "path": "0/0/0/1/1",
+      "name": "<路径>",
+      "kind": "pixel",
+      "visible": true,
+      "ownVisible": true,
+      "bbox": [
+        406,
+        1056,
+        976,
+        1626
+      ],
+      "opacity": 255,
+      "blendMode": "norm",
+      "clipping": false,
+      "mask": false,
+      "vectorMask": false,
+      "effects": false
+    },
+    {
+      "path": "0/0/0/1/2",
+      "name": "<编组>",
+      "kind": "pixel",
+      "visible": true,
+      "ownVisible": true,
+      "bbox": [
+        1335,
+        1081,
+        1767,
+        1513
+      ],
+      "opacity": 255,
+      "blendMode": "norm",
+      "clipping": false,
+      "mask": false,
+      "vectorMask": false,
+      "effects": false
+    },
+    {
+      "path": "0/0/0/1/3",
+      "name": "<路径> + <路径> + <路径> + <椭圆> + <椭圆> + <路径> + <路径> + <路径>",
+      "kind": "pixel",
+      "visible": true,
+      "ownVisible": true,
+      "bbox": [
+        635,
+        2048,
+        1986,
+        2563
+      ],
+      "opacity": 255,
+      "blendMode": "norm",
+      "clipping": false,
+      "mask": false,
+      "vectorMask": false,
+      "effects": false
+    },
+    {
+      "path": "0/0/1",
+      "name": "<编组>",
+      "kind": "pixel",
+      "visible": true,
+      "ownVisible": true,
+      "bbox": [
+        169,
+        3398,
+        1237,
+        3486
+      ],
+      "opacity": 255,
+      "blendMode": "norm",
+      "clipping": false,
+      "mask": false,
+      "vectorMask": false,
+      "effects": false
+    },
+    {
+      "path": "0/1",
+      "name": "椭圆 1",
+      "kind": "shape",
+      "visible": true,
+      "ownVisible": true,
+      "bbox": [
+        91,
+        2819,
+        1312,
+        3020
+      ],
+      "opacity": 255,
+      "blendMode": "norm",
+      "clipping": false,
+      "mask": false,
+      "vectorMask": true,
+      "effects": false
+    },
+    {
+      "path": "0/2",
+      "name": "椭圆 1 拷贝",
+      "kind": "shape",
+      "visible": false,
+      "ownVisible": false,
+      "bbox": [
+        925,
+        2830,
+        1868,
+        3028
+      ],
+      "opacity": 255,
+      "blendMode": "norm",
+      "clipping": false,
+      "mask": false,
+      "vectorMask": true,
+      "effects": false
+    },
+    {
+      "path": "0/3",
+      "name": "酒标",
+      "kind": "pixel",
+      "visible": false,
+      "ownVisible": false,
+      "bbox": [
+        1544,
+        3097,
+        2084,
+        3637
+      ],
+      "opacity": 255,
+      "blendMode": "norm",
+      "clipping": false,
+      "mask": false,
+      "vectorMask": false,
+      "effects": false
+    },
+    {
+      "path": "0/4",
+      "name": "酒标 拷贝",
+      "kind": "pixel",
+      "visible": true,
+      "ownVisible": true,
+      "bbox": [
+        1544,
+        3097,
+        2084,
+        3637
+      ],
+      "opacity": 255,
+      "blendMode": "norm",
+      "clipping": false,
+      "mask": false,
+      "vectorMask": false,
+      "effects": true
+    },
+    {
+      "path": "0/5",
+      "name": "图层 2",
+      "kind": "pixel",
+      "visible": true,
+      "ownVisible": true,
+      "bbox": [
+        1552,
+        3097,
+        2103,
+        3633
+      ],
+      "opacity": 255,
+      "blendMode": "norm",
+      "clipping": true,
+      "mask": false,
+      "vectorMask": false,
+      "effects": true
+    },
+    {
+      "path": "0/6",
+      "name": "图层 3",
+      "kind": "pixel",
+      "visible": true,
+      "ownVisible": true,
+      "bbox": [
+        1505,
+        3108,
+        3413,
+        3634
+      ],
+      "opacity": 255,
+      "blendMode": "norm",
+      "clipping": true,
+      "mask": false,
+      "vectorMask": false,
+      "effects": false
+    },
+    {
+      "path": "0/7",
+      "name": "图层 5",
+      "kind": "pixel",
+      "visible": true,
+      "ownVisible": true,
+      "bbox": [
+        1564,
+        3118,
+        2064,
+        3618
+      ],
+      "opacity": 255,
+      "blendMode": "norm",
+      "clipping": true,
+      "mask": false,
+      "vectorMask": false,
+      "effects": false
+    },
+    {
+      "path": "0/8",
+      "name": "图层 6",
+      "kind": "pixel",
+      "visible": true,
+      "ownVisible": true,
+      "bbox": [
+        1556,
+        3106,
+        2075,
+        3625
+      ],
+      "opacity": 255,
+      "blendMode": "norm",
+      "clipping": true,
+      "mask": false,
+      "vectorMask": false,
+      "effects": false
+    },
+    {
+      "path": "0/9",
+      "name": "图层 7",
+      "kind": "pixel",
+      "visible": true,
+      "ownVisible": true,
+      "bbox": [
+        700,
+        2527,
+        2197,
+        4076
+      ],
+      "opacity": 255,
+      "blendMode": "norm",
+      "clipping": true,
+      "mask": false,
+      "vectorMask": false,
+      "effects": false
+    },
+    {
+      "path": "0/10",
+      "name": "图层 8",
+      "kind": "pixel",
+      "visible": true,
+      "ownVisible": true,
+      "bbox": [
+        1531,
+        3090,
+        2090,
+        3700
+      ],
+      "opacity": 255,
+      "blendMode": "norm",
+      "clipping": true,
+      "mask": false,
+      "vectorMask": false,
+      "effects": false
+    },
+    {
+      "path": "0/11",
+      "name": "图层 9",
+      "kind": "pixel",
+      "visible": true,
+      "ownVisible": true,
+      "bbox": [
+        1544,
+        3108,
+        2079,
+        3643
+      ],
+      "opacity": 255,
+      "blendMode": "norm",
+      "clipping": true,
+      "mask": false,
+      "vectorMask": false,
+      "effects": false
+    },
+    {
+      "path": "0/12",
+      "name": "图层 11",
+      "kind": "pixel",
+      "visible": true,
+      "ownVisible": true,
+      "bbox": [
+        1240,
+        3079,
+        2143,
+        3680
+      ],
+      "opacity": 255,
+      "blendMode": "norm",
+      "clipping": true,
+      "mask": false,
+      "vectorMask": false,
+      "effects": false
+    },
+    {
+      "path": "0/13",
+      "name": "图层 12",
+      "kind": "pixel",
+      "visible": true,
+      "ownVisible": true,
+      "bbox": [
+        1536,
+        2679,
+        2097,
+        3717
+      ],
+      "opacity": 255,
+      "blendMode": "norm",
+      "clipping": true,
+      "mask": false,
+      "vectorMask": false,
+      "effects": false
+    },
+    {
+      "path": "0/14",
+      "name": "图层 13",
+      "kind": "pixel",
+      "visible": true,
+      "ownVisible": true,
+      "bbox": [
+        1546,
+        3098,
+        2082,
+        3634
+      ],
+      "opacity": 255,
+      "blendMode": "norm",
+      "clipping": true,
+      "mask": false,
+      "vectorMask": false,
+      "effects": false
+    },
+    {
+      "path": "0/15",
+      "name": "图层 14",
+      "kind": "pixel",
+      "visible": true,
+      "ownVisible": true,
+      "bbox": [
+        1555,
+        3105,
+        2074,
+        3625
+      ],
+      "opacity": 255,
+      "blendMode": "norm",
+      "clipping": true,
+      "mask": false,
+      "vectorMask": false,
+      "effects": false
+    },
+    {
+      "path": "0/16",
+      "name": "图层 15",
+      "kind": "pixel",
+      "visible": true,
+      "ownVisible": true,
+      "bbox": [
+        1557,
+        3094,
+        2078,
+        3721
+      ],
+      "opacity": 255,
+      "blendMode": "norm",
+      "clipping": true,
+      "mask": false,
+      "vectorMask": false,
+      "effects": false
+    },
+    {
+      "path": "0/17",
+      "name": "图层 16",
+      "kind": "pixel",
+      "visible": true,
+      "ownVisible": true,
+      "bbox": [
+        1549,
+        3079,
+        2305,
+        3650
+      ],
+      "opacity": 255,
+      "blendMode": "norm",
+      "clipping": true,
+      "mask": false,
+      "vectorMask": false,
+      "effects": false
+    },
+    {
+      "path": "0/18",
+      "name": "图层 17",
+      "kind": "pixel",
+      "visible": true,
+      "ownVisible": true,
+      "bbox": [
+        1547,
+        3079,
+        2088,
+        3844
+      ],
+      "opacity": 255,
+      "blendMode": "norm",
+      "clipping": true,
+      "mask": false,
+      "vectorMask": false,
+      "effects": false
+    },
+    {
+      "path": "0/19",
+      "name": "图层 18",
+      "kind": "pixel",
+      "visible": true,
+      "ownVisible": true,
+      "bbox": [
+        1554,
+        3106,
+        2094,
+        3628
+      ],
+      "opacity": 255,
+      "blendMode": "norm",
+      "clipping": true,
+      "mask": false,
+      "vectorMask": false,
+      "effects": false
+    },
+    {
+      "path": "0/20",
+      "name": "图层 19",
+      "kind": "pixel",
+      "visible": true,
+      "ownVisible": true,
+      "bbox": [
+        1556,
+        3105,
+        2080,
+        3629
+      ],
+      "opacity": 255,
+      "blendMode": "norm",
+      "clipping": true,
+      "mask": false,
+      "vectorMask": false,
+      "effects": false
+    },
+    {
+      "path": "0/21",
+      "name": "图层 20",
+      "kind": "pixel",
+      "visible": true,
+      "ownVisible": true,
+      "bbox": [
+        1550,
+        3105,
+        2080,
+        3861
+      ],
+      "opacity": 255,
+      "blendMode": "norm",
+      "clipping": true,
+      "mask": false,
+      "vectorMask": false,
+      "effects": false
+    },
+    {
+      "path": "0/22",
+      "name": "图层 21",
+      "kind": "pixel",
+      "visible": true,
+      "ownVisible": true,
+      "bbox": [
+        1551,
+        3104,
+        2078,
+        3631
+      ],
+      "opacity": 255,
+      "blendMode": "norm",
+      "clipping": true,
+      "mask": false,
+      "vectorMask": false,
+      "effects": false
+    },
+    {
+      "path": "0/23",
+      "name": "图层 22",
+      "kind": "pixel",
+      "visible": true,
+      "ownVisible": true,
+      "bbox": [
+        1490,
+        3100,
+        2224,
+        3633
+      ],
+      "opacity": 255,
+      "blendMode": "norm",
+      "clipping": true,
+      "mask": false,
+      "vectorMask": false,
+      "effects": false
+    },
+    {
+      "path": "0/24",
+      "name": "图层 23",
+      "kind": "pixel",
+      "visible": true,
+      "ownVisible": true,
+      "bbox": [
+        1553,
+        3107,
+        2073,
+        3627
+      ],
+      "opacity": 255,
+      "blendMode": "norm",
+      "clipping": true,
+      "mask": false,
+      "vectorMask": false,
+      "effects": false
+    },
+    {
+      "path": "0/25",
+      "name": "图层 24",
+      "kind": "pixel",
+      "visible": true,
+      "ownVisible": true,
+      "bbox": [
+        1551,
+        3103,
+        2087,
+        3860
+      ],
+      "opacity": 255,
+      "blendMode": "norm",
+      "clipping": true,
+      "mask": false,
+      "vectorMask": false,
+      "effects": false
+    },
+    {
+      "path": "0/26",
+      "name": "图层 25",
+      "kind": "pixel",
+      "visible": true,
+      "ownVisible": true,
+      "bbox": [
+        1556,
+        3109,
+        2075,
+        3628
+      ],
+      "opacity": 255,
+      "blendMode": "norm",
+      "clipping": true,
+      "mask": false,
+      "vectorMask": false,
+      "effects": false
+    },
+    {
+      "path": "0/27",
+      "name": "图层 26",
+      "kind": "pixel",
+      "visible": true,
+      "ownVisible": true,
+      "bbox": [
+        1550,
+        3103,
+        2081,
+        3634
+      ],
+      "opacity": 255,
+      "blendMode": "norm",
+      "clipping": true,
+      "mask": false,
+      "vectorMask": false,
+      "effects": false
+    },
+    {
+      "path": "0/28",
+      "name": "图层 27",
+      "kind": "pixel",
+      "visible": true,
+      "ownVisible": true,
+      "bbox": [
+        1554,
+        3105,
+        2078,
+        3629
+      ],
+      "opacity": 255,
+      "blendMode": "norm",
+      "clipping": true,
+      "mask": false,
+      "vectorMask": false,
+      "effects": false
+    },
+    {
+      "path": "0/29",
+      "name": "图层 28",
+      "kind": "pixel",
+      "visible": true,
+      "ownVisible": true,
+      "bbox": [
+        1556,
+        3100,
+        2077,
+        3794
+      ],
+      "opacity": 255,
+      "blendMode": "norm",
+      "clipping": true,
+      "mask": false,
+      "vectorMask": false,
+      "effects": false
+    },
+    {
+      "path": "0/30",
+      "name": "图层 29",
+      "kind": "pixel",
+      "visible": true,
+      "ownVisible": true,
+      "bbox": [
+        1554,
+        3107,
+        2077,
+        3904
+      ],
+      "opacity": 255,
+      "blendMode": "norm",
+      "clipping": true,
+      "mask": false,
+      "vectorMask": false,
+      "effects": false
+    },
+    {
+      "path": "0/31",
+      "name": "图层 30",
+      "kind": "pixel",
+      "visible": true,
+      "ownVisible": true,
+      "bbox": [
+        1556,
+        3110,
+        2084,
+        3932
+      ],
+      "opacity": 255,
+      "blendMode": "norm",
+      "clipping": true,
+      "mask": false,
+      "vectorMask": false,
+      "effects": false
+    },
+    {
+      "path": "0/32",
+      "name": "截屏2026-07-30 20.00.17",
+      "kind": "smartobject",
+      "visible": true,
+      "ownVisible": true,
+      "bbox": [
+        1146,
+        2726,
+        2585,
+        4138
+      ],
+      "opacity": 255,
+      "blendMode": "norm",
+      "clipping": true,
+      "mask": false,
+      "vectorMask": false,
+      "effects": false
+    },
+    {
+      "path": "0/33",
+      "name": "图层 31",
+      "kind": "pixel",
+      "visible": true,
+      "ownVisible": true,
+      "bbox": [
+        1555,
+        3106,
+        2098,
+        3629
+      ],
+      "opacity": 255,
+      "blendMode": "norm",
+      "clipping": true,
+      "mask": false,
+      "vectorMask": false,
+      "effects": false
+    },
+    {
+      "path": "0/34",
+      "name": "图层 32",
+      "kind": "pixel",
+      "visible": true,
+      "ownVisible": true,
+      "bbox": [
+        1555,
+        3107,
+        2075,
+        3627
+      ],
+      "opacity": 255,
+      "blendMode": "norm",
+      "clipping": true,
+      "mask": false,
+      "vectorMask": false,
+      "effects": false
+    },
+    {
+      "path": "0/35",
+      "name": "图层 33",
+      "kind": "pixel",
+      "visible": true,
+      "ownVisible": true,
+      "bbox": [
+        1552,
+        3108,
+        2080,
+        3627
+      ],
+      "opacity": 255,
+      "blendMode": "norm",
+      "clipping": true,
+      "mask": false,
+      "vectorMask": false,
+      "effects": false
+    },
+    {
+      "path": "0/36",
+      "name": "IMG_4026",
+      "kind": "smartobject",
+      "visible": true,
+      "ownVisible": true,
+      "bbox": [
+        1467,
+        2278,
+        2412,
+        4322
+      ],
+      "opacity": 255,
+      "blendMode": "norm",
+      "clipping": true,
+      "mask": false,
+      "vectorMask": false,
+      "effects": false
+    },
+    {
+      "path": "0/37",
+      "name": "1532 2",
+      "kind": "smartobject",
+      "visible": true,
+      "ownVisible": true,
+      "bbox": [
+        1493,
+        3041,
+        2087,
+        3872
+      ],
+      "opacity": 255,
+      "blendMode": "norm",
+      "clipping": true,
+      "mask": false,
+      "vectorMask": false,
+      "effects": false
+    },
+    {
+      "path": "0/38",
+      "name": "图层 34",
+      "kind": "pixel",
+      "visible": true,
+      "ownVisible": true,
+      "bbox": [
+        1554,
+        3109,
+        2077,
+        3632
+      ],
+      "opacity": 255,
+      "blendMode": "norm",
+      "clipping": true,
+      "mask": false,
+      "vectorMask": false,
+      "effects": false
+    },
+    {
+      "path": "0/39",
+      "name": "图层 35",
+      "kind": "pixel",
+      "visible": true,
+      "ownVisible": true,
+      "bbox": [
+        1496,
+        3105,
+        2181,
+        3626
+      ],
+      "opacity": 255,
+      "blendMode": "norm",
+      "clipping": true,
+      "mask": false,
+      "vectorMask": false,
+      "effects": false
+    },
+    {
+      "path": "0/40",
+      "name": "IMG_4721",
+      "kind": "smartobject",
+      "visible": true,
+      "ownVisible": true,
+      "bbox": [
+        1537,
+        3010,
+        2165,
+        3889
+      ],
+      "opacity": 255,
+      "blendMode": "norm",
+      "clipping": true,
+      "mask": false,
+      "vectorMask": false,
+      "effects": false
+    },
+    {
+      "path": "0/41",
+      "name": "图层 10",
+      "kind": "pixel",
+      "visible": false,
+      "ownVisible": false,
+      "bbox": [
+        1203,
+        2746,
+        2391,
+        3751
+      ],
+      "opacity": 255,
+      "blendMode": "norm",
+      "clipping": false,
+      "mask": false,
+      "vectorMask": false,
+      "effects": false
+    },
+    {
+      "path": "0/42",
+      "name": "渴望酒花2号 三倍干投三倍IPA",
+      "kind": "type",
+      "visible": true,
+      "ownVisible": true,
+      "bbox": [
+        161,
+        3082,
+        1130,
+        3362
+      ],
+      "opacity": 255,
+      "blendMode": "norm",
+      "clipping": false,
+      "mask": false,
+      "vectorMask": false,
+      "effects": false,
+      "text": "想象中的雨：花椒\r农舍艾尔",
+      "transform": [
+        2.0833333333333335,
+        0.0,
+        0.0,
+        2.0833333333333335,
+        -15939.583333333334,
+        -15139.5
+      ],
+      "engine": {
+        "Editor": {
+          "Text": "想象中的雨：花椒\r农舍艾尔\r"
+        },
+        "ParagraphRun": {
+          "DefaultRunData": {
+            "ParagraphSheet": {
+              "DefaultStyleSheet": 0,
+              "Properties": {}
+            },
+            "Adjustments": {
+              "Axis": [
+                1.0,
+                0.0,
+                1.0
+              ],
+              "XY": [
+                0.0,
+                0.0
+              ]
+            }
+          },
+          "RunArray": [
+            {
+              "ParagraphSheet": {
+                "DefaultStyleSheet": 0,
+                "Properties": {
+                  "Justification": 0,
+                  "FirstLineIndent": 0.0,
+                  "StartIndent": 0.0,
+                  "EndIndent": 0.0,
+                  "SpaceBefore": 0.0,
+                  "SpaceAfter": 0.0
+                }
+              },
+              "Adjustments": {
+                "Axis": [
+                  1.0,
+                  0.0,
+                  1.0
+                ],
+                "XY": [
+                  0.0,
+                  0.0
+                ]
+              }
+            },
+            {
+              "ParagraphSheet": {
+                "DefaultStyleSheet": 0,
+                "Properties": {
+                  "Justification": 0,
+                  "FirstLineIndent": 0.0,
+                  "StartIndent": 0.0,
+                  "EndIndent": 0.0,
+                  "SpaceBefore": 0.0,
+                  "SpaceAfter": 0.0
+                }
+              },
+              "Adjustments": {
+                "Axis": [
+                  1.0,
+                  0.0,
+                  1.0
+                ],
+                "XY": [
+                  0.0,
+                  0.0
+                ]
+              }
+            }
+          ],
+          "RunLengthArray": [
+            9,
+            5
+          ],
+          "IsJoinable": 1
+        },
+        "StyleRun": {
+          "DefaultRunData": {
+            "StyleSheet": {
+              "StyleSheetData": {}
+            }
+          },
+          "RunArray": [
+            {
+              "StyleSheet": {
+                "StyleSheetData": {
+                  "Font": 0,
+                  "FontSize": 62.0,
+                  "HorizontalScale": 1.0,
+                  "Tracking": 0,
+                  "AutoKerning": true,
+                  "Kerning": 0,
+                  "BaselineShift": 0.0,
+                  "BaselineDirection": 1,
+                  "FillColor": {
+                    "Type": 1,
+                    "Values": [
+                      1.0,
+                      0.0,
+                      0.0,
+                      0.0
+                    ]
+                  }
+                }
+              }
+            }
+          ],
+          "RunLengthArray": [
+            14
+          ],
+          "IsJoinable": 2
+        },
+        "GridInfo": {
+          "GridIsOn": false,
+          "ShowGrid": false,
+          "GridSize": 18.0,
+          "GridLeading": 22.0,
+          "GridColor": {
+            "Type": 1,
+            "Values": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          },
+          "GridLeadingFillColor": {
+            "Type": 1,
+            "Values": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          },
+          "AlignLineHeightToGridFlags": false
+        },
+        "AntiAlias": 4,
+        "UseFractionalGlyphWidths": true,
+        "Rendered": {
+          "Version": 1,
+          "Shapes": {
+            "WritingDirection": 0,
+            "Children": [
+              {
+                "ShapeType": 0,
+                "Procession": 0,
+                "Lines": {
+                  "WritingDirection": 0,
+                  "Children": []
+                },
+                "Cookie": {
+                  "Photoshop": {
+                    "ShapeType": 0,
+                    "PointBase": [
+                      0.0,
+                      0.0
+                    ],
+                    "Base": {
+                      "ShapeType": 0,
+                      "TransformPoint0": [
+                        1.0,
+                        0.0
+                      ],
+                      "TransformPoint1": [
+                        0.0,
+                        1.0
+                      ],
+                      "TransformPoint2": [
+                        0.0,
+                        0.0
+                      ]
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "resources": {
+        "KinsokuSet": [
+          {
+            "Name": "PhotoshopKinsokuHard",
+            "NoStart": "、。，．・：；？！ー―’”）〕］｝〉》」』】ヽヾゝゞ々ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶ゛゜?!)]},.:;℃℉¢％‰",
+            "NoEnd": "‘“（〔［｛〈《「『【([{￥＄£＠§〒＃",
+            "Keep": "―‥",
+            "Hanging": "、。.,"
+          },
+          {
+            "Name": "PhotoshopKinsokuSoft",
+            "NoStart": "、。，．・：；？！’”）〕］｝〉》」』】ヽヾゝゞ々",
+            "NoEnd": "‘“（〔［｛〈《「『【",
+            "Keep": "―‥",
+            "Hanging": "、。.,"
+          }
+        ],
+        "MojiKumiSet": [
+          {
+            "InternalName": "Photoshop6MojiKumiSet1"
+          },
+          {
+            "InternalName": "Photoshop6MojiKumiSet2"
+          },
+          {
+            "InternalName": "Photoshop6MojiKumiSet3"
+          },
+          {
+            "InternalName": "Photoshop6MojiKumiSet4"
+          }
+        ],
+        "TheNormalStyleSheet": 0,
+        "TheNormalParagraphSheet": 0,
+        "ParagraphSheetSet": [
+          {
+            "Name": "正常 RGB",
+            "DefaultStyleSheet": 0,
+            "Properties": {
+              "Justification": 0,
+              "FirstLineIndent": 0.0,
+              "StartIndent": 0.0,
+              "EndIndent": 0.0,
+              "SpaceBefore": 0.0,
+              "SpaceAfter": 0.0,
+              "AutoHyphenate": true,
+              "HyphenatedWordSize": 6,
+              "PreHyphen": 2,
+              "PostHyphen": 2,
+              "ConsecutiveHyphens": 8,
+              "Zone": 36.0,
+              "WordSpacing": [
+                0.8,
+                1.0,
+                1.33
+              ],
+              "LetterSpacing": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "GlyphSpacing": [
+                1.0,
+                1.0,
+                1.0
+              ],
+              "AutoLeading": 1.2,
+              "LeadingType": 0,
+              "Hanging": false,
+              "Burasagari": false,
+              "KinsokuOrder": 0,
+              "EveryLineComposer": false
+            }
+          }
+        ],
+        "StyleSheetSet": [
+          {
+            "Name": "正常 RGB",
+            "StyleSheetData": {
+              "Font": 2,
+              "FontSize": 12.0,
+              "FauxBold": false,
+              "FauxItalic": false,
+              "AutoLeading": true,
+              "Leading": 27.0,
+              "HorizontalScale": 1.0,
+              "VerticalScale": 1.0,
+              "Tracking": 0,
+              "AutoKerning": true,
+              "Kerning": 0,
+              "BaselineShift": 0.0,
+              "FontCaps": 0,
+              "FontBaseline": 0,
+              "Underline": false,
+              "Strikethrough": false,
+              "Ligatures": true,
+              "DLigatures": false,
+              "BaselineDirection": 2,
+              "Tsume": 0.0,
+              "StyleRunAlignment": 2,
+              "Language": 0,
+              "NoBreak": false,
+              "FillColor": {
+                "Type": 1,
+                "Values": [
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0
+                ]
+              },
+              "StrokeColor": {
+                "Type": 1,
+                "Values": [
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0
+                ]
+              },
+              "FillFlag": true,
+              "StrokeFlag": false,
+              "FillFirst": true,
+              "YUnderline": 1,
+              "OutlineWidth": 1.0,
+              "CharacterDirection": 0,
+              "HindiNumbers": false,
+              "Kashida": 1,
+              "DiacriticPos": 2
+            }
+          }
+        ],
+        "FontSet": [
+          {
+            "Name": "SourceHanSansSC-Heavy",
+            "Script": 3,
+            "FontType": 2,
+            "Synthetic": 0
+          },
+          {
+            "Name": "AdobeInvisFont",
+            "Script": 0,
+            "FontType": 0,
+            "Synthetic": 0
+          },
+          {
+            "Name": "MyriadPro-Regular",
+            "Script": 0,
+            "FontType": 0,
+            "Synthetic": 0
+          }
+        ],
+        "SuperscriptSize": 0.583,
+        "SuperscriptPosition": 0.333,
+        "SubscriptSize": 0.583,
+        "SubscriptPosition": 0.333,
+        "SmallCapSize": 0.7
+      },
+      "warp": {
+        "warpStyle": {
+          "enum": "warpNone"
+        },
+        "warpValue": 0.0,
+        "warpPerspective": 0.0,
+        "warpPerspectiveOther": 0.0,
+        "warpRotate": {
+          "enum": "Hrzn"
+        }
+      }
+    },
+    {
+      "path": "0/43",
+      "name": "Everybody Wants Some 3X ! Nelson Sauvin TOH IPA",
+      "kind": "type",
+      "visible": true,
+      "ownVisible": true,
+      "bbox": [
+        161,
+        3515,
+        1023,
+        3648
+      ],
+      "opacity": 255,
+      "blendMode": "norm",
+      "clipping": false,
+      "mask": false,
+      "vectorMask": false,
+      "effects": false,
+      "text": "Imagined Rain Farmhouse Ale\rSichuan pepper Saison",
+      "transform": [
+        2.0833333333333335,
+        0.0,
+        0.0,
+        2.0833333333333335,
+        -15939.583333333334,
+        -15143.5
+      ],
+      "engine": {
+        "Editor": {
+          "Text": "Imagined Rain Farmhouse Ale\rSichuan pepper Saison\r"
+        },
+        "ParagraphRun": {
+          "DefaultRunData": {
+            "ParagraphSheet": {
+              "DefaultStyleSheet": 0,
+              "Properties": {}
+            },
+            "Adjustments": {
+              "Axis": [
+                1.0,
+                0.0,
+                1.0
+              ],
+              "XY": [
+                0.0,
+                0.0
+              ]
+            }
+          },
+          "RunArray": [
+            {
+              "ParagraphSheet": {
+                "DefaultStyleSheet": 0,
+                "Properties": {
+                  "Justification": 0,
+                  "FirstLineIndent": 0.0,
+                  "StartIndent": 0.0,
+                  "EndIndent": 0.0,
+                  "SpaceBefore": 0.0,
+                  "SpaceAfter": 0.0
+                }
+              },
+              "Adjustments": {
+                "Axis": [
+                  1.0,
+                  0.0,
+                  1.0
+                ],
+                "XY": [
+                  0.0,
+                  0.0
+                ]
+              }
+            },
+            {
+              "ParagraphSheet": {
+                "DefaultStyleSheet": 0,
+                "Properties": {
+                  "Justification": 0,
+                  "FirstLineIndent": 0.0,
+                  "StartIndent": 0.0,
+                  "EndIndent": 0.0,
+                  "SpaceBefore": 0.0,
+                  "SpaceAfter": 0.0
+                }
+              },
+              "Adjustments": {
+                "Axis": [
+                  1.0,
+                  0.0,
+                  1.0
+                ],
+                "XY": [
+                  0.0,
+                  0.0
+                ]
+              }
+            }
+          ],
+          "RunLengthArray": [
+            28,
+            22
+          ],
+          "IsJoinable": 1
+        },
+        "StyleRun": {
+          "DefaultRunData": {
+            "StyleSheet": {
+              "StyleSheetData": {}
+            }
+          },
+          "RunArray": [
+            {
+              "StyleSheet": {
+                "StyleSheetData": {
+                  "Font": 2,
+                  "FontSize": 30.0,
+                  "HorizontalScale": 1.0,
+                  "Tracking": 0,
+                  "AutoKerning": true,
+                  "Kerning": 0,
+                  "BaselineShift": 0.0,
+                  "BaselineDirection": 1,
+                  "FillColor": {
+                    "Type": 1,
+                    "Values": [
+                      1.0,
+                      0.0,
+                      0.0,
+                      0.0
+                    ]
+                  }
+                }
+              }
+            }
+          ],
+          "RunLengthArray": [
+            50
+          ],
+          "IsJoinable": 2
+        },
+        "GridInfo": {
+          "GridIsOn": false,
+          "ShowGrid": false,
+          "GridSize": 18.0,
+          "GridLeading": 22.0,
+          "GridColor": {
+            "Type": 1,
+            "Values": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          },
+          "GridLeadingFillColor": {
+            "Type": 1,
+            "Values": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          },
+          "AlignLineHeightToGridFlags": false
+        },
+        "AntiAlias": 4,
+        "UseFractionalGlyphWidths": true,
+        "Rendered": {
+          "Version": 1,
+          "Shapes": {
+            "WritingDirection": 0,
+            "Children": [
+              {
+                "ShapeType": 0,
+                "Procession": 0,
+                "Lines": {
+                  "WritingDirection": 0,
+                  "Children": []
+                },
+                "Cookie": {
+                  "Photoshop": {
+                    "ShapeType": 0,
+                    "PointBase": [
+                      0.0,
+                      0.0
+                    ],
+                    "Base": {
+                      "ShapeType": 0,
+                      "TransformPoint0": [
+                        1.0,
+                        0.0
+                      ],
+                      "TransformPoint1": [
+                        0.0,
+                        1.0
+                      ],
+                      "TransformPoint2": [
+                        0.0,
+                        0.0
+                      ]
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "resources": {
+        "KinsokuSet": [
+          {
+            "Name": "PhotoshopKinsokuHard",
+            "NoStart": "、。，．・：；？！ー―’”）〕］｝〉》」』】ヽヾゝゞ々ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶ゛゜?!)]},.:;℃℉¢％‰",
+            "NoEnd": "‘“（〔［｛〈《「『【([{￥＄£＠§〒＃",
+            "Keep": "―‥",
+            "Hanging": "、。.,"
+          },
+          {
+            "Name": "PhotoshopKinsokuSoft",
+            "NoStart": "、。，．・：；？！’”）〕］｝〉》」』】ヽヾゝゞ々",
+            "NoEnd": "‘“（〔［｛〈《「『【",
+            "Keep": "―‥",
+            "Hanging": "、。.,"
+          }
+        ],
+        "MojiKumiSet": [
+          {
+            "InternalName": "Photoshop6MojiKumiSet1"
+          },
+          {
+            "InternalName": "Photoshop6MojiKumiSet2"
+          },
+          {
+            "InternalName": "Photoshop6MojiKumiSet3"
+          },
+          {
+            "InternalName": "Photoshop6MojiKumiSet4"
+          }
+        ],
+        "TheNormalStyleSheet": 0,
+        "TheNormalParagraphSheet": 0,
+        "ParagraphSheetSet": [
+          {
+            "Name": "正常 RGB",
+            "DefaultStyleSheet": 0,
+            "Properties": {
+              "Justification": 0,
+              "FirstLineIndent": 0.0,
+              "StartIndent": 0.0,
+              "EndIndent": 0.0,
+              "SpaceBefore": 0.0,
+              "SpaceAfter": 0.0,
+              "AutoHyphenate": true,
+              "HyphenatedWordSize": 6,
+              "PreHyphen": 2,
+              "PostHyphen": 2,
+              "ConsecutiveHyphens": 8,
+              "Zone": 36.0,
+              "WordSpacing": [
+                0.8,
+                1.0,
+                1.33
+              ],
+              "LetterSpacing": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "GlyphSpacing": [
+                1.0,
+                1.0,
+                1.0
+              ],
+              "AutoLeading": 1.2,
+              "LeadingType": 0,
+              "Hanging": false,
+              "Burasagari": false,
+              "KinsokuOrder": 0,
+              "EveryLineComposer": false
+            }
+          }
+        ],
+        "StyleSheetSet": [
+          {
+            "Name": "正常 RGB",
+            "StyleSheetData": {
+              "Font": 1,
+              "FontSize": 12.0,
+              "FauxBold": false,
+              "FauxItalic": false,
+              "AutoLeading": true,
+              "Leading": 27.0,
+              "HorizontalScale": 1.0,
+              "VerticalScale": 1.0,
+              "Tracking": 0,
+              "AutoKerning": true,
+              "Kerning": 0,
+              "BaselineShift": 0.0,
+              "FontCaps": 0,
+              "FontBaseline": 0,
+              "Underline": false,
+              "Strikethrough": false,
+              "Ligatures": true,
+              "DLigatures": false,
+              "BaselineDirection": 2,
+              "Tsume": 0.0,
+              "StyleRunAlignment": 2,
+              "Language": 0,
+              "NoBreak": false,
+              "FillColor": {
+                "Type": 1,
+                "Values": [
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0
+                ]
+              },
+              "StrokeColor": {
+                "Type": 1,
+                "Values": [
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0
+                ]
+              },
+              "FillFlag": true,
+              "StrokeFlag": false,
+              "FillFirst": true,
+              "YUnderline": 1,
+              "OutlineWidth": 1.0,
+              "CharacterDirection": 0,
+              "HindiNumbers": false,
+              "Kashida": 1,
+              "DiacriticPos": 2
+            }
+          }
+        ],
+        "FontSet": [
+          {
+            "Name": "AdobeInvisFont",
+            "Script": 0,
+            "FontType": 0,
+            "Synthetic": 0
+          },
+          {
+            "Name": "MyriadPro-Regular",
+            "Script": 0,
+            "FontType": 0,
+            "Synthetic": 0
+          },
+          {
+            "Name": "MarkPro-HeavyItalic",
+            "Script": 0,
+            "FontType": 0,
+            "Synthetic": 0
+          }
+        ],
+        "SuperscriptSize": 0.583,
+        "SuperscriptPosition": 0.333,
+        "SubscriptSize": 0.583,
+        "SubscriptPosition": 0.333,
+        "SmallCapSize": 0.7
+      },
+      "warp": {
+        "warpStyle": {
+          "enum": "warpNone"
+        },
+        "warpValue": 0.0,
+        "warpPerspective": 0.0,
+        "warpPerspectiveOther": 0.0,
+        "warpRotate": {
+          "enum": "Hrzn"
+        }
+      }
+    },
+    {
+      "path": "0/44",
+      "name": "USA   ABV： 6.0%  IBU： N/A",
+      "kind": "type",
+      "visible": true,
+      "ownVisible": true,
+      "bbox": [
+        1239,
+        3700,
+        2084,
+        3757
+      ],
+      "opacity": 255,
+      "blendMode": "norm",
+      "clipping": false,
+      "mask": false,
+      "vectorMask": false,
+      "effects": false,
+      "text": "Xi’an  ABV: 4.8%  IBU: N/A",
+      "transform": [
+        2.0833333333333335,
+        0.0,
+        0.0,
+        2.0833333333333335,
+        -15933.583333333336,
+        -15137.5
+      ],
+      "engine": {
+        "Editor": {
+          "Text": "Xi’an  ABV: 4.8%  IBU: N/A\r"
+        },
+        "ParagraphRun": {
+          "DefaultRunData": {
+            "ParagraphSheet": {
+              "DefaultStyleSheet": 0,
+              "Properties": {}
+            },
+            "Adjustments": {
+              "Axis": [
+                1.0,
+                0.0,
+                1.0
+              ],
+              "XY": [
+                0.0,
+                0.0
+              ]
+            }
+          },
+          "RunArray": [
+            {
+              "ParagraphSheet": {
+                "DefaultStyleSheet": 0,
+                "Properties": {
+                  "Justification": 1,
+                  "FirstLineIndent": 0.0,
+                  "StartIndent": 0.0,
+                  "EndIndent": 0.0,
+                  "SpaceBefore": 0.0,
+                  "SpaceAfter": 0.0
+                }
+              },
+              "Adjustments": {
+                "Axis": [
+                  1.0,
+                  0.0,
+                  1.0
+                ],
+                "XY": [
+                  0.0,
+                  0.0
+                ]
+              }
+            }
+          ],
+          "RunLengthArray": [
+            27
+          ],
+          "IsJoinable": 1
+        },
+        "StyleRun": {
+          "DefaultRunData": {
+            "StyleSheet": {
+              "StyleSheetData": {}
+            }
+          },
+          "RunArray": [
+            {
+              "StyleSheet": {
+                "StyleSheetData": {
+                  "Font": 2,
+                  "FontSize": 32.0,
+                  "FauxItalic": false,
+                  "HorizontalScale": 1.0,
+                  "VerticalScale": 0.9,
+                  "Tracking": -10,
+                  "AutoKerning": true,
+                  "Kerning": 0,
+                  "BaselineShift": 0.0,
+                  "BaselineDirection": 1,
+                  "FillColor": {
+                    "Type": 1,
+                    "Values": [
+                      1.0,
+                      0.0,
+                      0.0,
+                      0.0
+                    ]
+                  }
+                }
+              }
+            },
+            {
+              "StyleSheet": {
+                "StyleSheetData": {
+                  "Font": 0,
+                  "FontSize": 32.0,
+                  "FauxItalic": true,
+                  "HorizontalScale": 1.0,
+                  "VerticalScale": 0.9,
+                  "Tracking": -10,
+                  "AutoKerning": true,
+                  "Kerning": 0,
+                  "BaselineShift": 0.0,
+                  "BaselineDirection": 1,
+                  "FillColor": {
+                    "Type": 1,
+                    "Values": [
+                      1.0,
+                      0.0,
+                      0.0,
+                      0.0
+                    ]
+                  }
+                }
+              }
+            },
+            {
+              "StyleSheet": {
+                "StyleSheetData": {
+                  "Font": 1,
+                  "FontSize": 32.0,
+                  "FauxItalic": false,
+                  "HorizontalScale": 1.0,
+                  "VerticalScale": 0.9,
+                  "Tracking": -10,
+                  "AutoKerning": true,
+                  "Kerning": 0,
+                  "BaselineShift": 0.0,
+                  "BaselineDirection": 1,
+                  "FillColor": {
+                    "Type": 1,
+                    "Values": [
+                      1.0,
+                      0.0,
+                      0.0,
+                      0.0
+                    ]
+                  }
+                }
+              }
+            },
+            {
+              "StyleSheet": {
+                "StyleSheetData": {
+                  "Font": 1,
+                  "FontSize": 32.0,
+                  "FauxItalic": false,
+                  "HorizontalScale": 1.0,
+                  "VerticalScale": 0.9,
+                  "Tracking": -10,
+                  "AutoKerning": true,
+                  "Kerning": 0,
+                  "BaselineShift": 0.0,
+                  "Ligatures": false,
+                  "BaselineDirection": 1,
+                  "FillColor": {
+                    "Type": 1,
+                    "Values": [
+                      1.0,
+                      0.0,
+                      0.0,
+                      0.0
+                    ]
+                  }
+                }
+              }
+            },
+            {
+              "StyleSheet": {
+                "StyleSheetData": {
+                  "Font": 1,
+                  "FontSize": 32.0,
+                  "FauxItalic": false,
+                  "HorizontalScale": 1.0,
+                  "VerticalScale": 0.9,
+                  "Tracking": -10,
+                  "AutoKerning": true,
+                  "Kerning": 0,
+                  "BaselineShift": 0.0,
+                  "BaselineDirection": 1,
+                  "FillColor": {
+                    "Type": 1,
+                    "Values": [
+                      1.0,
+                      0.0,
+                      0.0,
+                      0.0
+                    ]
+                  }
+                }
+              }
+            }
+          ],
+          "RunLengthArray": [
+            5,
+            1,
+            4,
+            5,
+            12
+          ],
+          "IsJoinable": 2
+        },
+        "GridInfo": {
+          "GridIsOn": false,
+          "ShowGrid": false,
+          "GridSize": 18.0,
+          "GridLeading": 22.0,
+          "GridColor": {
+            "Type": 1,
+            "Values": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          },
+          "GridLeadingFillColor": {
+            "Type": 1,
+            "Values": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          },
+          "AlignLineHeightToGridFlags": false
+        },
+        "AntiAlias": 4,
+        "UseFractionalGlyphWidths": true,
+        "Rendered": {
+          "Version": 1,
+          "Shapes": {
+            "WritingDirection": 0,
+            "Children": [
+              {
+                "ShapeType": 0,
+                "Procession": 0,
+                "Lines": {
+                  "WritingDirection": 0,
+                  "Children": []
+                },
+                "Cookie": {
+                  "Photoshop": {
+                    "ShapeType": 0,
+                    "PointBase": [
+                      0.0,
+                      0.0
+                    ],
+                    "Base": {
+                      "ShapeType": 0,
+                      "TransformPoint0": [
+                        1.0,
+                        0.0
+                      ],
+                      "TransformPoint1": [
+                        0.0,
+                        1.0
+                      ],
+                      "TransformPoint2": [
+                        0.0,
+                        0.0
+                      ]
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "resources": {
+        "KinsokuSet": [
+          {
+            "Name": "PhotoshopKinsokuHard",
+            "NoStart": "、。，．・：；？！ー―’”）〕］｝〉》」』】ヽヾゝゞ々ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶ゛゜?!)]},.:;℃℉¢％‰",
+            "NoEnd": "‘“（〔［｛〈《「『【([{￥＄£＠§〒＃",
+            "Keep": "―‥",
+            "Hanging": "、。.,"
+          },
+          {
+            "Name": "PhotoshopKinsokuSoft",
+            "NoStart": "、。，．・：；？！’”）〕］｝〉》」』】ヽヾゝゞ々",
+            "NoEnd": "‘“（〔［｛〈《「『【",
+            "Keep": "―‥",
+            "Hanging": "、。.,"
+          }
+        ],
+        "MojiKumiSet": [
+          {
+            "InternalName": "Photoshop6MojiKumiSet1"
+          },
+          {
+            "InternalName": "Photoshop6MojiKumiSet2"
+          },
+          {
+            "InternalName": "Photoshop6MojiKumiSet3"
+          },
+          {
+            "InternalName": "Photoshop6MojiKumiSet4"
+          }
+        ],
+        "TheNormalStyleSheet": 0,
+        "TheNormalParagraphSheet": 0,
+        "ParagraphSheetSet": [
+          {
+            "Name": "正常 RGB",
+            "DefaultStyleSheet": 0,
+            "Properties": {
+              "Justification": 0,
+              "FirstLineIndent": 0.0,
+              "StartIndent": 0.0,
+              "EndIndent": 0.0,
+              "SpaceBefore": 0.0,
+              "SpaceAfter": 0.0,
+              "AutoHyphenate": true,
+              "HyphenatedWordSize": 6,
+              "PreHyphen": 2,
+              "PostHyphen": 2,
+              "ConsecutiveHyphens": 8,
+              "Zone": 36.0,
+              "WordSpacing": [
+                0.8,
+                1.0,
+                1.33
+              ],
+              "LetterSpacing": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "GlyphSpacing": [
+                1.0,
+                1.0,
+                1.0
+              ],
+              "AutoLeading": 1.2,
+              "LeadingType": 0,
+              "Hanging": false,
+              "Burasagari": false,
+              "KinsokuOrder": 0,
+              "EveryLineComposer": false
+            }
+          }
+        ],
+        "StyleSheetSet": [
+          {
+            "Name": "正常 RGB",
+            "StyleSheetData": {
+              "Font": 4,
+              "FontSize": 12.0,
+              "FauxBold": false,
+              "FauxItalic": false,
+              "AutoLeading": true,
+              "Leading": 27.0,
+              "HorizontalScale": 1.0,
+              "VerticalScale": 1.0,
+              "Tracking": 0,
+              "AutoKerning": true,
+              "Kerning": 0,
+              "BaselineShift": 0.0,
+              "FontCaps": 0,
+              "FontBaseline": 0,
+              "Underline": false,
+              "Strikethrough": false,
+              "Ligatures": true,
+              "DLigatures": false,
+              "BaselineDirection": 2,
+              "Tsume": 0.0,
+              "StyleRunAlignment": 2,
+              "Language": 0,
+              "NoBreak": false,
+              "FillColor": {
+                "Type": 1,
+                "Values": [
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0
+                ]
+              },
+              "StrokeColor": {
+                "Type": 1,
+                "Values": [
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0
+                ]
+              },
+              "FillFlag": true,
+              "StrokeFlag": false,
+              "FillFirst": true,
+              "YUnderline": 1,
+              "OutlineWidth": 1.0,
+              "CharacterDirection": 0,
+              "HindiNumbers": false,
+              "Kashida": 1,
+              "DiacriticPos": 2
+            }
+          }
+        ],
+        "FontSet": [
+          {
+            "Name": "SourceHanSansSC-Bold",
+            "Script": 3,
+            "FontType": 2,
+            "Synthetic": 1
+          },
+          {
+            "Name": "MarkPro-Bold",
+            "Script": 0,
+            "FontType": 0,
+            "Synthetic": 0
+          },
+          {
+            "Name": "SourceHanSansSC-Bold",
+            "Script": 3,
+            "FontType": 2,
+            "Synthetic": 0
+          },
+          {
+            "Name": "AdobeInvisFont",
+            "Script": 0,
+            "FontType": 0,
+            "Synthetic": 0
+          },
+          {
+            "Name": "MyriadPro-Regular",
+            "Script": 0,
+            "FontType": 0,
+            "Synthetic": 0
+          }
+        ],
+        "SuperscriptSize": 0.583,
+        "SuperscriptPosition": 0.333,
+        "SubscriptSize": 0.583,
+        "SubscriptPosition": 0.333,
+        "SmallCapSize": 0.7
+      },
+      "warp": {
+        "warpStyle": {
+          "enum": "warpNone"
+        },
+        "warpValue": 0.0,
+        "warpPerspective": 0.0,
+        "warpPerspectiveOther": 0.0,
+        "warpRotate": {
+          "enum": "Hrzn"
+        }
+      }
+    },
+    {
+      "path": "0/45",
+      "name": "善良胡夫  Hoof Hearted",
+      "kind": "type",
+      "visible": true,
+      "ownVisible": true,
+      "bbox": [
+        443,
+        2895,
+        942,
+        2951
+      ],
+      "opacity": 255,
+      "blendMode": "norm",
+      "clipping": false,
+      "mask": false,
+      "vectorMask": false,
+      "effects": false,
+      "text": "FEVER    FEVER",
+      "transform": [
+        2.0833333333333335,
+        0.0,
+        0.0,
+        2.0833333333333335,
+        -15961.583333333336,
+        -15147.778930664064
+      ],
+      "engine": {
+        "Editor": {
+          "Text": "FEVER    FEVER\r"
+        },
+        "ParagraphRun": {
+          "DefaultRunData": {
+            "ParagraphSheet": {
+              "DefaultStyleSheet": 0,
+              "Properties": {}
+            },
+            "Adjustments": {
+              "Axis": [
+                1.0,
+                0.0,
+                1.0
+              ],
+              "XY": [
+                0.0,
+                0.0
+              ]
+            }
+          },
+          "RunArray": [
+            {
+              "ParagraphSheet": {
+                "DefaultStyleSheet": 0,
+                "Properties": {
+                  "Justification": 1,
+                  "FirstLineIndent": 0.0,
+                  "StartIndent": 0.0,
+                  "EndIndent": 0.0,
+                  "SpaceBefore": 0.0,
+                  "SpaceAfter": 0.0
+                }
+              },
+              "Adjustments": {
+                "Axis": [
+                  1.0,
+                  0.0,
+                  1.0
+                ],
+                "XY": [
+                  0.0,
+                  0.0
+                ]
+              }
+            }
+          ],
+          "RunLengthArray": [
+            15
+          ],
+          "IsJoinable": 1
+        },
+        "StyleRun": {
+          "DefaultRunData": {
+            "StyleSheet": {
+              "StyleSheetData": {}
+            }
+          },
+          "RunArray": [
+            {
+              "StyleSheet": {
+                "StyleSheetData": {
+                  "Font": 1,
+                  "FontSize": 36.0,
+                  "HorizontalScale": 1.0,
+                  "Tracking": -50,
+                  "AutoKerning": true,
+                  "Kerning": 0,
+                  "BaselineShift": 0.0,
+                  "BaselineDirection": 1,
+                  "FillColor": {
+                    "Type": 1,
+                    "Values": [
+                      1.0,
+                      0.0,
+                      0.0,
+                      0.0
+                    ]
+                  }
+                }
+              }
+            },
+            {
+              "StyleSheet": {
+                "StyleSheetData": {
+                  "Font": 0,
+                  "FontSize": 36.0,
+                  "FauxItalic": true,
+                  "HorizontalScale": 1.0,
+                  "Tracking": -50,
+                  "AutoKerning": true,
+                  "Kerning": 0,
+                  "BaselineShift": 0.0,
+                  "BaselineDirection": 1,
+                  "FillColor": {
+                    "Type": 1,
+                    "Values": [
+                      1.0,
+                      0.0,
+                      0.0,
+                      0.0
+                    ]
+                  }
+                }
+              }
+            }
+          ],
+          "RunLengthArray": [
+            9,
+            6
+          ],
+          "IsJoinable": 2
+        },
+        "GridInfo": {
+          "GridIsOn": false,
+          "ShowGrid": false,
+          "GridSize": 18.0,
+          "GridLeading": 22.0,
+          "GridColor": {
+            "Type": 1,
+            "Values": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          },
+          "GridLeadingFillColor": {
+            "Type": 1,
+            "Values": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          },
+          "AlignLineHeightToGridFlags": false
+        },
+        "AntiAlias": 4,
+        "UseFractionalGlyphWidths": true,
+        "Rendered": {
+          "Version": 1,
+          "Shapes": {
+            "WritingDirection": 0,
+            "Children": [
+              {
+                "ShapeType": 0,
+                "Procession": 0,
+                "Lines": {
+                  "WritingDirection": 0,
+                  "Children": []
+                },
+                "Cookie": {
+                  "Photoshop": {
+                    "ShapeType": 0,
+                    "PointBase": [
+                      0.0,
+                      0.0
+                    ],
+                    "Base": {
+                      "ShapeType": 0,
+                      "TransformPoint0": [
+                        1.0,
+                        0.0
+                      ],
+                      "TransformPoint1": [
+                        0.0,
+                        1.0
+                      ],
+                      "TransformPoint2": [
+                        0.0,
+                        0.0
+                      ]
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "resources": {
+        "KinsokuSet": [
+          {
+            "Name": "PhotoshopKinsokuHard",
+            "NoStart": "、。，．・：；？！ー―’”）〕］｝〉》」』】ヽヾゝゞ々ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶ゛゜?!)]},.:;℃℉¢％‰",
+            "NoEnd": "‘“（〔［｛〈《「『【([{￥＄£＠§〒＃",
+            "Keep": "―‥",
+            "Hanging": "、。.,"
+          },
+          {
+            "Name": "PhotoshopKinsokuSoft",
+            "NoStart": "、。，．・：；？！’”）〕］｝〉》」』】ヽヾゝゞ々",
+            "NoEnd": "‘“（〔［｛〈《「『【",
+            "Keep": "―‥",
+            "Hanging": "、。.,"
+          }
+        ],
+        "MojiKumiSet": [
+          {
+            "InternalName": "Photoshop6MojiKumiSet1"
+          },
+          {
+            "InternalName": "Photoshop6MojiKumiSet2"
+          },
+          {
+            "InternalName": "Photoshop6MojiKumiSet3"
+          },
+          {
+            "InternalName": "Photoshop6MojiKumiSet4"
+          }
+        ],
+        "TheNormalStyleSheet": 0,
+        "TheNormalParagraphSheet": 0,
+        "ParagraphSheetSet": [
+          {
+            "Name": "正常 RGB",
+            "DefaultStyleSheet": 0,
+            "Properties": {
+              "Justification": 0,
+              "FirstLineIndent": 0.0,
+              "StartIndent": 0.0,
+              "EndIndent": 0.0,
+              "SpaceBefore": 0.0,
+              "SpaceAfter": 0.0,
+              "AutoHyphenate": true,
+              "HyphenatedWordSize": 6,
+              "PreHyphen": 2,
+              "PostHyphen": 2,
+              "ConsecutiveHyphens": 8,
+              "Zone": 36.0,
+              "WordSpacing": [
+                0.8,
+                1.0,
+                1.33
+              ],
+              "LetterSpacing": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "GlyphSpacing": [
+                1.0,
+                1.0,
+                1.0
+              ],
+              "AutoLeading": 1.2,
+              "LeadingType": 0,
+              "Hanging": false,
+              "Burasagari": false,
+              "KinsokuOrder": 0,
+              "EveryLineComposer": false
+            }
+          }
+        ],
+        "StyleSheetSet": [
+          {
+            "Name": "正常 RGB",
+            "StyleSheetData": {
+              "Font": 3,
+              "FontSize": 12.0,
+              "FauxBold": false,
+              "FauxItalic": false,
+              "AutoLeading": true,
+              "Leading": 27.0,
+              "HorizontalScale": 1.0,
+              "VerticalScale": 1.0,
+              "Tracking": 0,
+              "AutoKerning": true,
+              "Kerning": 0,
+              "BaselineShift": 0.0,
+              "FontCaps": 0,
+              "FontBaseline": 0,
+              "Underline": false,
+              "Strikethrough": false,
+              "Ligatures": true,
+              "DLigatures": false,
+              "BaselineDirection": 2,
+              "Tsume": 0.0,
+              "StyleRunAlignment": 2,
+              "Language": 0,
+              "NoBreak": false,
+              "FillColor": {
+                "Type": 1,
+                "Values": [
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0
+                ]
+              },
+              "StrokeColor": {
+                "Type": 1,
+                "Values": [
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0
+                ]
+              },
+              "FillFlag": true,
+              "StrokeFlag": false,
+              "FillFirst": true,
+              "YUnderline": 1,
+              "OutlineWidth": 1.0,
+              "CharacterDirection": 0,
+              "HindiNumbers": false,
+              "Kashida": 1,
+              "DiacriticPos": 2
+            }
+          }
+        ],
+        "FontSet": [
+          {
+            "Name": "SourceHanSans-Heavy",
+            "Script": 1,
+            "FontType": 2,
+            "Synthetic": 1
+          },
+          {
+            "Name": "SourceHanSans-Heavy",
+            "Script": 1,
+            "FontType": 2,
+            "Synthetic": 0
+          },
+          {
+            "Name": "AdobeInvisFont",
+            "Script": 0,
+            "FontType": 0,
+            "Synthetic": 0
+          },
+          {
+            "Name": "MyriadPro-Regular",
+            "Script": 0,
+            "FontType": 0,
+            "Synthetic": 0
+          }
+        ],
+        "SuperscriptSize": 0.583,
+        "SuperscriptPosition": 0.333,
+        "SubscriptSize": 0.583,
+        "SubscriptPosition": 0.333,
+        "SmallCapSize": 0.7
+      },
+      "warp": {
+        "warpStyle": {
+          "enum": "warpNone"
+        },
+        "warpValue": 0.0,
+        "warpPerspective": 0.0,
+        "warpPerspectiveOther": 0.0,
+        "warpRotate": {
+          "enum": "Hrzn"
+        }
+      }
+    },
+    {
+      "path": "0/46",
+      "name": "善良胡夫  Hoof Hearted 拷贝",
+      "kind": "type",
+      "visible": false,
+      "ownVisible": false,
+      "bbox": [
+        1106,
+        2894,
+        1675,
+        2967
+      ],
+      "opacity": 255,
+      "blendMode": "norm",
+      "clipping": false,
+      "mask": false,
+      "vectorMask": false,
+      "effects": false,
+      "text": "美奇乐  Mikkeller",
+      "transform": [
+        2.0833333333333335,
+        0.0,
+        0.0,
+        2.0833333333333335,
+        -15229.583333333336,
+        -15140.500000000002
+      ],
+      "engine": {
+        "Editor": {
+          "Text": "美奇乐  Mikkeller\r"
+        },
+        "ParagraphRun": {
+          "DefaultRunData": {
+            "ParagraphSheet": {
+              "DefaultStyleSheet": 0,
+              "Properties": {}
+            },
+            "Adjustments": {
+              "Axis": [
+                1.0,
+                0.0,
+                1.0
+              ],
+              "XY": [
+                0.0,
+                0.0
+              ]
+            }
+          },
+          "RunArray": [
+            {
+              "ParagraphSheet": {
+                "DefaultStyleSheet": 0,
+                "Properties": {
+                  "Justification": 1,
+                  "FirstLineIndent": 0.0,
+                  "StartIndent": 0.0,
+                  "EndIndent": 0.0,
+                  "SpaceBefore": 0.0,
+                  "SpaceAfter": 0.0
+                }
+              },
+              "Adjustments": {
+                "Axis": [
+                  1.0,
+                  0.0,
+                  1.0
+                ],
+                "XY": [
+                  0.0,
+                  0.0
+                ]
+              }
+            }
+          ],
+          "RunLengthArray": [
+            15
+          ],
+          "IsJoinable": 1
+        },
+        "StyleRun": {
+          "DefaultRunData": {
+            "StyleSheet": {
+              "StyleSheetData": {}
+            }
+          },
+          "RunArray": [
+            {
+              "StyleSheet": {
+                "StyleSheetData": {
+                  "Font": 0,
+                  "FontSize": 36.0,
+                  "HorizontalScale": 1.0,
+                  "Tracking": -50,
+                  "AutoKerning": true,
+                  "Kerning": 0,
+                  "BaselineShift": 0.0,
+                  "BaselineDirection": 1,
+                  "FillColor": {
+                    "Type": 1,
+                    "Values": [
+                      1.0,
+                      0.0,
+                      0.0,
+                      0.0
+                    ]
+                  }
+                }
+              }
+            },
+            {
+              "StyleSheet": {
+                "StyleSheetData": {
+                  "Font": 2,
+                  "FontSize": 50.0,
+                  "HorizontalScale": 1.0,
+                  "Tracking": -50,
+                  "AutoKerning": true,
+                  "Kerning": 0,
+                  "BaselineShift": 0.0,
+                  "BaselineDirection": 1,
+                  "FillColor": {
+                    "Type": 1,
+                    "Values": [
+                      1.0,
+                      0.0,
+                      0.0,
+                      0.0
+                    ]
+                  }
+                }
+              }
+            },
+            {
+              "StyleSheet": {
+                "StyleSheetData": {
+                  "Font": 4,
+                  "FontSize": 36.0,
+                  "HorizontalScale": 1.0,
+                  "Tracking": 0,
+                  "AutoKerning": true,
+                  "Kerning": 0,
+                  "BaselineShift": 0.0,
+                  "BaselineDirection": 1,
+                  "FillColor": {
+                    "Type": 1,
+                    "Values": [
+                      1.0,
+                      0.0,
+                      0.0,
+                      0.0
+                    ]
+                  }
+                }
+              }
+            }
+          ],
+          "RunLengthArray": [
+            3,
+            2,
+            10
+          ],
+          "IsJoinable": 2
+        },
+        "GridInfo": {
+          "GridIsOn": false,
+          "ShowGrid": false,
+          "GridSize": 18.0,
+          "GridLeading": 22.0,
+          "GridColor": {
+            "Type": 1,
+            "Values": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          },
+          "GridLeadingFillColor": {
+            "Type": 1,
+            "Values": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          },
+          "AlignLineHeightToGridFlags": false
+        },
+        "AntiAlias": 4,
+        "UseFractionalGlyphWidths": true,
+        "Rendered": {
+          "Version": 1,
+          "Shapes": {
+            "WritingDirection": 0,
+            "Children": [
+              {
+                "ShapeType": 0,
+                "Procession": 0,
+                "Lines": {
+                  "WritingDirection": 0,
+                  "Children": []
+                },
+                "Cookie": {
+                  "Photoshop": {
+                    "ShapeType": 0,
+                    "PointBase": [
+                      0.0,
+                      0.0
+                    ],
+                    "Base": {
+                      "ShapeType": 0,
+                      "TransformPoint0": [
+                        1.0,
+                        0.0
+                      ],
+                      "TransformPoint1": [
+                        0.0,
+                        1.0
+                      ],
+                      "TransformPoint2": [
+                        0.0,
+                        0.0
+                      ]
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "resources": {
+        "KinsokuSet": [
+          {
+            "Name": "PhotoshopKinsokuHard",
+            "NoStart": "、。，．・：；？！ー―’”）〕］｝〉》」』】ヽヾゝゞ々ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶ゛゜?!)]},.:;℃℉¢％‰",
+            "NoEnd": "‘“（〔［｛〈《「『【([{￥＄£＠§〒＃",
+            "Keep": "―‥",
+            "Hanging": "、。.,"
+          },
+          {
+            "Name": "PhotoshopKinsokuSoft",
+            "NoStart": "、。，．・：；？！’”）〕］｝〉》」』】ヽヾゝゞ々",
+            "NoEnd": "‘“（〔［｛〈《「『【",
+            "Keep": "―‥",
+            "Hanging": "、。.,"
+          }
+        ],
+        "MojiKumiSet": [
+          {
+            "InternalName": "Photoshop6MojiKumiSet1"
+          },
+          {
+            "InternalName": "Photoshop6MojiKumiSet2"
+          },
+          {
+            "InternalName": "Photoshop6MojiKumiSet3"
+          },
+          {
+            "InternalName": "Photoshop6MojiKumiSet4"
+          }
+        ],
+        "TheNormalStyleSheet": 0,
+        "TheNormalParagraphSheet": 0,
+        "ParagraphSheetSet": [
+          {
+            "Name": "正常 RGB",
+            "DefaultStyleSheet": 0,
+            "Properties": {
+              "Justification": 0,
+              "FirstLineIndent": 0.0,
+              "StartIndent": 0.0,
+              "EndIndent": 0.0,
+              "SpaceBefore": 0.0,
+              "SpaceAfter": 0.0,
+              "AutoHyphenate": true,
+              "HyphenatedWordSize": 6,
+              "PreHyphen": 2,
+              "PostHyphen": 2,
+              "ConsecutiveHyphens": 8,
+              "Zone": 36.0,
+              "WordSpacing": [
+                0.8,
+                1.0,
+                1.33
+              ],
+              "LetterSpacing": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "GlyphSpacing": [
+                1.0,
+                1.0,
+                1.0
+              ],
+              "AutoLeading": 1.2,
+              "LeadingType": 0,
+              "Hanging": false,
+              "Burasagari": false,
+              "KinsokuOrder": 0,
+              "EveryLineComposer": false
+            }
+          }
+        ],
+        "StyleSheetSet": [
+          {
+            "Name": "正常 RGB",
+            "StyleSheetData": {
+              "Font": 3,
+              "FontSize": 12.0,
+              "FauxBold": false,
+              "FauxItalic": false,
+              "AutoLeading": true,
+              "Leading": 27.0,
+              "HorizontalScale": 1.0,
+              "VerticalScale": 1.0,
+              "Tracking": 0,
+              "AutoKerning": true,
+              "Kerning": 0,
+              "BaselineShift": 0.0,
+              "FontCaps": 0,
+              "FontBaseline": 0,
+              "Underline": false,
+              "Strikethrough": false,
+              "Ligatures": true,
+              "DLigatures": false,
+              "BaselineDirection": 2,
+              "Tsume": 0.0,
+              "StyleRunAlignment": 2,
+              "Language": 0,
+              "NoBreak": false,
+              "FillColor": {
+                "Type": 1,
+                "Values": [
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0
+                ]
+              },
+              "StrokeColor": {
+                "Type": 1,
+                "Values": [
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0
+                ]
+              },
+              "FillFlag": true,
+              "StrokeFlag": false,
+              "FillFirst": true,
+              "YUnderline": 1,
+              "OutlineWidth": 1.0,
+              "CharacterDirection": 0,
+              "HindiNumbers": false,
+              "Kashida": 1,
+              "DiacriticPos": 2
+            }
+          }
+        ],
+        "FontSet": [
+          {
+            "Name": "SourceHanSansSC-Heavy",
+            "Script": 3,
+            "FontType": 2,
+            "Synthetic": 0
+          },
+          {
+            "Name": "AdobeInvisFont",
+            "Script": 0,
+            "FontType": 0,
+            "Synthetic": 0
+          },
+          {
+            "Name": "AdobeHeitiStd-Regular",
+            "Script": 3,
+            "FontType": 2,
+            "Synthetic": 0
+          },
+          {
+            "Name": "MyriadPro-Regular",
+            "Script": 0,
+            "FontType": 0,
+            "Synthetic": 0
+          },
+          {
+            "Name": "MarkPro-HeavyItalic",
+            "Script": 0,
+            "FontType": 0,
+            "Synthetic": 0
+          }
+        ],
+        "SuperscriptSize": 0.583,
+        "SuperscriptPosition": 0.333,
+        "SubscriptSize": 0.583,
+        "SubscriptPosition": 0.333,
+        "SmallCapSize": 0.7
+      },
+      "warp": {
+        "warpStyle": {
+          "enum": "warpNone"
+        },
+        "warpValue": 0.0,
+        "warpPerspective": 0.0,
+        "warpPerspectiveOther": 0.0,
+        "warpRotate": {
+          "enum": "Hrzn"
+        }
+      }
+    },
+    {
+      "path": "0/47",
+      "name": "酸就完了",
+      "kind": "type",
+      "visible": true,
+      "ownVisible": true,
+      "bbox": [
+        418,
+        1674,
+        1835,
+        2052
+      ],
+      "opacity": 255,
+      "blendMode": "norm",
+      "clipping": false,
+      "mask": false,
+      "vectorMask": false,
+      "effects": false,
+      "text": "在这干旱中不要变得吝啬：自己满溢，\r自己降露，自己做焦枯荒野上的雨。",
+      "transform": [
+        2.0833333333333335,
+        0.0,
+        0.0,
+        2.0833333333333335,
+        -15988.583333333336,
+        -15330.500000000002
+      ],
+      "engine": {
+        "Editor": {
+          "Text": "在这干旱中不要变得吝啬：自己满溢，\r自己降露，自己做焦枯荒野上的雨。\r"
+        },
+        "ParagraphRun": {
+          "DefaultRunData": {
+            "ParagraphSheet": {
+              "DefaultStyleSheet": 0,
+              "Properties": {}
+            },
+            "Adjustments": {
+              "Axis": [
+                1.0,
+                0.0,
+                1.0
+              ],
+              "XY": [
+                0.0,
+                0.0
+              ]
+            }
+          },
+          "RunArray": [
+            {
+              "ParagraphSheet": {
+                "DefaultStyleSheet": 0,
+                "Properties": {
+                  "FirstLineIndent": 0.0,
+                  "StartIndent": 0.0,
+                  "EndIndent": 0.0,
+                  "SpaceBefore": 0.0,
+                  "SpaceAfter": 0.0
+                }
+              },
+              "Adjustments": {
+                "Axis": [
+                  1.0,
+                  0.0,
+                  1.0
+                ],
+                "XY": [
+                  0.0,
+                  0.0
+                ]
+              }
+            },
+            {
+              "ParagraphSheet": {
+                "DefaultStyleSheet": 0,
+                "Properties": {
+                  "FirstLineIndent": 0.0,
+                  "StartIndent": 0.0,
+                  "EndIndent": 0.0,
+                  "SpaceBefore": 0.0,
+                  "SpaceAfter": 0.0
+                }
+              },
+              "Adjustments": {
+                "Axis": [
+                  1.0,
+                  0.0,
+                  1.0
+                ],
+                "XY": [
+                  0.0,
+                  0.0
+                ]
+              }
+            }
+          ],
+          "RunLengthArray": [
+            18,
+            17
+          ],
+          "IsJoinable": 1
+        },
+        "StyleRun": {
+          "DefaultRunData": {
+            "StyleSheet": {
+              "StyleSheetData": {}
+            }
+          },
+          "RunArray": [
+            {
+              "StyleSheet": {
+                "StyleSheetData": {
+                  "Font": 2,
+                  "FontSize": 60.0,
+                  "AutoLeading": true,
+                  "Leading": 100.0,
+                  "HorizontalScale": 1.00658,
+                  "Tracking": 0,
+                  "AutoKerning": true,
+                  "Kerning": 0,
+                  "BaselineShift": 0.0,
+                  "BaselineDirection": 1,
+                  "FillColor": {
+                    "Type": 1,
+                    "Values": [
+                      1.0,
+                      0.92549,
+                      0.89412,
+                      0.78039
+                    ]
+                  },
+                  "FillFlag": true
+                }
+              }
+            }
+          ],
+          "RunLengthArray": [
+            35
+          ],
+          "IsJoinable": 2
+        },
+        "GridInfo": {
+          "GridIsOn": false,
+          "ShowGrid": false,
+          "GridSize": 18.0,
+          "GridLeading": 22.0,
+          "GridColor": {
+            "Type": 1,
+            "Values": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          },
+          "GridLeadingFillColor": {
+            "Type": 1,
+            "Values": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          },
+          "AlignLineHeightToGridFlags": false
+        },
+        "AntiAlias": 4,
+        "UseFractionalGlyphWidths": true,
+        "Rendered": {
+          "Version": 1,
+          "Shapes": {
+            "WritingDirection": 0,
+            "Children": [
+              {
+                "ShapeType": 0,
+                "Procession": 0,
+                "Lines": {
+                  "WritingDirection": 0,
+                  "Children": []
+                },
+                "Cookie": {
+                  "Photoshop": {
+                    "ShapeType": 0,
+                    "PointBase": [
+                      0.0,
+                      0.0
+                    ],
+                    "Base": {
+                      "ShapeType": 0,
+                      "TransformPoint0": [
+                        1.0,
+                        0.0
+                      ],
+                      "TransformPoint1": [
+                        0.0,
+                        1.0
+                      ],
+                      "TransformPoint2": [
+                        0.0,
+                        0.0
+                      ]
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "resources": {
+        "KinsokuSet": [
+          {
+            "Name": "PhotoshopKinsokuHard",
+            "NoStart": "、。，．・：；？！ー―’”）〕］｝〉》」』】ヽヾゝゞ々ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶ゛゜?!)]},.:;℃℉¢％‰",
+            "NoEnd": "‘“（〔［｛〈《「『【([{￥＄£＠§〒＃",
+            "Keep": "―‥",
+            "Hanging": "、。.,"
+          },
+          {
+            "Name": "PhotoshopKinsokuSoft",
+            "NoStart": "、。，．・：；？！’”）〕］｝〉》」』】ヽヾゝゞ々",
+            "NoEnd": "‘“（〔［｛〈《「『【",
+            "Keep": "―‥",
+            "Hanging": "、。.,"
+          }
+        ],
+        "MojiKumiSet": [
+          {
+            "InternalName": "Photoshop6MojiKumiSet1"
+          },
+          {
+            "InternalName": "Photoshop6MojiKumiSet2"
+          },
+          {
+            "InternalName": "Photoshop6MojiKumiSet3"
+          },
+          {
+            "InternalName": "Photoshop6MojiKumiSet4"
+          }
+        ],
+        "TheNormalStyleSheet": 0,
+        "TheNormalParagraphSheet": 0,
+        "ParagraphSheetSet": [
+          {
+            "Name": "正常 RGB",
+            "DefaultStyleSheet": 0,
+            "Properties": {
+              "Justification": 0,
+              "FirstLineIndent": 0.0,
+              "StartIndent": 0.0,
+              "EndIndent": 0.0,
+              "SpaceBefore": 0.0,
+              "SpaceAfter": 0.0,
+              "AutoHyphenate": true,
+              "HyphenatedWordSize": 6,
+              "PreHyphen": 2,
+              "PostHyphen": 2,
+              "ConsecutiveHyphens": 8,
+              "Zone": 36.0,
+              "WordSpacing": [
+                0.8,
+                1.0,
+                1.33
+              ],
+              "LetterSpacing": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "GlyphSpacing": [
+                1.0,
+                1.0,
+                1.0
+              ],
+              "AutoLeading": 1.2,
+              "LeadingType": 0,
+              "Hanging": false,
+              "Burasagari": false,
+              "KinsokuOrder": 0,
+              "EveryLineComposer": false
+            }
+          }
+        ],
+        "StyleSheetSet": [
+          {
+            "Name": "正常 RGB",
+            "StyleSheetData": {
+              "Font": 1,
+              "FontSize": 12.0,
+              "FauxBold": false,
+              "FauxItalic": false,
+              "AutoLeading": true,
+              "Leading": 27.0,
+              "HorizontalScale": 1.0,
+              "VerticalScale": 1.0,
+              "Tracking": 0,
+              "AutoKerning": true,
+              "Kerning": 0,
+              "BaselineShift": 0.0,
+              "FontCaps": 0,
+              "FontBaseline": 0,
+              "Underline": false,
+              "Strikethrough": false,
+              "Ligatures": true,
+              "DLigatures": false,
+              "BaselineDirection": 2,
+              "Tsume": 0.0,
+              "StyleRunAlignment": 2,
+              "Language": 0,
+              "NoBreak": false,
+              "FillColor": {
+                "Type": 1,
+                "Values": [
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0
+                ]
+              },
+              "StrokeColor": {
+                "Type": 1,
+                "Values": [
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0
+                ]
+              },
+              "FillFlag": true,
+              "StrokeFlag": false,
+              "FillFirst": true,
+              "YUnderline": 1,
+              "OutlineWidth": 1.0,
+              "CharacterDirection": 0,
+              "HindiNumbers": false,
+              "Kashida": 1,
+              "DiacriticPos": 2
+            }
+          }
+        ],
+        "FontSet": [
+          {
+            "Name": "AdobeInvisFont",
+            "Script": 0,
+            "FontType": 0,
+            "Synthetic": 0
+          },
+          {
+            "Name": "MyriadPro-Regular",
+            "Script": 0,
+            "FontType": 0,
+            "Synthetic": 0
+          },
+          {
+            "Name": "MFZaoZiGongFangNoncommercial-Regular",
+            "Script": 3,
+            "FontType": 2,
+            "Synthetic": 0
+          }
+        ],
+        "SuperscriptSize": 0.583,
+        "SuperscriptPosition": 0.333,
+        "SubscriptSize": 0.583,
+        "SubscriptPosition": 0.333,
+        "SmallCapSize": 0.7
+      },
+      "warp": {
+        "warpStyle": {
+          "enum": "warpNone"
+        },
+        "warpValue": 0.0,
+        "warpPerspective": 0.0,
+        "warpPerspectiveOther": 0.0,
+        "warpRotate": {
+          "enum": "Hrzn"
+        }
+      }
+    },
+    {
+      "path": "0/48",
+      "name": "女生 专属",
+      "kind": "type",
+      "visible": true,
+      "ownVisible": true,
+      "bbox": [
+        438,
+        1123,
+        919,
+        1552
+      ],
+      "opacity": 255,
+      "blendMode": "norm",
+      "clipping": false,
+      "mask": false,
+      "vectorMask": false,
+      "effects": false,
+      "text": "清冽\r花果香",
+      "transform": [
+        2.0833333333333335,
+        0.0,
+        0.0,
+        2.0833333333333335,
+        -15777.583333333334,
+        -15165.500000000002
+      ],
+      "engine": {
+        "Editor": {
+          "Text": "清冽\r花果香\r"
+        },
+        "ParagraphRun": {
+          "DefaultRunData": {
+            "ParagraphSheet": {
+              "DefaultStyleSheet": 0,
+              "Properties": {}
+            },
+            "Adjustments": {
+              "Axis": [
+                1.0,
+                0.0,
+                1.0
+              ],
+              "XY": [
+                0.0,
+                0.0
+              ]
+            }
+          },
+          "RunArray": [
+            {
+              "ParagraphSheet": {
+                "DefaultStyleSheet": 0,
+                "Properties": {
+                  "Justification": 2,
+                  "FirstLineIndent": 0.0,
+                  "StartIndent": 0.0,
+                  "EndIndent": 0.0,
+                  "SpaceBefore": 0.0,
+                  "SpaceAfter": 0.0,
+                  "AutoHyphenate": true,
+                  "HyphenatedWordSize": 6,
+                  "PreHyphen": 2,
+                  "PostHyphen": 2,
+                  "ConsecutiveHyphens": 8,
+                  "Zone": 36.0,
+                  "WordSpacing": [
+                    0.8,
+                    1.0,
+                    1.33
+                  ],
+                  "LetterSpacing": [
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  "GlyphSpacing": [
+                    1.0,
+                    1.0,
+                    1.0
+                  ],
+                  "AutoLeading": 1.2,
+                  "LeadingType": 0,
+                  "Hanging": false,
+                  "Burasagari": false,
+                  "KinsokuOrder": 0,
+                  "EveryLineComposer": false
+                }
+              },
+              "Adjustments": {
+                "Axis": [
+                  1.0,
+                  0.0,
+                  1.0
+                ],
+                "XY": [
+                  0.0,
+                  0.0
+                ]
+              }
+            },
+            {
+              "ParagraphSheet": {
+                "DefaultStyleSheet": 0,
+                "Properties": {
+                  "Justification": 2,
+                  "FirstLineIndent": 0.0,
+                  "StartIndent": 0.0,
+                  "EndIndent": 0.0,
+                  "SpaceBefore": 0.0,
+                  "SpaceAfter": 0.0,
+                  "AutoHyphenate": true,
+                  "HyphenatedWordSize": 6,
+                  "PreHyphen": 2,
+                  "PostHyphen": 2,
+                  "ConsecutiveHyphens": 8,
+                  "Zone": 36.0,
+                  "WordSpacing": [
+                    0.8,
+                    1.0,
+                    1.33
+                  ],
+                  "LetterSpacing": [
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  "GlyphSpacing": [
+                    1.0,
+                    1.0,
+                    1.0
+                  ],
+                  "AutoLeading": 1.2,
+                  "LeadingType": 0,
+                  "Hanging": false,
+                  "Burasagari": false,
+                  "KinsokuOrder": 0,
+                  "EveryLineComposer": false
+                }
+              },
+              "Adjustments": {
+                "Axis": [
+                  1.0,
+                  0.0,
+                  1.0
+                ],
+                "XY": [
+                  0.0,
+                  0.0
+                ]
+              }
+            }
+          ],
+          "RunLengthArray": [
+            3,
+            4
+          ],
+          "IsJoinable": 1
+        },
+        "StyleRun": {
+          "DefaultRunData": {
+            "StyleSheet": {
+              "StyleSheetData": {}
+            }
+          },
+          "RunArray": [
+            {
+              "StyleSheet": {
+                "StyleSheetData": {
+                  "Font": 3,
+                  "FontSize": 93.91832,
+                  "AutoLeading": false,
+                  "Leading": 100.5312,
+                  "HorizontalScale": 1.2345,
+                  "AutoKerning": false,
+                  "Kerning": 0,
+                  "BaselineShift": 0.0,
+                  "FontCaps": 2,
+                  "BaselineDirection": 1,
+                  "FillColor": {
+                    "Type": 1,
+                    "Values": [
+                      1.0,
+                      0.0,
+                      0.0,
+                      0.0
+                    ]
+                  },
+                  "StrokeColor": {
+                    "Type": 1,
+                    "Values": [
+                      1.0,
+                      0.14319,
+                      0.14667,
+                      0.14718
+                    ]
+                  },
+                  "HindiNumbers": false
+                }
+              }
+            },
+            {
+              "StyleSheet": {
+                "StyleSheetData": {
+                  "Font": 3,
+                  "FontSize": 93.91832,
+                  "AutoLeading": false,
+                  "Leading": 100.5312,
+                  "HorizontalScale": 1.2345,
+                  "AutoKerning": true,
+                  "Kerning": 0,
+                  "BaselineShift": 0.0,
+                  "FontCaps": 2,
+                  "BaselineDirection": 1,
+                  "FillColor": {
+                    "Type": 1,
+                    "Values": [
+                      1.0,
+                      0.0,
+                      0.0,
+                      0.0
+                    ]
+                  },
+                  "StrokeColor": {
+                    "Type": 1,
+                    "Values": [
+                      1.0,
+                      0.14319,
+                      0.14667,
+                      0.14718
+                    ]
+                  },
+                  "HindiNumbers": false
+                }
+              }
+            }
+          ],
+          "RunLengthArray": [
+            1,
+            6
+          ],
+          "IsJoinable": 2
+        },
+        "GridInfo": {
+          "GridIsOn": false,
+          "ShowGrid": false,
+          "GridSize": 18.0,
+          "GridLeading": 22.0,
+          "GridColor": {
+            "Type": 1,
+            "Values": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          },
+          "GridLeadingFillColor": {
+            "Type": 1,
+            "Values": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          },
+          "AlignLineHeightToGridFlags": false
+        },
+        "AntiAlias": 4,
+        "UseFractionalGlyphWidths": true,
+        "Rendered": {
+          "Version": 1,
+          "Shapes": {
+            "WritingDirection": 0,
+            "Children": [
+              {
+                "ShapeType": 0,
+                "Procession": 0,
+                "Lines": {
+                  "WritingDirection": 0,
+                  "Children": []
+                },
+                "Cookie": {
+                  "Photoshop": {
+                    "ShapeType": 0,
+                    "PointBase": [
+                      0.0,
+                      0.0
+                    ],
+                    "Base": {
+                      "ShapeType": 0,
+                      "TransformPoint0": [
+                        1.0,
+                        0.0
+                      ],
+                      "TransformPoint1": [
+                        0.0,
+                        1.0
+                      ],
+                      "TransformPoint2": [
+                        0.0,
+                        0.0
+                      ]
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "resources": {
+        "KinsokuSet": [
+          {
+            "Name": "PhotoshopKinsokuHard",
+            "NoStart": "、。，．・：；？！ー―’”）〕］｝〉》」』】ヽヾゝゞ々ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶ゛゜?!)]},.:;℃℉¢％‰",
+            "NoEnd": "‘“（〔［｛〈《「『【([{￥＄£＠§〒＃",
+            "Keep": "―‥",
+            "Hanging": "、。.,"
+          },
+          {
+            "Name": "PhotoshopKinsokuSoft",
+            "NoStart": "、。，．・：；？！’”）〕］｝〉》」』】ヽヾゝゞ々",
+            "NoEnd": "‘“（〔［｛〈《「『【",
+            "Keep": "―‥",
+            "Hanging": "、。.,"
+          }
+        ],
+        "MojiKumiSet": [
+          {
+            "InternalName": "Photoshop6MojiKumiSet1"
+          },
+          {
+            "InternalName": "Photoshop6MojiKumiSet2"
+          },
+          {
+            "InternalName": "Photoshop6MojiKumiSet3"
+          },
+          {
+            "InternalName": "Photoshop6MojiKumiSet4"
+          }
+        ],
+        "TheNormalStyleSheet": 0,
+        "TheNormalParagraphSheet": 0,
+        "ParagraphSheetSet": [
+          {
+            "Name": "正常 RGB",
+            "DefaultStyleSheet": 0,
+            "Properties": {
+              "Justification": 0,
+              "FirstLineIndent": 0.0,
+              "StartIndent": 0.0,
+              "EndIndent": 0.0,
+              "SpaceBefore": 0.0,
+              "SpaceAfter": 0.0,
+              "AutoHyphenate": true,
+              "HyphenatedWordSize": 6,
+              "PreHyphen": 2,
+              "PostHyphen": 2,
+              "ConsecutiveHyphens": 8,
+              "Zone": 36.0,
+              "WordSpacing": [
+                0.8,
+                1.0,
+                1.33
+              ],
+              "LetterSpacing": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "GlyphSpacing": [
+                1.0,
+                1.0,
+                1.0
+              ],
+              "AutoLeading": 1.2,
+              "LeadingType": 0,
+              "Hanging": false,
+              "Burasagari": false,
+              "KinsokuOrder": 0,
+              "EveryLineComposer": false
+            }
+          }
+        ],
+        "StyleSheetSet": [
+          {
+            "Name": "正常 RGB",
+            "StyleSheetData": {
+              "Font": 2,
+              "FontSize": 12.0,
+              "FauxBold": false,
+              "FauxItalic": false,
+              "AutoLeading": true,
+              "Leading": 27.0,
+              "HorizontalScale": 1.0,
+              "VerticalScale": 1.0,
+              "Tracking": 0,
+              "AutoKerning": true,
+              "Kerning": 0,
+              "BaselineShift": 0.0,
+              "FontCaps": 0,
+              "FontBaseline": 0,
+              "Underline": false,
+              "Strikethrough": false,
+              "Ligatures": true,
+              "DLigatures": false,
+              "BaselineDirection": 2,
+              "Tsume": 0.0,
+              "StyleRunAlignment": 2,
+              "Language": 0,
+              "NoBreak": false,
+              "FillColor": {
+                "Type": 1,
+                "Values": [
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0
+                ]
+              },
+              "StrokeColor": {
+                "Type": 1,
+                "Values": [
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0
+                ]
+              },
+              "FillFlag": true,
+              "StrokeFlag": false,
+              "FillFirst": true,
+              "YUnderline": 1,
+              "OutlineWidth": 1.0,
+              "CharacterDirection": 0,
+              "HindiNumbers": false,
+              "Kashida": 1,
+              "DiacriticPos": 2
+            }
+          }
+        ],
+        "FontSet": [
+          {
+            "Name": "AdobeInvisFont",
+            "Script": 0,
+            "FontType": 0,
+            "Synthetic": 0
+          },
+          {
+            "Name": "AdobeHeitiStd-Regular",
+            "Script": 3,
+            "FontType": 2,
+            "Synthetic": 0
+          },
+          {
+            "Name": "MyriadPro-Regular",
+            "Script": 0,
+            "FontType": 0,
+            "Synthetic": 0
+          },
+          {
+            "Name": "MFZaoZiGongFangNoncommercial-Regular",
+            "Script": 3,
+            "FontType": 2,
+            "Synthetic": 0
+          }
+        ],
+        "SuperscriptSize": 0.583,
+        "SuperscriptPosition": 0.333,
+        "SubscriptSize": 0.583,
+        "SubscriptPosition": 0.333,
+        "SmallCapSize": 0.7
+      },
+      "warp": {
+        "warpStyle": {
+          "enum": "warpNone"
+        },
+        "warpValue": 0.0,
+        "warpPerspective": 0.0,
+        "warpPerspectiveOther": 0.0,
+        "warpRotate": {
+          "enum": "Hrzn"
+        }
+      }
+    },
+    {
+      "path": "0/49",
+      "name": "4.5",
+      "kind": "type",
+      "visible": true,
+      "ownVisible": true,
+      "bbox": [
+        1439,
+        1204,
+        1673,
+        1328
+      ],
+      "opacity": 255,
+      "blendMode": "norm",
+      "clipping": false,
+      "mask": false,
+      "vectorMask": false,
+      "effects": false,
+      "text": "N/A",
+      "transform": [
+        2.0833333333333335,
+        0.0,
+        0.0,
+        2.0833333333333335,
+        -15954.583333333334,
+        -15137.500000000002
+      ],
+      "engine": {
+        "Editor": {
+          "Text": "N/A\r"
+        },
+        "ParagraphRun": {
+          "DefaultRunData": {
+            "ParagraphSheet": {
+              "DefaultStyleSheet": 0,
+              "Properties": {}
+            },
+            "Adjustments": {
+              "Axis": [
+                1.0,
+                0.0,
+                1.0
+              ],
+              "XY": [
+                0.0,
+                0.0
+              ]
+            }
+          },
+          "RunArray": [
+            {
+              "ParagraphSheet": {
+                "DefaultStyleSheet": 0,
+                "Properties": {
+                  "FirstLineIndent": 0.0,
+                  "StartIndent": 0.0,
+                  "EndIndent": 0.0,
+                  "SpaceBefore": 0.0,
+                  "SpaceAfter": 0.0
+                }
+              },
+              "Adjustments": {
+                "Axis": [
+                  1.0,
+                  0.0,
+                  1.0
+                ],
+                "XY": [
+                  0.0,
+                  0.0
+                ]
+              }
+            }
+          ],
+          "RunLengthArray": [
+            4
+          ],
+          "IsJoinable": 1
+        },
+        "StyleRun": {
+          "DefaultRunData": {
+            "StyleSheet": {
+              "StyleSheetData": {}
+            }
+          },
+          "RunArray": [
+            {
+              "StyleSheet": {
+                "StyleSheetData": {
+                  "Font": 2,
+                  "FontSize": 64.41837,
+                  "HorizontalScale": 1.23018,
+                  "Tracking": 0,
+                  "AutoKerning": true,
+                  "Kerning": 0,
+                  "BaselineShift": 0.0,
+                  "FontCaps": 2,
+                  "BaselineDirection": 1,
+                  "FillColor": {
+                    "Type": 1,
+                    "Values": [
+                      1.0,
+                      0.98824,
+                      0.98824,
+                      0.94902
+                    ]
+                  },
+                  "FillFlag": true
+                }
+              }
+            }
+          ],
+          "RunLengthArray": [
+            4
+          ],
+          "IsJoinable": 2
+        },
+        "GridInfo": {
+          "GridIsOn": false,
+          "ShowGrid": false,
+          "GridSize": 18.0,
+          "GridLeading": 22.0,
+          "GridColor": {
+            "Type": 1,
+            "Values": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          },
+          "GridLeadingFillColor": {
+            "Type": 1,
+            "Values": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          },
+          "AlignLineHeightToGridFlags": false
+        },
+        "AntiAlias": 4,
+        "UseFractionalGlyphWidths": true,
+        "Rendered": {
+          "Version": 1,
+          "Shapes": {
+            "WritingDirection": 0,
+            "Children": [
+              {
+                "ShapeType": 0,
+                "Procession": 0,
+                "Lines": {
+                  "WritingDirection": 0,
+                  "Children": []
+                },
+                "Cookie": {
+                  "Photoshop": {
+                    "ShapeType": 0,
+                    "PointBase": [
+                      0.0,
+                      0.0
+                    ],
+                    "Base": {
+                      "ShapeType": 0,
+                      "TransformPoint0": [
+                        1.0,
+                        0.0
+                      ],
+                      "TransformPoint1": [
+                        0.0,
+                        1.0
+                      ],
+                      "TransformPoint2": [
+                        0.0,
+                        0.0
+                      ]
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "resources": {
+        "KinsokuSet": [
+          {
+            "Name": "PhotoshopKinsokuHard",
+            "NoStart": "、。，．・：；？！ー―’”）〕］｝〉》」』】ヽヾゝゞ々ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶ゛゜?!)]},.:;℃℉¢％‰",
+            "NoEnd": "‘“（〔［｛〈《「『【([{￥＄£＠§〒＃",
+            "Keep": "―‥",
+            "Hanging": "、。.,"
+          },
+          {
+            "Name": "PhotoshopKinsokuSoft",
+            "NoStart": "、。，．・：；？！’”）〕］｝〉》」』】ヽヾゝゞ々",
+            "NoEnd": "‘“（〔［｛〈《「『【",
+            "Keep": "―‥",
+            "Hanging": "、。.,"
+          }
+        ],
+        "MojiKumiSet": [
+          {
+            "InternalName": "Photoshop6MojiKumiSet1"
+          },
+          {
+            "InternalName": "Photoshop6MojiKumiSet2"
+          },
+          {
+            "InternalName": "Photoshop6MojiKumiSet3"
+          },
+          {
+            "InternalName": "Photoshop6MojiKumiSet4"
+          }
+        ],
+        "TheNormalStyleSheet": 0,
+        "TheNormalParagraphSheet": 0,
+        "ParagraphSheetSet": [
+          {
+            "Name": "正常 RGB",
+            "DefaultStyleSheet": 0,
+            "Properties": {
+              "Justification": 0,
+              "FirstLineIndent": 0.0,
+              "StartIndent": 0.0,
+              "EndIndent": 0.0,
+              "SpaceBefore": 0.0,
+              "SpaceAfter": 0.0,
+              "AutoHyphenate": true,
+              "HyphenatedWordSize": 6,
+              "PreHyphen": 2,
+              "PostHyphen": 2,
+              "ConsecutiveHyphens": 8,
+              "Zone": 36.0,
+              "WordSpacing": [
+                0.8,
+                1.0,
+                1.33
+              ],
+              "LetterSpacing": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "GlyphSpacing": [
+                1.0,
+                1.0,
+                1.0
+              ],
+              "AutoLeading": 1.2,
+              "LeadingType": 0,
+              "Hanging": false,
+              "Burasagari": false,
+              "KinsokuOrder": 0,
+              "EveryLineComposer": false
+            }
+          }
+        ],
+        "StyleSheetSet": [
+          {
+            "Name": "正常 RGB",
+            "StyleSheetData": {
+              "Font": 1,
+              "FontSize": 12.0,
+              "FauxBold": false,
+              "FauxItalic": false,
+              "AutoLeading": true,
+              "Leading": 27.0,
+              "HorizontalScale": 1.0,
+              "VerticalScale": 1.0,
+              "Tracking": 0,
+              "AutoKerning": true,
+              "Kerning": 0,
+              "BaselineShift": 0.0,
+              "FontCaps": 0,
+              "FontBaseline": 0,
+              "Underline": false,
+              "Strikethrough": false,
+              "Ligatures": true,
+              "DLigatures": false,
+              "BaselineDirection": 2,
+              "Tsume": 0.0,
+              "StyleRunAlignment": 2,
+              "Language": 0,
+              "NoBreak": false,
+              "FillColor": {
+                "Type": 1,
+                "Values": [
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0
+                ]
+              },
+              "StrokeColor": {
+                "Type": 1,
+                "Values": [
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0
+                ]
+              },
+              "FillFlag": true,
+              "StrokeFlag": false,
+              "FillFirst": true,
+              "YUnderline": 1,
+              "OutlineWidth": 1.0,
+              "CharacterDirection": 0,
+              "HindiNumbers": false,
+              "Kashida": 1,
+              "DiacriticPos": 2
+            }
+          }
+        ],
+        "FontSet": [
+          {
+            "Name": "AdobeInvisFont",
+            "Script": 0,
+            "FontType": 0,
+            "Synthetic": 0
+          },
+          {
+            "Name": "MyriadPro-Regular",
+            "Script": 0,
+            "FontType": 0,
+            "Synthetic": 0
+          },
+          {
+            "Name": "Impact",
+            "Script": 0,
+            "FontType": 1,
+            "Synthetic": 0
+          }
+        ],
+        "SuperscriptSize": 0.583,
+        "SuperscriptPosition": 0.333,
+        "SubscriptSize": 0.583,
+        "SubscriptPosition": 0.333,
+        "SmallCapSize": 0.7
+      },
+      "warp": {
+        "warpStyle": {
+          "enum": "warpNone"
+        },
+        "warpValue": 0.0,
+        "warpPerspective": 0.0,
+        "warpPerspectiveOther": 0.0,
+        "warpRotate": {
+          "enum": "Hrzn"
+        }
+      }
+    },
+    {
+      "path": "0/50",
+      "name": "Untappd",
+      "kind": "type",
+      "visible": true,
+      "ownVisible": true,
+      "bbox": [
+        1448,
+        1339,
+        1658,
+        1393
+      ],
+      "opacity": 255,
+      "blendMode": "norm",
+      "clipping": false,
+      "mask": false,
+      "vectorMask": false,
+      "effects": false,
+      "text": "Untappd",
+      "transform": [
+        2.0833333333333335,
+        0.0,
+        0.0,
+        2.0833333333333335,
+        -15939.583333333336,
+        -15137.5
+      ],
+      "engine": {
+        "Editor": {
+          "Text": "Untappd\r"
+        },
+        "ParagraphRun": {
+          "DefaultRunData": {
+            "ParagraphSheet": {
+              "DefaultStyleSheet": 0,
+              "Properties": {}
+            },
+            "Adjustments": {
+              "Axis": [
+                1.0,
+                0.0,
+                1.0
+              ],
+              "XY": [
+                0.0,
+                0.0
+              ]
+            }
+          },
+          "RunArray": [
+            {
+              "ParagraphSheet": {
+                "DefaultStyleSheet": 0,
+                "Properties": {
+                  "FirstLineIndent": 0.0,
+                  "StartIndent": 0.0,
+                  "EndIndent": 0.0,
+                  "SpaceBefore": 0.0,
+                  "SpaceAfter": 0.0
+                }
+              },
+              "Adjustments": {
+                "Axis": [
+                  1.0,
+                  0.0,
+                  1.0
+                ],
+                "XY": [
+                  0.0,
+                  0.0
+                ]
+              }
+            }
+          ],
+          "RunLengthArray": [
+            8
+          ],
+          "IsJoinable": 1
+        },
+        "StyleRun": {
+          "DefaultRunData": {
+            "StyleSheet": {
+              "StyleSheetData": {}
+            }
+          },
+          "RunArray": [
+            {
+              "StyleSheet": {
+                "StyleSheetData": {
+                  "Font": 2,
+                  "FontSize": 23.3983,
+                  "HorizontalScale": 1.23018,
+                  "AutoKerning": true,
+                  "Kerning": 0,
+                  "BaselineShift": 0.0,
+                  "FontCaps": 2,
+                  "BaselineDirection": 1,
+                  "FillColor": {
+                    "Type": 1,
+                    "Values": [
+                      1.0,
+                      0.98824,
+                      0.98824,
+                      0.94902
+                    ]
+                  },
+                  "FillFlag": true
+                }
+              }
+            }
+          ],
+          "RunLengthArray": [
+            8
+          ],
+          "IsJoinable": 2
+        },
+        "GridInfo": {
+          "GridIsOn": false,
+          "ShowGrid": false,
+          "GridSize": 18.0,
+          "GridLeading": 22.0,
+          "GridColor": {
+            "Type": 1,
+            "Values": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          },
+          "GridLeadingFillColor": {
+            "Type": 1,
+            "Values": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          },
+          "AlignLineHeightToGridFlags": false
+        },
+        "AntiAlias": 4,
+        "UseFractionalGlyphWidths": true,
+        "Rendered": {
+          "Version": 1,
+          "Shapes": {
+            "WritingDirection": 0,
+            "Children": [
+              {
+                "ShapeType": 0,
+                "Procession": 0,
+                "Lines": {
+                  "WritingDirection": 0,
+                  "Children": []
+                },
+                "Cookie": {
+                  "Photoshop": {
+                    "ShapeType": 0,
+                    "PointBase": [
+                      0.0,
+                      0.0
+                    ],
+                    "Base": {
+                      "ShapeType": 0,
+                      "TransformPoint0": [
+                        1.0,
+                        0.0
+                      ],
+                      "TransformPoint1": [
+                        0.0,
+                        1.0
+                      ],
+                      "TransformPoint2": [
+                        0.0,
+                        0.0
+                      ]
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "resources": {
+        "KinsokuSet": [
+          {
+            "Name": "PhotoshopKinsokuHard",
+            "NoStart": "、。，．・：；？！ー―’”）〕］｝〉》」』】ヽヾゝゞ々ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶ゛゜?!)]},.:;℃℉¢％‰",
+            "NoEnd": "‘“（〔［｛〈《「『【([{￥＄£＠§〒＃",
+            "Keep": "―‥",
+            "Hanging": "、。.,"
+          },
+          {
+            "Name": "PhotoshopKinsokuSoft",
+            "NoStart": "、。，．・：；？！’”）〕］｝〉》」』】ヽヾゝゞ々",
+            "NoEnd": "‘“（〔［｛〈《「『【",
+            "Keep": "―‥",
+            "Hanging": "、。.,"
+          }
+        ],
+        "MojiKumiSet": [
+          {
+            "InternalName": "Photoshop6MojiKumiSet1"
+          },
+          {
+            "InternalName": "Photoshop6MojiKumiSet2"
+          },
+          {
+            "InternalName": "Photoshop6MojiKumiSet3"
+          },
+          {
+            "InternalName": "Photoshop6MojiKumiSet4"
+          }
+        ],
+        "TheNormalStyleSheet": 0,
+        "TheNormalParagraphSheet": 0,
+        "ParagraphSheetSet": [
+          {
+            "Name": "正常 RGB",
+            "DefaultStyleSheet": 0,
+            "Properties": {
+              "Justification": 0,
+              "FirstLineIndent": 0.0,
+              "StartIndent": 0.0,
+              "EndIndent": 0.0,
+              "SpaceBefore": 0.0,
+              "SpaceAfter": 0.0,
+              "AutoHyphenate": true,
+              "HyphenatedWordSize": 6,
+              "PreHyphen": 2,
+              "PostHyphen": 2,
+              "ConsecutiveHyphens": 8,
+              "Zone": 36.0,
+              "WordSpacing": [
+                0.8,
+                1.0,
+                1.33
+              ],
+              "LetterSpacing": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "GlyphSpacing": [
+                1.0,
+                1.0,
+                1.0
+              ],
+              "AutoLeading": 1.2,
+              "LeadingType": 0,
+              "Hanging": false,
+              "Burasagari": false,
+              "KinsokuOrder": 0,
+              "EveryLineComposer": false
+            }
+          }
+        ],
+        "StyleSheetSet": [
+          {
+            "Name": "正常 RGB",
+            "StyleSheetData": {
+              "Font": 1,
+              "FontSize": 12.0,
+              "FauxBold": false,
+              "FauxItalic": false,
+              "AutoLeading": true,
+              "Leading": 27.0,
+              "HorizontalScale": 1.0,
+              "VerticalScale": 1.0,
+              "Tracking": 0,
+              "AutoKerning": true,
+              "Kerning": 0,
+              "BaselineShift": 0.0,
+              "FontCaps": 0,
+              "FontBaseline": 0,
+              "Underline": false,
+              "Strikethrough": false,
+              "Ligatures": true,
+              "DLigatures": false,
+              "BaselineDirection": 2,
+              "Tsume": 0.0,
+              "StyleRunAlignment": 2,
+              "Language": 0,
+              "NoBreak": false,
+              "FillColor": {
+                "Type": 1,
+                "Values": [
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0
+                ]
+              },
+              "StrokeColor": {
+                "Type": 1,
+                "Values": [
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0
+                ]
+              },
+              "FillFlag": true,
+              "StrokeFlag": false,
+              "FillFirst": true,
+              "YUnderline": 1,
+              "OutlineWidth": 1.0,
+              "CharacterDirection": 0,
+              "HindiNumbers": false,
+              "Kashida": 1,
+              "DiacriticPos": 2
+            }
+          }
+        ],
+        "FontSet": [
+          {
+            "Name": "AdobeInvisFont",
+            "Script": 0,
+            "FontType": 0,
+            "Synthetic": 0
+          },
+          {
+            "Name": "MyriadPro-Regular",
+            "Script": 0,
+            "FontType": 0,
+            "Synthetic": 0
+          },
+          {
+            "Name": "Impact",
+            "Script": 0,
+            "FontType": 1,
+            "Synthetic": 0
+          }
+        ],
+        "SuperscriptSize": 0.583,
+        "SuperscriptPosition": 0.333,
+        "SubscriptSize": 0.583,
+        "SubscriptPosition": 0.333,
+        "SmallCapSize": 0.7
+      },
+      "warp": {
+        "warpStyle": {
+          "enum": "warpNone"
+        },
+        "warpValue": 0.0,
+        "warpPerspective": 0.0,
+        "warpPerspectiveOther": 0.0,
+        "warpRotate": {
+          "enum": "Hrzn"
+        }
+      }
+    },
+    {
+      "path": "0/51",
+      "name": "调侃",
+      "kind": "type",
+      "visible": true,
+      "ownVisible": true,
+      "bbox": [
+        1114,
+        2207,
+        1870,
+        2333
+      ],
+      "opacity": 255,
+      "blendMode": "norm",
+      "clipping": false,
+      "mask": false,
+      "vectorMask": false,
+      "effects": false,
+      "text": "添加了微妙的凤县大红袍花椒",
+      "transform": [
+        2.0833333333333335,
+        0.0,
+        0.0,
+        2.0833333333333335,
+        -15914.583333333334,
+        -15164.5
+      ],
+      "engine": {
+        "Editor": {
+          "Text": "添加了微妙的凤县大红袍花椒\r"
+        },
+        "ParagraphRun": {
+          "DefaultRunData": {
+            "ParagraphSheet": {
+              "DefaultStyleSheet": 0,
+              "Properties": {}
+            },
+            "Adjustments": {
+              "Axis": [
+                1.0,
+                0.0,
+                1.0
+              ],
+              "XY": [
+                0.0,
+                0.0
+              ]
+            }
+          },
+          "RunArray": [
+            {
+              "ParagraphSheet": {
+                "Name": "基本段落",
+                "DefaultStyleSheet": 0,
+                "Properties": {
+                  "Justification": 0,
+                  "FirstLineIndent": 0.0,
+                  "StartIndent": 0.0,
+                  "EndIndent": 0.0,
+                  "SpaceBefore": 0.0,
+                  "SpaceAfter": 0.0,
+                  "AutoHyphenate": false,
+                  "HyphenatedWordSize": 6,
+                  "PreHyphen": 2,
+                  "PostHyphen": 2,
+                  "ConsecutiveHyphens": 8,
+                  "Zone": 36.0,
+                  "WordSpacing": [
+                    0.8,
+                    1.0,
+                    1.33
+                  ],
+                  "LetterSpacing": [
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  "GlyphSpacing": [
+                    1.0,
+                    1.0,
+                    1.0
+                  ],
+                  "AutoLeading": 1.75,
+                  "LeadingType": 1,
+                  "Hanging": false,
+                  "Burasagari": false,
+                  "KinsokuOrder": 0,
+                  "Kinsoku": 0,
+                  "MojiKumi": 1,
+                  "EveryLineComposer": false
+                }
+              },
+              "Adjustments": {
+                "Axis": [
+                  1.0,
+                  0.0,
+                  1.0
+                ],
+                "XY": [
+                  0.0,
+                  0.0
+                ]
+              }
+            }
+          ],
+          "RunLengthArray": [
+            14
+          ],
+          "IsJoinable": 1
+        },
+        "StyleRun": {
+          "DefaultRunData": {
+            "StyleSheet": {
+              "StyleSheetData": {}
+            }
+          },
+          "RunArray": [
+            {
+              "StyleSheet": {
+                "StyleSheetData": {
+                  "Font": 3,
+                  "FontSize": 40.0,
+                  "AutoLeading": true,
+                  "Leading": 100.0,
+                  "HorizontalScale": 1.00658,
+                  "Tracking": 0,
+                  "AutoKerning": false,
+                  "Kerning": 0,
+                  "BaselineShift": 0.0,
+                  "BaselineDirection": 1,
+                  "FillColor": {
+                    "Type": 1,
+                    "Values": [
+                      1.0,
+                      0.92549,
+                      0.89412,
+                      0.78039
+                    ]
+                  },
+                  "StrokeColor": {
+                    "Type": 1,
+                    "Values": [
+                      1.0,
+                      0.0,
+                      0.30939,
+                      0.17714
+                    ]
+                  },
+                  "FillFlag": true,
+                  "HindiNumbers": false
+                }
+              }
+            },
+            {
+              "StyleSheet": {
+                "StyleSheetData": {
+                  "Font": 3,
+                  "FontSize": 40.0,
+                  "AutoLeading": true,
+                  "Leading": 100.0,
+                  "HorizontalScale": 1.00658,
+                  "Tracking": 0,
+                  "AutoKerning": true,
+                  "Kerning": 0,
+                  "BaselineShift": 0.0,
+                  "BaselineDirection": 1,
+                  "FillColor": {
+                    "Type": 1,
+                    "Values": [
+                      1.0,
+                      0.92549,
+                      0.89412,
+                      0.78039
+                    ]
+                  },
+                  "StrokeColor": {
+                    "Type": 1,
+                    "Values": [
+                      1.0,
+                      0.0,
+                      0.30939,
+                      0.17714
+                    ]
+                  },
+                  "FillFlag": true,
+                  "HindiNumbers": false
+                }
+              }
+            }
+          ],
+          "RunLengthArray": [
+            1,
+            13
+          ],
+          "IsJoinable": 2
+        },
+        "GridInfo": {
+          "GridIsOn": false,
+          "ShowGrid": false,
+          "GridSize": 18.0,
+          "GridLeading": 22.0,
+          "GridColor": {
+            "Type": 1,
+            "Values": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          },
+          "GridLeadingFillColor": {
+            "Type": 1,
+            "Values": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          },
+          "AlignLineHeightToGridFlags": false
+        },
+        "AntiAlias": 4,
+        "UseFractionalGlyphWidths": true,
+        "Rendered": {
+          "Version": 1,
+          "Shapes": {
+            "WritingDirection": 0,
+            "Children": [
+              {
+                "ShapeType": 0,
+                "Procession": 0,
+                "Lines": {
+                  "WritingDirection": 0,
+                  "Children": []
+                },
+                "Cookie": {
+                  "Photoshop": {
+                    "ShapeType": 0,
+                    "PointBase": [
+                      0.0,
+                      0.0
+                    ],
+                    "Base": {
+                      "ShapeType": 0,
+                      "TransformPoint0": [
+                        1.0,
+                        0.0
+                      ],
+                      "TransformPoint1": [
+                        0.0,
+                        1.0
+                      ],
+                      "TransformPoint2": [
+                        0.0,
+                        0.0
+                      ]
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "resources": {
+        "KinsokuSet": [
+          {
+            "Name": "PhotoshopKinsokuHard",
+            "NoStart": "、。，．・：；？！ー―’”）〕］｝〉》」』】ヽヾゝゞ々ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶ゛゜?!)]},.:;℃℉¢％‰",
+            "NoEnd": "‘“（〔［｛〈《「『【([{￥＄£＠§〒＃",
+            "Keep": "―‥",
+            "Hanging": "、。.,"
+          },
+          {
+            "Name": "PhotoshopKinsokuSoft",
+            "NoStart": "、。，．・：；？！’”）〕］｝〉》」』】ヽヾゝゞ々",
+            "NoEnd": "‘“（〔［｛〈《「『【",
+            "Keep": "―‥",
+            "Hanging": "、。.,"
+          }
+        ],
+        "MojiKumiSet": [
+          {
+            "InternalName": "Photoshop6MojiKumiSet1"
+          },
+          {
+            "InternalName": "Photoshop6MojiKumiSet2"
+          },
+          {
+            "InternalName": "Photoshop6MojiKumiSet3"
+          },
+          {
+            "InternalName": "Photoshop6MojiKumiSet4"
+          }
+        ],
+        "TheNormalStyleSheet": 0,
+        "TheNormalParagraphSheet": 0,
+        "ParagraphSheetSet": [
+          {
+            "Name": "正常 RGB",
+            "DefaultStyleSheet": 0,
+            "Properties": {
+              "Justification": 0,
+              "FirstLineIndent": 0.0,
+              "StartIndent": 0.0,
+              "EndIndent": 0.0,
+              "SpaceBefore": 0.0,
+              "SpaceAfter": 0.0,
+              "AutoHyphenate": true,
+              "HyphenatedWordSize": 6,
+              "PreHyphen": 2,
+              "PostHyphen": 2,
+              "ConsecutiveHyphens": 8,
+              "Zone": 36.0,
+              "WordSpacing": [
+                0.8,
+                1.0,
+                1.33
+              ],
+              "LetterSpacing": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "GlyphSpacing": [
+                1.0,
+                1.0,
+                1.0
+              ],
+              "AutoLeading": 1.2,
+              "LeadingType": 0,
+              "Hanging": false,
+              "Burasagari": false,
+              "KinsokuOrder": 0,
+              "EveryLineComposer": false
+            }
+          }
+        ],
+        "StyleSheetSet": [
+          {
+            "Name": "正常 RGB",
+            "StyleSheetData": {
+              "Font": 2,
+              "FontSize": 12.0,
+              "FauxBold": false,
+              "FauxItalic": false,
+              "AutoLeading": true,
+              "Leading": 27.0,
+              "HorizontalScale": 1.0,
+              "VerticalScale": 1.0,
+              "Tracking": 0,
+              "AutoKerning": true,
+              "Kerning": 0,
+              "BaselineShift": 0.0,
+              "FontCaps": 0,
+              "FontBaseline": 0,
+              "Underline": false,
+              "Strikethrough": false,
+              "Ligatures": true,
+              "DLigatures": false,
+              "BaselineDirection": 2,
+              "Tsume": 0.0,
+              "StyleRunAlignment": 2,
+              "Language": 0,
+              "NoBreak": false,
+              "FillColor": {
+                "Type": 1,
+                "Values": [
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0
+                ]
+              },
+              "StrokeColor": {
+                "Type": 1,
+                "Values": [
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0
+                ]
+              },
+              "FillFlag": true,
+              "StrokeFlag": false,
+              "FillFirst": true,
+              "YUnderline": 1,
+              "OutlineWidth": 1.0,
+              "CharacterDirection": 0,
+              "HindiNumbers": false,
+              "Kashida": 1,
+              "DiacriticPos": 2
+            }
+          }
+        ],
+        "FontSet": [
+          {
+            "Name": "AdobeInvisFont",
+            "Script": 0,
+            "FontType": 0,
+            "Synthetic": 0
+          },
+          {
+            "Name": "AdobeHeitiStd-Regular",
+            "Script": 3,
+            "FontType": 2,
+            "Synthetic": 0
+          },
+          {
+            "Name": "MyriadPro-Regular",
+            "Script": 0,
+            "FontType": 0,
+            "Synthetic": 0
+          },
+          {
+            "Name": "MFZaoZiGongFangNoncommercial-Regular",
+            "Script": 3,
+            "FontType": 2,
+            "Synthetic": 0
+          }
+        ],
+        "SuperscriptSize": 0.583,
+        "SuperscriptPosition": 0.333,
+        "SubscriptSize": 0.583,
+        "SubscriptPosition": 0.333,
+        "SmallCapSize": 0.7
+      },
+      "warp": {
+        "warpStyle": {
+          "enum": "warpNone"
+        },
+        "warpValue": 0.0,
+        "warpPerspective": 0.0,
+        "warpPerspectiveOther": 0.0,
+        "warpRotate": {
+          "enum": "Hrzn"
+        }
+      }
+    },
+    {
+      "path": "0/52",
+      "name": "图层 4",
+      "kind": "type",
+      "visible": true,
+      "ownVisible": true,
+      "bbox": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "opacity": 255,
+      "blendMode": "norm",
+      "clipping": false,
+      "mask": false,
+      "vectorMask": false,
+      "effects": false,
+      "text": "",
+      "transform": [
+        1.0,
+        0.0,
+        0.0,
+        1.0,
+        3157.44140625,
+        528.920654296875
+      ],
+      "engine": {
+        "Editor": {
+          "Text": "\r"
+        },
+        "ParagraphRun": {
+          "DefaultRunData": {
+            "ParagraphSheet": {
+              "DefaultStyleSheet": 0,
+              "Properties": {}
+            },
+            "Adjustments": {
+              "Axis": [
+                1.0,
+                0.0,
+                1.0
+              ],
+              "XY": [
+                0.0,
+                0.0
+              ]
+            }
+          },
+          "RunArray": [
+            {
+              "ParagraphSheet": {
+                "DefaultStyleSheet": 0,
+                "Properties": {
+                  "Justification": 0,
+                  "FirstLineIndent": 0.0,
+                  "StartIndent": 0.0,
+                  "EndIndent": 0.0,
+                  "SpaceBefore": 0.0,
+                  "SpaceAfter": 0.0,
+                  "AutoHyphenate": true,
+                  "HyphenatedWordSize": 6,
+                  "PreHyphen": 2,
+                  "PostHyphen": 2,
+                  "ConsecutiveHyphens": 8,
+                  "Zone": 36.0,
+                  "WordSpacing": [
+                    0.8,
+                    1.0,
+                    1.33
+                  ],
+                  "LetterSpacing": [
+                    0.0,
+                    0.0,
+                    0.0
+                  ],
+                  "GlyphSpacing": [
+                    1.0,
+                    1.0,
+                    1.0
+                  ],
+                  "AutoLeading": 1.2,
+                  "LeadingType": 0,
+                  "Hanging": false,
+                  "Burasagari": false,
+                  "KinsokuOrder": 0,
+                  "EveryLineComposer": false
+                }
+              },
+              "Adjustments": {
+                "Axis": [
+                  1.0,
+                  0.0,
+                  1.0
+                ],
+                "XY": [
+                  0.0,
+                  0.0
+                ]
+              }
+            }
+          ],
+          "RunLengthArray": [
+            1
+          ],
+          "IsJoinable": 1
+        },
+        "StyleRun": {
+          "DefaultRunData": {
+            "StyleSheet": {
+              "StyleSheetData": {}
+            }
+          },
+          "RunArray": [
+            {
+              "StyleSheet": {
+                "StyleSheetData": {
+                  "Font": 3,
+                  "FontSize": 55.0,
+                  "AutoLeading": false,
+                  "Leading": 48.0,
+                  "HorizontalScale": 1.22982,
+                  "AutoKerning": false,
+                  "Kerning": 0,
+                  "FontCaps": 2,
+                  "HindiNumbers": false
+                }
+              }
+            }
+          ],
+          "RunLengthArray": [
+            1
+          ],
+          "IsJoinable": 2
+        },
+        "GridInfo": {
+          "GridIsOn": false,
+          "ShowGrid": false,
+          "GridSize": 18.0,
+          "GridLeading": 22.0,
+          "GridColor": {
+            "Type": 1,
+            "Values": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          },
+          "GridLeadingFillColor": {
+            "Type": 1,
+            "Values": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          },
+          "AlignLineHeightToGridFlags": false
+        },
+        "AntiAlias": 4,
+        "UseFractionalGlyphWidths": true,
+        "Rendered": {
+          "Version": 1,
+          "Shapes": {
+            "WritingDirection": 0,
+            "Children": [
+              {
+                "ShapeType": 0,
+                "Procession": 0,
+                "Lines": {
+                  "WritingDirection": 0,
+                  "Children": []
+                },
+                "Cookie": {
+                  "Photoshop": {
+                    "ShapeType": 0,
+                    "PointBase": [
+                      0.0,
+                      0.0
+                    ],
+                    "Base": {
+                      "ShapeType": 0,
+                      "TransformPoint0": [
+                        1.0,
+                        0.0
+                      ],
+                      "TransformPoint1": [
+                        0.0,
+                        1.0
+                      ],
+                      "TransformPoint2": [
+                        0.0,
+                        0.0
+                      ]
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "resources": {
+        "KinsokuSet": [
+          {
+            "Name": "PhotoshopKinsokuHard",
+            "NoStart": "、。，．・：；？！ー―’”）〕］｝〉》」』】ヽヾゝゞ々ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶ゛゜?!)]},.:;℃℉¢％‰",
+            "NoEnd": "‘“（〔［｛〈《「『【([{￥＄£＠§〒＃",
+            "Keep": "―‥",
+            "Hanging": "、。.,"
+          },
+          {
+            "Name": "PhotoshopKinsokuSoft",
+            "NoStart": "、。，．・：；？！’”）〕］｝〉》」』】ヽヾゝゞ々",
+            "NoEnd": "‘“（〔［｛〈《「『【",
+            "Keep": "―‥",
+            "Hanging": "、。.,"
+          }
+        ],
+        "MojiKumiSet": [
+          {
+            "InternalName": "Photoshop6MojiKumiSet1"
+          },
+          {
+            "InternalName": "Photoshop6MojiKumiSet2"
+          },
+          {
+            "InternalName": "Photoshop6MojiKumiSet3"
+          },
+          {
+            "InternalName": "Photoshop6MojiKumiSet4"
+          }
+        ],
+        "TheNormalStyleSheet": 0,
+        "TheNormalParagraphSheet": 0,
+        "ParagraphSheetSet": [
+          {
+            "Name": "正常 RGB",
+            "DefaultStyleSheet": 0,
+            "Properties": {
+              "Justification": 0,
+              "FirstLineIndent": 0.0,
+              "StartIndent": 0.0,
+              "EndIndent": 0.0,
+              "SpaceBefore": 0.0,
+              "SpaceAfter": 0.0,
+              "AutoHyphenate": true,
+              "HyphenatedWordSize": 6,
+              "PreHyphen": 2,
+              "PostHyphen": 2,
+              "ConsecutiveHyphens": 8,
+              "Zone": 36.0,
+              "WordSpacing": [
+                0.8,
+                1.0,
+                1.33
+              ],
+              "LetterSpacing": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "GlyphSpacing": [
+                1.0,
+                1.0,
+                1.0
+              ],
+              "AutoLeading": 1.2,
+              "LeadingType": 0,
+              "Hanging": false,
+              "Burasagari": false,
+              "KinsokuOrder": 0,
+              "EveryLineComposer": false
+            }
+          }
+        ],
+        "StyleSheetSet": [
+          {
+            "Name": "正常 RGB",
+            "StyleSheetData": {
+              "Font": 2,
+              "FontSize": 12.0,
+              "FauxBold": false,
+              "FauxItalic": false,
+              "AutoLeading": true,
+              "Leading": 27.0,
+              "HorizontalScale": 1.0,
+              "VerticalScale": 1.0,
+              "Tracking": 0,
+              "AutoKerning": true,
+              "Kerning": 0,
+              "BaselineShift": 0.0,
+              "FontCaps": 0,
+              "FontBaseline": 0,
+              "Underline": false,
+              "Strikethrough": false,
+              "Ligatures": true,
+              "DLigatures": false,
+              "BaselineDirection": 2,
+              "Tsume": 0.0,
+              "StyleRunAlignment": 2,
+              "Language": 0,
+              "NoBreak": false,
+              "FillColor": {
+                "Type": 1,
+                "Values": [
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0
+                ]
+              },
+              "StrokeColor": {
+                "Type": 1,
+                "Values": [
+                  1.0,
+                  0.0,
+                  0.0,
+                  0.0
+                ]
+              },
+              "FillFlag": true,
+              "StrokeFlag": false,
+              "FillFirst": true,
+              "YUnderline": 1,
+              "OutlineWidth": 1.0,
+              "CharacterDirection": 0,
+              "HindiNumbers": false,
+              "Kashida": 1,
+              "DiacriticPos": 2
+            }
+          }
+        ],
+        "FontSet": [
+          {
+            "Name": "AdobeInvisFont",
+            "Script": 0,
+            "FontType": 0,
+            "Synthetic": 0
+          },
+          {
+            "Name": "AdobeHeitiStd-Regular",
+            "Script": 3,
+            "FontType": 2,
+            "Synthetic": 0
+          },
+          {
+            "Name": "MyriadPro-Regular",
+            "Script": 0,
+            "FontType": 0,
+            "Synthetic": 0
+          },
+          {
+            "Name": "MFZaoZiGongFangNoncommercial-Regular",
+            "Script": 3,
+            "FontType": 2,
+            "Synthetic": 0
+          }
+        ],
+        "SuperscriptSize": 0.583,
+        "SuperscriptPosition": 0.333,
+        "SubscriptSize": 0.583,
+        "SubscriptPosition": 0.333,
+        "SmallCapSize": 0.7
+      },
+      "warp": {
+        "warpStyle": {
+          "enum": "warpNone"
+        },
+        "warpValue": 0.0,
+        "warpPerspective": 0.0,
+        "warpPerspectiveOther": 0.0,
+        "warpRotate": {
+          "enum": "Hrzn"
+        }
+      }
+    }
+  ]
+}

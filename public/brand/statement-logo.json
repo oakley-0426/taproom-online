@@ -1,0 +1,8 @@
+{
+  "source": "public/brand/naughty-monkey-logo.png",
+  "sourceSha256": "7b1c9d05869d09b2d8a08613bb837cefd76d2b72103d2cdff97c587ac967031d",
+  "output": "public/brand/statement-logo.png",
+  "outputSha256": "1fc51cfc3a0bc58bef0cdfd95bac713fee2a83e912c024c0e04ed1612881547d",
+  "operation": "sharp.resize(312,282,{fit:inside,withoutEnlargement:true}).png({compressionLevel:9})",
+  "use": "Statement logo drawn at max 52×47 PDF points (at least 432 dpi). Original artwork, aspect ratio and transparency retained."
+}

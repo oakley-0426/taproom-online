@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict';
+import sharp from 'sharp';
+import {randomBytes} from 'node:crypto';
+import {prepareBeerImage,IMAGE_STORAGE_TARGET,IMAGE_STORAGE_LIMIT,imageFilename,reviewedImageUrl,fetchReviewedImage} from '../lib/beer-image-storage';
+const tiny=await sharp({create:{width:100,height:100,channels:3,background:'white'}}).jpeg().toBuffer();
+const small=await prepareBeerImage(tiny);assert.equal(small.width,100);assert.equal(small.quality,'limited');assert.deepEqual(small.bytes,tiny);
+const noisy=await sharp(randomBytes(1500*1500*3),{raw:{width:1500,height:1500,channels:3}}).png().toBuffer();assert(noisy.length>IMAGE_STORAGE_TARGET);
+const untouched=await prepareBeerImage(noisy,true);assert.deepEqual(untouched.bytes,noisy);assert.equal(untouched.mime,'image/png');
+const packed=await prepareBeerImage(noisy);assert(packed.size<=IMAGE_STORAGE_LIMIT);assert.equal(packed.width,1500);assert.equal(packed.height,1500);assert.equal(packed.quality,'original');
+const alpha=await sharp({create:{width:1200,height:800,channels:4,background:{r:0,g:0,b:0,alpha:0}}}).png().toBuffer();const transparent=await prepareBeerImage(alpha);assert((await sharp(transparent.bytes).metadata()).hasAlpha);
+await assert.rejects(()=>prepareBeerImage(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"/>')));
+assert(!imageFilename('x\r\nContent-Type: bad/../evil','image/jpeg').includes('\n'));
+assert(reviewedImageUrl('https://cdn.halfwaycrooks.beer/a.webp','https://halfwaycrooks.beer/beer/ada/'));
+assert(reviewedImageUrl('https://static.wixstatic.com/media/harlen.png','https://www.leftfieldbeer.co.uk/product-page/fair-isle-brewing-harlen'));
+assert(reviewedImageUrl('https://cdn.shopify.com/s/files/harlen.jpg','https://shop.ghostwhalelondon.com/products/fairisleharlen473ml'));
+assert(reviewedImageUrl('https://www.datocms-assets.com/75079/harlen.jpg','https://www.beerandbrewing.com/review/fair-isle-brewing-harlen'));
+assert(!reviewedImageUrl('https://evil.com/harlen.jpg','https://shop.ghostwhalelondon.com/products/fairisleharlen473ml'));
+assert(!reviewedImageUrl('https://cdn.shopify.com/s/files/harlen.jpg','https://unverified-shop.com/products/harlen'));
+for(const url of ['https://localhost/a','https://127.0.0.1/a','https://cdn.halfwaycrooks.beer:444/a','https://x@cdn.halfwaycrooks.beer/a','https://evil.example/a'])assert(!reviewedImageUrl(url,'https://halfwaycrooks.beer/beer/ada/'));
+await assert.rejects(()=>fetchReviewedImage('https://127.0.0.1/a','https://untappd.com/b/test/123'),/来源/);
+console.log('PASS: 20MB storage cap with 2MB target, original dimensions, no enlargement/padding, transparency and source allowlist.');
+
+await assert.rejects(()=>prepareBeerImage(Buffer.alloc(IMAGE_STORAGE_LIMIT+1)),/20MB/);

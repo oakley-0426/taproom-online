@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import {selectedNetwork,allowedPeer,privateIP} from './network-policy.mjs';
+const interfaces={en0:[{family:'IPv4',internal:false,address:'192.168.50.10',netmask:'255.255.255.0'}],utun0:[{family:'IPv4',internal:false,address:'10.2.0.1',netmask:'255.255.255.0'}]};
+const n=selectedNetwork('https://192.168.50.10:3100',interfaces);
+for(const ip of ['192.168.50.1','192.168.50.222','::ffff:192.168.50.222'])assert.ok(allowedPeer(ip,n));
+for(const ip of ['8.8.8.8','192.168.51.1','10.2.0.2','127.0.0.1','::1',undefined])assert.equal(allowedPeer(ip,n),false);
+assert.ok(allowedPeer('127.0.0.1',n,true));assert.equal(allowedPeer('192.168.50.2',n,true),false);
+for(const origin of ['http://192.168.50.10:3100','https://192.168.50.10:3000','https://10.2.0.1:3100','https://192.168.50.99:3100','https://user@192.168.50.10:3100','https://192.168.50.10:3100/path'])assert.throws(()=>selectedNetwork(origin,interfaces));
+assert.equal(privateIP('172.32.0.1'),false);
+console.log('PASS: same-subnet allowlist, public/other-subnet denial, loopback isolation, VPN/unassigned-address rejection.');

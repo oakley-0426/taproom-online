@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f3ee">
+  <meta name="description" content="顽啤猴供应商酒款资料收集，独立供应商资料提交入口。">
+  <title>供应商酒款资料 · 顽啤猴</title>
+  <link rel="icon" href="/supplier-portal/assets/mark.svg?v=english-20261106" type="image/svg+xml">
+  <link rel="stylesheet" href="/brand/workspace-tokens.css"><link rel="stylesheet" href="/brand/worksheet.css"><link rel="stylesheet" href="/supplier-portal/styles.css"><link rel="stylesheet" href="/supplier-portal/worksheet.css">
+<link rel="stylesheet" href="/supplier-portal/feedback-widget.css"></head>
+<body class="portal-backoffice">
+
+  <header class="site-header wrap">
+    <button type="button" class="brand" id="enterprise-profile-entry" aria-label="维护企业头像" disabled data-portal-loading><img id="enterprise-logo" src="/supplier-portal/assets/brand-logo.png" alt="顽啤猴"><span class="brand-rule"></span><span class="brand-caption"><span id="supplier-brand-name">供应商管理系统</span><br><small>PARTNER MANAGEMENT</small></span></button>
+    <div class="header-actions"><button id="portal-menu-toggle" type="button" class="secondary-button" aria-expanded="false" aria-controls="portal-navigation" disabled data-portal-loading>菜单</button><button class="text-button" id="supplier-feedback-entry" type="button" data-feedback-capture-exclude disabled data-portal-loading>反馈当前页面</button><button class="text-button" id="help-button" type="button" disabled data-portal-loading>填写说明 ↗</button><a class="account-button" href="/supplier/account"><span id="account-label">我的账号</span></a><button class="text-button" id="logout-button" type="button" disabled data-portal-loading>退出登录</button></div>
+  </header>
+  <div class="portal-layout">
+    <nav aria-busy="true" id="portal-navigation" class="portal-nav" aria-label="供应商管理模块"><span class="nav-caption">业务工作区</span><button data-view="home" type="button" aria-current="true" disabled data-portal-loading><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10 12 3l9 7M5 9v12h14V9M9 21v-8h6v8"/></svg><span>创建新订单</span></button><button data-view="demands" type="button" disabled data-portal-loading><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM8 8h8M8 12h8M8 16h4"/></svg><span>门店采购需求</span></button><button data-view="history" type="button" disabled data-portal-loading><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h12v11H3zM15 11h4l3 4v3h-7M6 21a2 2 0 1 0 0-4 2 2 0 0 0 0 4M18 21a2 2 0 1 0 0-4 2 2 0 0 0 0 4"/></svg><span>订单管理与发货</span></button><button data-view="library" type="button" disabled data-portal-loading><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v16H4zM10 4h6v16h-6M16 5l4-1 3 15-4 1z"/></svg><span>酒款资料库</span></button><button data-view="statement" type="button" disabled data-portal-loading><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18l-3-2-4 2-4-2-3 2zM8 8h8M8 12h8M8 16h4"/></svg><span>月供酒账单</span></button><span class="nav-caption">企业与支持</span><button data-view="members" id="members-nav" type="button" hidden disabled data-portal-loading><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg><span>成员管理</span></button><button data-view="profile" type="button" disabled data-portal-loading><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 21v-2a7 7 0 0 0-14 0v2M13 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8"/></svg><span>我的个人头像</span></button><button data-view="feedback" type="button" disabled data-portal-loading><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11a8 8 0 0 1-8 8H5l-3 3V11a9 9 0 0 1 19 0M8 10h8M8 14h5"/></svg><span>问题反馈</span></button><p class="nav-footnote">供应商专属工作区<br>当前账号仅可访问本企业业务。</p></nav>
+  <main class="wrap">
+    <div class="portal-workspace-heading"><span class="section-kicker">供应商工作区</span><h1 id="page-title">订单与酒款管理</h1><p>订单、物流、资料及账单使用同一组业务记录。</p></div>
+    <section id="management-panel" class="management-panel" hidden aria-live="polite"></section>
+    <section id="create-navigation" class="management-panel" aria-label="创建新订单"><p id="portal-loading-status" role="status">正在读取账号和本机草稿…</p><h2>创建新订单</h2><p>选择本次填写方式。正在填写的内容会继续保存在当前账号草稿中。</p><div class="order-entries"><button id="new-order-entry" type="button" disabled data-portal-loading><strong>由新酒创建 ↗</strong><span>上传原单识别，或手工填写新酒资料</span></button><button id="library-order-entry" type="button" disabled data-portal-loading><strong>酒款库选酒创建 ↗</strong><span>直接调用本供应商已有资料，填写本次数量和价格</span></button><button id="resume-order-entry" type="button" disabled data-portal-loading><strong>继续当前草稿 ↗</strong><span>返回已填写的酒款和本次原单</span></button></div></section>
+    <div class="workspace" id="workspace" hidden>
+      <aside class="sidebar" aria-label="填写进度">
+        <div class="sidebar-heading"><span>填写进度</span><span id="progress-count">01 / 04</span></div>
+        <nav class="steps" aria-label="填报步骤">
+          <button class="step active" data-step="0" type="button" aria-current="step"><span class="step-number">01</span><span><strong>认识这款酒</strong><small>基础资料与风味介绍</small></span><span class="step-check" aria-hidden="true">✓</span></button>
+          <button class="step" data-step="1" type="button"><span class="step-number">02</span><span><strong>规格与供货</strong><small>包装、报价与联系方式</small></span><span class="step-check" aria-hidden="true">✓</span></button>
+          <button class="step" data-step="2" type="button"><span class="step-number">03</span><span><strong>图片与补充</strong><small>酒标、产品图与备注</small></span><span class="step-check" aria-hidden="true">✓</span></button>
+          <button class="step" data-step="3" type="button"><span class="step-number">04</span><span><strong>核对并提交</strong><small>一起检查，确认无误</small></span><span class="step-check" aria-hidden="true">✓</span></button>
+        </nav>
+        <div class="beer-list-box"><div class="sidebar-heading"><span>本次酒款</span><span id="beer-count">1 款</span></div><div id="beer-list" class="beer-list"></div><button id="add-beer" type="button" class="add-beer"><span aria-hidden="true">＋</span> 再添加一款</button></div>
+        <div class="sidebar-note"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3 4 6v5c0 5 8 10 8 10s8-5 8-10V6l-8-3Z" stroke="currentColor" stroke-width="1.5"/><path d="m8.5 11.5 2.5 2.5 4.5-5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><p>专属资料收集入口<br><span>提交后由门店核对采纳。</span></p></div>
+      </aside>
+      <section class="form-card" aria-label="酒款资料填写">
+        <div class="card-topline"><span id="active-beer-label">正在填写 · 第 1 款</span><span id="draft-status" role="status" aria-live="polite"><span class="small-dot"></span>草稿自动保存到本机</span></div>
+        <div id="form-error" class="error-banner" role="alert" hidden></div>
+        <section id="pending-submission" class="pending-submission-box" role="alert" hidden><strong>这次提交的回执尚未核对</strong><p>已保留原内容与提交标识。请先重试核对同一请求，避免重复提交；期间资料暂时锁定。</p><div><button id="retry-pending-submission" type="button" class="primary-button">重试并核对原提交</button><button id="download-pending-submission" type="button" class="text-button">下载待核对请求</button><button id="cancel-pending-submission" type="button" class="text-button">已核对，解除本机锁定</button></div></section>
+        <form id="intake-form" novalidate>
+          <section id="library-context" class="library-context" hidden><strong id="library-context-label"></strong><label><input id="update-library-info" type="checkbox">展开酒款资料（选填）</label><p>先核对酒名、规格、数量与单桶价格。完整资料可在资料库维护；本次价格与数量不改写已有资料。</p></section>
+          <section class="form-panel" data-panel="0" aria-labelledby="step-title-0">
+            <div class="panel-heading"><span class="section-kicker">01 / ABOUT THE BEER</span><h2 id="step-title-0">本次订购酒款</h2><p>从上方酒库选酒，或直接填写新酒款。本次提交后仍由门店确认订购。</p></div>
+            <details class="order-source-box" aria-labelledby="order-source-title"><summary>原单与识别（选填）</summary><div class="order-source-heading"><div><span class="section-kicker">ORDER SOURCE</span><h3 id="order-source-title">上传订购单，先带入待核对资料</h3><p>仅识别原单可见明细，不搜索补齐酒款。识别后请逐款检查，再选择需要带入的明细。</p></div><label class="upload-button" for="order-input">＋ 上传订购单</label><input id="order-input" type="file" accept="image/jpeg,image/png,image/webp" multiple class="visually-hidden"></div><p class="order-source-caption">JPG、PNG、WebP，每张不超过 5 MB，最多 6 张。原单与识别候选将随本次资料提交，待门店审核，不自动创建订单或库存。</p><label class="field order-number">原单号 / 本次订购名称 <span class="optional">选填</span><input id="document-number" maxlength="120" placeholder="按原单填写，暂不清楚可留空"></label><div id="order-list" class="order-list" aria-live="polite"></div></details>
+            <div class="fields-grid">
+              <label class="field">酒款名称 <span class="required">*</span><input name="beerName" required maxlength="240" placeholder="例如：海风假日 IPA" autocomplete="off" required></label>
+              <label class="field">英文名称 <span class="required">*</span><input name="englishName" required maxlength="240" placeholder="例如：Sea Breeze IPA" autocomplete="off"></label>
+              <label class="field">酒厂 / 品牌 <span class="required">*</span><input name="brewery" required maxlength="120" placeholder="填写酒厂或品牌全称" required></label>
+              <label class="field">酒款风格 <span class="required">*</span><input name="style" required list="beer-styles" maxlength="120" placeholder="选择或输入，例如 IPA"><datalist id="beer-styles"><option value="印度淡色艾尔 IPA"><option value="浑浊 IPA"><option value="拉格 Lager"><option value="小麦 Wheat"><option value="世涛 Stout"><option value="酸啤 Sour"><option value="淡色艾尔 Pale Ale"><option value="赛松 Saison"></datalist></label>
+              <label class="field">产地 <span class="required">*</span><input name="origin" required maxlength="120" placeholder="国家 / 城市，例如：中国 · 上海"></label>
+              <label class="field">酒精度 ABV <span class="required">*</span><span class="input-unit"><input name="abv" required type="number" min="0" max="100" step="0.1" inputmode="decimal" placeholder="例如：6.5"><span>% vol</span></span></label>
+              <label class="field">苦度 IBU <span class="optional">选填</span><input name="ibu" type="number" min="0" max="2000" step="0.1" inputmode="decimal" placeholder="例如：35"></label>
+              <label class="field">产品版本 / 年份 <span class="optional">选填</span><input name="productVersion" maxlength="240" placeholder="年份、联名或特别版本"></label>
+              <label class="field full">风味与酒款介绍 <span class="required">*</span><textarea name="description" required rows="4" maxlength="4000" placeholder="它有什么风味？用了哪些特别原料？有什么想讲给客人的故事？"></textarea><span class="field-caption"><span>原厂介绍、中英文文案均可</span><span id="description-count">0 / 4000</span></span></label>
+              <label class="field full">原料 / 过敏原说明 <span class="optional">选填</span><input name="ingredients" maxlength="1000" placeholder="例如：大麦芽、小麦芽、酒花；含乳糖等请注明"></label>
+            </div>
+            <div class="quiet-tip"><span class="tip-icon" aria-hidden="true">i</span><p>资料不必一次填完，稍后可以继续补充。<br><span>有原厂介绍或图片，可以在第三步一起上传。</span></p></div>
+          </section>
+          <section class="form-panel" data-panel="1" aria-labelledby="step-title-1" hidden>
+            <div class="panel-heading"><span class="section-kicker">02 / SUPPLY DETAILS</span><h2 id="step-title-1">它将以什么方式到来</h2><p>填写本次可提供的规格和报价，具体订购以双方后续确认为准。</p></div>
+            <div class="field-group-title"><span>供货规格</span><span>报价对应当前这款酒与规格</span></div>
+            <div class="fields-grid">
+              <label class="field">每桶容量 <span class="required">*</span><span class="input-unit"><input name="liters" required type="number" min="0.1" max="1000" step="0.1" inputmode="decimal" placeholder="例如：20"><span>L / 桶</span></span></label>
+              <label class="field">订购数量 <span class="required">*</span><span class="input-unit"><input name="orderedCount" required type="number" min="1" max="100" step="1" inputmode="numeric" placeholder="请填写本次订购数量"><span>桶</span></span></label>
+              <label class="field">包装 / 桶型 <span class="required">*</span><input name="packageSpec" required maxlength="240" placeholder="例如：一次性桶 / 可回收钢桶"></label>
+              <label class="field">单桶价格 <span class="required">*</span><span class="input-unit"><input name="quotedPrice" required type="number" min="0.01" max="999999999.99" step="0.01" inputmode="decimal" placeholder="例如：680"><span>元 / 桶</span></span></label>
+
+              <label class="field full">预计到货日期 <span class="optional">选填</span><input name="expectedArrivalDate" type="date"></label>
+            </div>
+            <output id="order-amount" class="order-amount" aria-live="polite"></output>
+            <div class="field-group-title contact-title"><span>如何联系你</span><span>同一份填报可复用联系方式</span></div>
+            <div class="fields-grid">
+              <label class="field">供应商 / 公司名称 <span class="required">*</span><input name="supplierName" required maxlength="240" placeholder="当前登录供应商" required autocomplete="organization" readonly aria-readonly="true"></label>
+              <label class="field">联系人 <span class="required">*</span><input name="contactName" required maxlength="120" placeholder="怎么称呼你" required autocomplete="name"></label>
+              <label class="field">联系电话 <span class="required">*</span><input name="contactPhone" required type="tel" maxlength="32" placeholder="手机号或固定电话" required autocomplete="tel"></label>
+              <label class="field">微信 <span class="optional">选填</span><input name="wechat" maxlength="120" placeholder="方便联系的微信号"></label>
+            </div>
+            <div class="quiet-tip"><span class="tip-icon" aria-hidden="true">i</span><p>这里收集的是你提供的供货报价。<br><span>提交资料后，仍需由门店核对并确认具体订购。</span></p></div>
+          </section>
+          <section class="form-panel" data-panel="2" aria-labelledby="step-title-2" hidden>
+            <div class="panel-heading"><span class="section-kicker">03 / VISUALS & NOTES</span><h2 id="step-title-2">让好酒，有图有真相</h2><p>清晰的酒标和产品图，能帮助我们更准确地介绍这款酒。</p></div>
+            <section class="order-image-area" aria-label="本款订单图片"><div id="drop-zone" class="drop-zone"><svg viewBox="0 0 40 40" fill="none" aria-hidden="true"><rect x="5" y="7" width="30" height="26" rx="5" stroke="currentColor" stroke-width="1.5"/><circle cx="14" cy="15" r="3" stroke="currentColor" stroke-width="1.5"/><path d="m6 28 9-8 7 6 6-5 7 6" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg><strong>把酒标或产品图放在这里</strong><p>支持 JPG、PNG、WebP，每张不超过 8 MB，最多 6 张</p><label for="image-input" class="upload-button"><span id="image-picker-label">选择图片</span></label><input id="image-input" type="file" accept="image/jpeg,image/png,image/webp" multiple class="visually-hidden"><span class="drop-caption">图片将私有上传，并随本次提交交由门店核对</span></div>
+            <div id="attachment-list" class="attachment-list" aria-live="polite"></div></section>
+            <div class="image-guidance"><span>建议上传</span><span>正面酒标</span><span>产品实拍</span><span>原厂宣传图</span></div>
+            <label class="field full notes-field">储存建议 <span class="optional">选填</span><input name="storageAdvice" maxlength="1000" placeholder="例如：全程冷链，建议 0–4℃ 储存"></label>
+            <label class="field full notes-field">其他补充 <span class="optional">选填</span><textarea name="notes" rows="5" maxlength="4000" placeholder="装桶接头、运输方式、资料来源链接，或者其他需要我们知道的事……"></textarea></label>
+          </section>
+          <section class="form-panel" data-panel="3" aria-labelledby="step-title-3" hidden>
+            <div class="panel-heading"><span class="section-kicker">04 / REVIEW & SEND</span><h2 id="step-title-3">最后，一起核对一下</h2><p>提交前可以返回任一步修改。门店将核对你提供的资料。</p></div>
+            <div id="review-content" class="review-content"></div>
+            <p id="material-consent-status" class="material-consent-status" aria-live="polite"></p>
+            <label class="consent final-consent"><input id="submission-consent" type="checkbox"><span>我已核对以上内容，确认所填信息为本人掌握的真实资料，并同意门店就本次资料收集与我联系；如有上传图片，我确认有权提供本单当前上传素材供门店进行酒款展示，不确定的使用限制已在补充中注明。</span></label>
+            <div class="quiet-tip"><span class="tip-icon" aria-hidden="true">i</span><p>资料提交后仍需门店核对。<br><span>本次保存原单、图片与填写内容，不自动改写酒款主档，不生成采购或实物库存。</span></p></div>
+          </section>
+          <div class="form-footer"><div class="footer-left"><button class="back-button" id="previous-step" type="button" hidden>← 上一步</button><button class="text-button" id="save-library-beer" type="button">保存酒款资料库</button><button class="text-button" id="save-draft" type="button"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 3h10l3 3v11H3V3h1Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M6 3v5h7V3M6 17v-6h8v6" stroke="currentColor" stroke-width="1.4"/></svg>保存草稿</button></div><button class="primary-button" id="next-step" type="submit"><span id="next-label">核对本次订单</span><span aria-hidden="true">↗</span></button></div>
+        </form>
+        <section id="success-panel" class="success-panel" hidden aria-labelledby="success-title"><div class="success-icon">✓</div><span class="section-kicker">THANK YOU FOR SHARING.</span><h2 id="success-title">资料已整理，感谢你的分享。</h2><p>门店已收到本次填写内容和关联素材，<br>会在核对后采纳适用的资料。</p><div id="receipt-details" class="receipt-details"></div><div class="success-actions"><button id="download-receipt" type="button" class="primary-button">下载本次资料 <span aria-hidden="true">↓</span></button><button id="edit-again" type="button" class="secondary-button">返回继续修改</button></div><small>提交不等于采购确认或实物到货。</small></section>
+      </section>
+    </div>
+    <section class="below-form"><span>必填资料可先保存草稿，补齐后再正式提交；选填内容可以留空。</span></section>
+  </main>
+  </div>
+  <footer class="site-footer wrap"><span>NAUGHTY MONKEY <span class="footer-x">×</span> GOOD BEER, GOOD COMPANY.</span><div><span>供应商工作区</span><button id="reset-draft" disabled data-portal-loading type="button" class="text-button">清除本机草稿</button></div></footer>
+  <dialog id="order-image-dialog" aria-label="订单图片预览"><form method="dialog"><button class="dialog-close" aria-label="关闭图片预览">×</button></form><img id="order-image-preview" alt="订单图片"><p id="order-image-caption"></p></dialog>
+  <dialog id="help-dialog" aria-labelledby="help-title"><form method="dialog"><button class="dialog-close" aria-label="关闭填写说明" value="cancel">×</button></form><span class="section-kicker">A LITTLE HELP</span><h2 id="help-title">选酒填单，核对后提交</h2><ol class="help-list"><li><strong>选择本次酒款</strong><span>直接在创建订单页搜索酒款库，或从资料库携带已选酒款进入；新酒也可在这里填写。</span></li><li><strong>填写订单明细</strong><span>核对酒名、每桶容量、桶型、数量与人民币单桶价格。多款可逐一添加；完整介绍等资料在酒款资料库维护。</span></li><li><strong>核对并提交</strong><span>原单和有权提供的酒标图可选上传。提交形成待门店确认的订单来源；门店确认订购后继续分批发货，实物库存以实际收货为准。</span></li></ol><p class="demo-notice">草稿保存在本浏览器并按供应商账号隔离。上传原单和图片需等待成功提示，最终点击提交后才会形成完整待审核资料。</p></dialog>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <div id="supplier-feedback-root"></div>
+  <script type="module" src="/supplier-portal/app.js"></script>
+<script type="module" src="/supplier-portal/feedback-widget.js"></script></body>
+</html>

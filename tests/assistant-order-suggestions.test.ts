@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict';
+import {assistantOrderSuggestions,assistantOrderTaskText} from '../lib/assistant-order-suggestions';
+const line=(purchaseId:string,beerName:string)=>({purchaseId,beerId:'beer-'+purchaseId,beerName});
+const orders=[{id:'order-a',number:'SYNTH-100',lines:[line('P-ALPHA','合成海岸高速'),line('P-BETA','合成逐浪乐天派')]},{id:'order-b',number:'SYNTH-200',lines:[line('P-GAMMA','合成海岸高速')]}];
+assert.deepEqual(assistantOrderSuggestions(orders,''),[]);
+assert.deepEqual(assistantOrderSuggestions(orders,'今天查看库存'),[]);
+assert.deepEqual(assistantOrderSuggestions(orders,'我喜欢合成海岸高速'),[]);
+assert.deepEqual(assistantOrderSuggestions(orders,'帮我测价 SYNTH-100').map(item=>[item.order.id,item.purchaseId]),[['order-a',undefined]]);
+assert.deepEqual(assistantOrderSuggestions(orders,'SYNTH-1009 收货'),[]);
+assert.deepEqual(assistantOrderSuggestions(orders,'办理 p-beta 的定价').map(item=>[item.order.id,item.purchaseId]),[['order-a','P-BETA']]);
+assert.deepEqual(assistantOrderSuggestions(orders,'合成海岸高速到货了').map(item=>[item.order.id,item.purchaseId]),[['order-a','P-ALPHA'],['order-b','P-GAMMA']]);
+assert.deepEqual(assistantOrderSuggestions(orders,'算价','P-BETA').map(item=>item.purchaseId),['P-BETA']);
+assert.deepEqual(assistantOrderSuggestions(orders,'算价','invisible-purchase'),[]);
+for(const text of ['合成海岸高速实际到店5桶，每桶20升，直接入库','合成海岸高速独立入库','不要关联原有采购单 SYNTH-100','不关联订单 SYNTH-100','无需关联任何订购单 P-BETA','不用按订购单 SYNTH-100 办理'])assert.deepEqual(assistantOrderSuggestions(orders,text,'P-BETA'),[],text);
+assert.deepEqual(assistantOrderSuggestions([{id:'1',number:'20',lines:[line('2','合成甲')]}],'收到20L 2桶'),[]);
+const before=JSON.stringify(orders);assistantOrderSuggestions(orders,'处理 SYNTH-100');assert.equal(JSON.stringify(orders),before);
+console.log('PASS order suggestions: explicit order and line references, complete names, ambiguity, direct intake/refused association, numeric false positives and read-only actor scope');
+
+const taskOrder={id:'stable-order',number:'SYNTH-EXACT',lines:[{purchaseId:'P-1',beerId:'same-name-a',beerName:'同名酒'},{purchaseId:'P-2',beerId:'same-name-b',beerName:'同名酒'}]};
+const inProgress='  到店两桶，实际容量还要核对\n请保留我的补充  ';
+assert.equal(assistantOrderTaskText(inProgress,taskOrder),inProgress,'opening order context preserves exact unsaved input and formatting');
+assert.match(assistantOrderTaskText('',taskOrder),/SYNTH-EXACT.*全部 2 款/,'an empty form gets the selected stable order context without picking its first line');
+assert.match(assistantOrderTaskText('   ',taskOrder),/SYNTH-EXACT/);

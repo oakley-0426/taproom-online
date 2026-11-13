@@ -1,0 +1,68 @@
+.assistant-page .assistant-business-actions,
+.assistant-page .assistant-business-results{display:grid;gap:14px;list-style:none;padding:0;margin:0 26px 22px}
+.assistant-page .assistant-business-action{padding:18px;border:1px solid #e2d3bb;border-radius:11px;background:#fffdf8;min-width:0;overflow-wrap:anywhere}
+.assistant-page .assistant-action-heading{display:flex;align-items:flex-start;gap:11px;margin-bottom:13px}
+.assistant-page .assistant-action-heading>span{display:grid;place-items:center;flex:0 0 27px;min-height:27px;border-radius:50%;background:#f3e3c7;color:#805b2d;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
+.assistant-page .assistant-action-heading h3{color:#51432e;font-size:15px;line-height:1.8;font-weight:650;margin:0}
+.assistant-page .assistant-action-target{padding-top:12px;margin-top:13px;border-top:1px solid #ece2d1}
+.assistant-page .assistant-action-target .assistant-result-fields,
+.assistant-page .assistant-action-change .assistant-result-fields,
+.assistant-page .assistant-single-target .assistant-result-fields{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 16px}
+.assistant-page .assistant-action-target .assistant-result-fields>div,
+.assistant-page .assistant-action-change .assistant-result-fields>div,
+.assistant-page .assistant-single-target .assistant-result-fields>div{min-width:0;border-top:0;padding-top:0}
+.assistant-page .assistant-action-target .assistant-result-fields>div:has(>dd>.assistant-result-fields),
+.assistant-page .assistant-action-change .assistant-result-fields>div:has(>dd>.assistant-result-fields),
+.assistant-page .assistant-single-target .assistant-result-fields>div:has(>dd>.assistant-result-fields){grid-column:1/-1;padding-top:10px;border-top:1px solid #ece2d1}
+.assistant-page .assistant-action-target .assistant-result-text,
+.assistant-page .assistant-action-change .assistant-result-text,
+.assistant-page .assistant-single-target .assistant-result-text{font-size:13px;line-height:1.7}
+.assistant-page .assistant-action-impact{display:grid;gap:7px;list-style:none;margin:14px 0 0;padding:0}
+.assistant-page .assistant-action-impact li{display:flex;align-items:flex-start;gap:8px;color:#807054;font-size:12px;line-height:1.8}
+.assistant-page .assistant-action-impact svg{flex-shrink:0;margin-top:3px;color:#8c784e}
+.assistant-page .assistant-single-target{margin:0 26px 20px;padding:15px;border:1px solid #e5d9c5;border-radius:10px;background:#fffdf8}
+.assistant-page .assistant-connection-checks{padding:0;margin:0;border:0;min-width:0}
+.assistant-page .assistant-connection-checks>legend{margin:0 26px 10px;padding:0;font-size:13px;font-weight:650;color:#6e5937}
+.assistant-page .assistant-connection-checks .tc-mount-check{margin-top:0;margin-bottom:14px}
+.assistant-page .assistant-connection-checks:disabled{opacity:.7}
+.assistant-page .assistant-business-result{margin:0 26px 24px;padding:20px;border:1px solid #bfcaaa;border-radius:13px;background:#fafcf4;color:#4e553f;min-width:0;overflow-wrap:anywhere}
+.assistant-page .assistant-business-result-heading{display:flex;align-items:flex-start;gap:11px;margin-bottom:16px}
+.assistant-page .assistant-business-result-heading>svg{flex-shrink:0;margin-top:3px;color:#657746}
+.assistant-page .assistant-business-result h2{font-size:17px;font-weight:700;line-height:1.5}
+.assistant-page .assistant-business-result p{font-size:13px;line-height:1.8;margin-top:5px}
+.assistant-page .assistant-business-results{margin:0;gap:12px}
+.assistant-page .assistant-business-results>li{padding:15px;border:1px solid #dce3ce;border-radius:10px;background:#fffffb;min-width:0}
+.assistant-page .assistant-action-change{margin-top:12px;padding-top:12px;border-top:1px solid #e6e9dd}
+.assistant-page .assistant-result-navigation{display:flex;flex-wrap:wrap;gap:9px;margin-top:16px}
+.assistant-page .assistant-result-navigation a{display:inline-flex;align-items:center;justify-content:space-between;gap:14px;min-height:44px;border:1px solid #bfcbaa;border-radius:8px;padding:10px 13px;background:#fffffb;color:#526a38;font-size:13px;line-height:1.5}
+.assistant-page .assistant-result-navigation a:hover{background:#f0f5e6}
+.assistant-page .assistant-result-navigation a:focus-visible{outline:2px solid #758c50;outline-offset:3px}
+@media(max-width:760px){
+  .assistant-page .assistant-business-actions{margin:0 18px 18px;gap:11px}
+  .assistant-page .assistant-business-action{padding:14px}
+  .assistant-page .assistant-action-heading{gap:9px}
+  .assistant-page .assistant-action-heading h3{font-size:14px}
+  .assistant-page .assistant-action-target .assistant-result-fields,
+  .assistant-page .assistant-action-change .assistant-result-fields,
+  .assistant-page .assistant-single-target .assistant-result-fields{grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+  .assistant-page .assistant-single-target{margin:0 18px 18px;padding:13px}
+  .assistant-page .assistant-connection-checks>legend{margin-left:18px;margin-right:18px}
+  .assistant-page .assistant-business-result{margin:0 18px 20px;padding:15px}
+  .assistant-page .assistant-business-results>li{padding:13px}
+  .assistant-page .assistant-result-navigation a{flex:1;min-width:120px}
+}
+
+/* The same signed order preview is mounted inside an approval attachment. */
+.feishu-attachment-workflow .assistant-business-actions{list-style:none;padding:0;margin:12px 0;display:grid;gap:10px}
+.assistant-purchase-action{min-width:0;overflow-wrap:anywhere;border:1px solid var(--line,#e2d3bb);border-radius:10px;background:#fffdf8;padding:12px}
+.assistant-purchase-action .assistant-action-heading{display:flex;align-items:baseline;gap:8px;margin:0 0 8px}
+.assistant-purchase-action .assistant-action-heading>span{flex:none;font-weight:700;color:#805b2d}
+.assistant-purchase-action .assistant-action-heading h3{margin:0;font-size:15px}
+.assistant-purchase-action .assistant-action-target .assistant-result-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(5.25rem,100%),1fr));gap:8px 12px;margin:0}
+.assistant-purchase-action .assistant-result-fields>div:first-child:has(>dt){grid-column:1/-1}
+.assistant-purchase-action .assistant-result-fields>div,.assistant-purchase-action .assistant-result-fields dd{min-width:0;margin:0}
+.assistant-purchase-action .assistant-result-fields dt{font-size:12px;color:#70624f}
+.assistant-purchase-action .assistant-result-text{margin:0;font-size:14px}
+.feishu-attachment-workflow .assistant-summary ul,.feishu-attachment-workflow .assistant-action-impact{list-style:none;padding:0;margin:8px 0 0}
+.feishu-attachment-workflow .assistant-summary li,.assistant-purchase-action .assistant-action-impact li{display:flex;align-items:flex-start;gap:6px}
+.feishu-attachment-workflow .assistant-summary li>svg,.assistant-purchase-action .assistant-action-impact svg{flex:none;margin-top:3px}

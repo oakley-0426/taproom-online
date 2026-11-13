@@ -1,0 +1,111 @@
+.voice-workbench {
+  container: voice-workbench / inline-size;
+  --voice-inset: clamp(14px, 1.5vw, 22px);
+}
+
+.tc-embedded .voice-workbench .tc-steps {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 6px 18px;
+  margin: 0 0 12px;
+  padding: 0;
+  border: 0;
+}
+
+.voice-workbench .tc-input-head {
+  justify-content: space-between;
+  padding: 14px var(--voice-inset);
+  border-bottom: 1px solid var(--tc-line);
+}
+
+.voice-workbench .tc-local-tag {
+  display: inline-flex;
+  flex-shrink: 0;
+  padding: 0;
+  background: transparent;
+  color: #716149;
+}
+
+.voice-input-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.voice-workbench .voice-workbench-tools {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  min-width: 0;
+  background: #f7f8f3;
+  border-top: 1px solid var(--tc-line);
+  padding: var(--voice-inset);
+}
+
+.voice-shortcuts:not(:has(a)) { display: none; }
+.voice-shortcuts h2, .voice-workbench-tools .info-box h3 {
+  margin: 0 0 7px;
+  font-size: 14px;
+  line-height: 1.45;
+  font-weight: 650;
+}
+
+.voice-shortcuts > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.voice-shortcuts a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid #d8dfd1;
+  border-radius: 8px;
+  background: #fffefa;
+  color: #35553c;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.voice-shortcuts a:hover { background: #edf2e7; }
+.voice-workbench :is(.voice-shortcuts a, .assistant-coverage summary):focus-visible {
+  outline: 2px solid #90652d;
+  outline-offset: 2px;
+}
+
+.voice-workbench-tools .info-box {
+  margin: 0;
+  padding: 12px;
+}
+.voice-workbench-tools .info-box p { margin: 0; font-size: 13px; }
+.voice-workbench-tools .tc-media-actions { margin: 8px 0 0; }
+.voice-workbench-tools .assistant-coverage {
+  margin: 0;
+  border: 0;
+  border-top: 1px solid #d8dfd1;
+  border-radius: 0;
+  background: transparent;
+}
+.voice-workbench-tools .assistant-coverage > summary { padding: 12px 2px; min-height: 44px; }
+.voice-workbench-tools .assistant-coverage > p { padding: 0 2px 8px; }
+
+body .tc-embedded .voice-workbench .tc-tabs {
+  gap: 4px;
+  padding: 10px var(--voice-inset);
+}
+.voice-workbench .tc-tabs > button {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding: 8px 14px;
+}
+.voice-workbench .tc-text-form { padding: 14px var(--voice-inset) var(--voice-inset); }
+
+@container voice-workbench (min-width: 800px) {
+  .voice-input-layout { grid-template-columns: minmax(0, 1fr) clamp(250px, 27%, 340px); }
+  .voice-workbench .voice-workbench-tools { border-top: 0; border-left: 1px solid var(--tc-line); }
+}
+
+@container voice-workbench (max-width: 550px) {
+  .tc-embedded .voice-workbench .tc-steps { justify-content: space-between; gap: 4px; }
+  .voice-workbench .tc-tabs > button { flex: 1 1 0; padding: 6px 2px; }
+}

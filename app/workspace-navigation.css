@@ -1,0 +1,71 @@
+.system-navigation-primary{display:contents}.system-navigation-group{display:block}.system-sidebar .system-navigation-label{font-size:10px;font-weight:600;letter-spacing:.12em;color:inherit;opacity:.6;margin:16px 12px 6px}.system-sidebar .system-navigation-label:first-child{margin-top:10px}.system-sidebar .system-navigation-title{display:inline!important}.system-more-toggle{width:100%;text-align:left}.system-more-toggle>svg:last-child{margin-left:auto;transition:transform .15s}.system-more-toggle>svg.expanded{transform:rotate(180deg)}.system-more-panel[hidden]{display:none}.system-more-help{font-size:10px;line-height:1.8;opacity:.65;margin:14px 12px}.system-more-panel .nav-item{font-size:12px}.system-more{margin-top:12px;border-top:1px solid #ffffff24;padding-top:12px}
+.system-sidebar .system-navigation-title{margin-left:0!important;font-size:inherit!important;opacity:1!important}.mobile-nav-hint{display:none}
+@media(max-width:700px){
+ body .shell .system-sidebar{padding:6px 10px 0;position:relative;top:auto;overflow:visible}
+ body .system-sidebar nav{position:static}
+ .system-more{margin:0;padding:0;border:0;flex:0 0 auto}
+ body .system-more-toggle{width:auto}
+ .system-more-toggle>svg:last-child{display:none}
+ .system-more-panel{position:absolute;z-index:45;top:100%;left:10px;right:10px;padding:12px;border-radius:0 0 12px 12px;background:#25392b;box-shadow:0 10px 24px #17271b40;max-height:65dvh;overflow-y:auto}
+ .system-more-panel .system-navigation-group{display:block}
+ .system-more-panel .system-navigation-label{display:block;margin:12px 10px 7px}
+ body .system-sidebar .system-more-panel .nav-item{width:100%;flex-direction:row;min-height:44px;margin:0 0 4px;white-space:normal;text-align:left}
+ body .system-sidebar .nav-item{margin-bottom:6px;padding:10px;min-height:44px;white-space:nowrap;flex-shrink:0}
+ .mobile-nav-hint{display:block;margin:0 2px 2px;text-align:right;font-size:10px;color:#b7c0b1}
+ body .system-sidebar nav{scrollbar-width:thin;scroll-padding-inline:10px;overscroll-behavior-inline:contain}
+ body .shell .topbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:9px 12px;min-height:54px;height:auto}
+ body .system-sidebar .nav-item>span{display:inline-flex}
+ body .topbar .mobile-brand{display:none}
+ body .topbar>div:first-of-type{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px}
+ body .topbar>div:first-of-type>.muted{display:none}
+ body .topbar .top-actions{margin-left:auto;gap:6px;min-width:0;flex-wrap:wrap;justify-content:flex-end}
+ body .topbar .identity{display:none}
+ body .top-actions>[data-slot=button]{padding-inline:10px;font-size:12px}
+ body .main{padding:18px 12px 90px;min-width:0}
+ body .workspace{min-width:0}
+ body .pagehead{gap:12px;flex-wrap:wrap;margin-bottom:18px}
+ body .toolbar{min-width:0;flex-wrap:wrap}
+ body .toolbar>input{width:100%;min-width:0}
+ body .filterbar{flex-wrap:wrap;max-width:100%;gap:6px}
+ body .filterbar button{padding:9px 11px;min-height:44px}
+ body .main-foot{gap:6px;flex-wrap:wrap;overflow-wrap:anywhere}
+ body .tc-workspace{min-width:0}
+ body .tc-workspace :is(h1,h2,h3,p,label,button){overflow-wrap:anywhere}
+ body .tc-workspace :is(input,select,textarea){min-width:0;max-width:100%;font-size:16px}
+ body .tc-workspace [data-slot=button]{white-space:normal;height:auto;min-height:44px}
+ body .development-journey{font-size:10px;padding-inline:8px;gap:4px}
+}
+
+.system-management-entry{display:inline-flex;padding:9px 13px;border:1px solid #d2d8c9;border-radius:8px;color:#39523b;background:#fff;text-decoration:none;white-space:nowrap;font-size:13px}.management-global-topbar{display:flex;justify-content:flex-end;align-items:center;gap:20px;flex-wrap:wrap;padding:18px 28px;border-bottom:1px solid #e4e4d9;background:#fff}.management-global-topbar a{color:#3b5d44;font-size:14px}@media(max-width:700px){.topbar{flex-wrap:wrap}.top-actions{flex-wrap:wrap;gap:7px}.management-global-topbar{padding:12px;gap:13px}}
+
+/* A wrapping workspace header must stay usable between mobile and desktop. */
+body .topbar > div { min-width: 0; }
+body .system-management-entry { align-items: center; min-height: 44px; }
+body .topbar .identity { min-width: 0; max-width: 24ch; overflow-wrap: anywhere; }
+body .management-global-topbar { min-width: 0; gap: 8px 14px; padding-block: 10px; }
+body .management-global-topbar > span { min-width: 0; max-width: 28ch; overflow-wrap: anywhere; }
+body .management-global-topbar a { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 10px; border-radius: 8px; text-decoration: none; }
+body .management-global-topbar a:hover { background: #f1f4e9; }
+body .management-global-topbar a[aria-current=page] { background: #eaf0e1; color: #304d32; font-weight: 650; }
+body :is(.management-global-topbar a,.system-management-entry):focus-visible { outline: 2px solid var(--nm-focus,#94651c); outline-offset: 3px; }
+@media (min-width:701px) and (max-width:1100px) {
+ body .shell .topbar { height: auto; min-height: 74px; flex-wrap: wrap; gap: 10px 16px; padding-block: 12px; }
+ body .topbar > div:first-of-type { flex-wrap: wrap; }
+ body .topbar .top-actions { flex-wrap: wrap; justify-content: flex-end; margin-left: auto; gap: 8px 12px; }
+}
+@media (max-width:700px) {
+ body .management-global-topbar { padding: 8px 12px; justify-content: flex-start; gap: 4px 7px; }
+ body .management-global-topbar > span { flex-basis: 100%; max-width: 100%; font-size: 12px; color: #555f50; }
+}
+
+/* Desktop navigation has its own viewport; page length cannot move it away. */
+@media (min-width:701px) {
+ body .shell .system-sidebar { position:fixed; inset:32px auto 0 0; height:calc(100dvh - 32px); min-height:0; z-index:20; }
+ body .shell > .workspace { min-width:0; }
+}
+/* On a short screen let the whole fixed sidebar scroll so the logo, menu and
+   account controls can all be reached, rather than starving the menu of space. */
+@media (min-width:701px) and (max-height:620px) {
+ body .shell .system-sidebar { overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; }
+ body .shell .system-sidebar nav { flex:0 0 auto; overflow:visible; }
+}

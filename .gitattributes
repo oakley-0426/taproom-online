@@ -1,0 +1,2 @@
+# Retain original test logs, including terminal progress carriage returns.
+docs/evidence/**/*.log -diff

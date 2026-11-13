@@ -1,0 +1,39 @@
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+process.env.MONGODB_DB='taproom_v099_hidden_'+randomUUID().replaceAll('-','');
+const {getDb,getClient,createIndexes}=await import('../scripts/mongo.mjs');
+const auth=await import('../app/api/auth/route'),store=await import('../app/api/store/route'),catalog=await import('../app/api/catalog/route');
+const supplierAuth=await import('../lib/supplier-auth'),intake=await import('../lib/supplier-intake'),review=await import('../lib/supplier-review'),flow=await import('../lib/supplier-order-flow');
+const db=await getDb(),client=await getClient(),base='http://localhost:3000';
+const req=(path:string,input?:unknown,cookie='',key=randomUUID())=>new Request(base+path,{method:input===undefined?'GET':'POST',headers:{Origin:base,'Content-Type':'application/json','Idempotency-Key':key,Cookie:cookie},...(input===undefined?{}:{body:JSON.stringify(input)})});
+async function json(response:Response,status=200){assert.equal(response.status,status,await response.clone().text());return response.json();}
+let owner='',supplier='';
+const snapshot=()=>store.GET(req('/api/store',undefined,owner)).then(response=>json(response));
+const prep=(purchaseId:string)=>flow.listSupplierPreparation(req('/api/supplier-submissions/preparation?purchaseId='+purchaseId,undefined,owner)).then(response=>json(response));
+async function submit(name:string,linked=''){
+ const id='supplier-library-'+randomUUID(),fields={supplierName:'合成删除供货方',contactName:'合成',contactPhone:'13800000000',beerName:name,englishName:'Synthetic '+name,brewery:'合成酒厂',style:'金色艾尔',origin:'中国',abv:'5',description:'保留的订单说明',liters:'20',packageSpec:'钢桶',productVersion:'2026',orderedCount:'2',quotedPrice:'100.25',notes:'原始附加说明'};
+ await db.collection('supplier_library').insertOne({_id:id as any,supplierId:'synthetic-hidden',fields,version:1,...(linked?{beerId:linked}:{}),createdAt:new Date(),updatedAt:new Date()});
+ return json(await intake.supplierSubmit(req('/api/supplier/intake',{items:[{fields,libraryId:id,libraryVersion:1,materialPermissionConfirmed:false}],documentIds:[],documentNumber:'SYN-'+randomUUID()},supplier)));
+}
+async function confirm(id:string){const inbox=await json(await review.listSupplierSubmissions(req('/api/supplier-submissions?submission='+id,undefined,owner)));return json(await review.reviewSupplierSubmission(req('/api/supplier-submissions',{action:'confirm_order',id,version:inbox.selectedSubmission.version,revision:inbox.revision,message:'保留的订单核对说明',items:[{index:0}]},owner)));}
+try{
+ await createIndexes(db);const setup=await auth.POST(req('/api/auth',{action:'setup',username:'synthetic-hidden-owner',password:'Synthetic-Hidden123'}));await json(setup);owner=setup.headers.get('set-cookie')!.split(';')[0];
+ await db.collection('suppliers').insertOne({_id:'synthetic-hidden' as any,name:'合成删除供货方',status:'active',version:1,settlementTerms:'monthly',beerIds:[],contact:'合成',phone:'13800000000'});
+ await db.collection('supplier_accounts').insertOne({_id:'synthetic-hidden-member' as any,supplierId:'synthetic-hidden',realm:'supplier',loginName:'synthetic-hidden-member',loginKey:'synthetic-hidden-member',supplierRole:'admin',passwordHash:supplierAuth.hashSupplierPassword('Synthetic-Member123'),passwordVersion:1,version:1,disabled:false,mustChangePassword:false,createdAt:new Date(),createdBy:'admin'});
+ supplier=supplierAuth.supplierCookieName+'='+await supplierAuth.createSupplierSession(db,'synthetic-hidden',1,undefined,'synthetic-hidden-member');
+ const historical=await submit('已确认历史','fixed-normal'),existing=await confirm(historical.receipt.receiptId),waiting=await submit('未关联订单'),pending=await confirm(waiting.receipt.receiptId),initial=await snapshot(),before=await prep(pending.purchaseIds[0]);
+ const target=before.beers.find((beer:any)=>beer.id==='fixed-normal'),task=before.tasks[0],link={action:'link',id:task.id,version:task.version,revision:before.revision,beerId:target.id,beerSnapshotHash:target.hash,confirmed:true},purchaseBefore=initial.state.purchases.find((purchase:any)=>purchase.id===pending.purchaseIds[0]),sourceBefore=await db.collection('supplier_intake_submissions').findOne({_id:waiting.receipt.receiptId});
+ const deleted=await json(await catalog.POST(req('/api/catalog',{action:'delete',id:'beer:fixed-normal',version:0,revision:initial.revision},owner)));assert.equal(deleted.revision,initial.revision+1);
+ const latestPrep=await prep(pending.purchaseIds[0]),latestReview=await json(await review.listSupplierSubmissions(req('/api/supplier-submissions',undefined,owner))),detail=await json(await review.getSupplierSubmission(req('/api/supplier-submissions/'+waiting.receipt.receiptId,undefined,owner),waiting.receipt.receiptId));
+ for(const list of [latestPrep.beers,latestReview.beers,detail.beers])assert(!list.some((beer:any)=>beer.id===target.id),'Deleted master projections disappear from every related candidate response');
+ await json(await flow.confirmSupplierPreparation(req('/api/supplier-submissions/preparation',link,owner)),409);
+ await json(await flow.confirmSupplierPreparation(req('/api/supplier-submissions/preparation',{...link,revision:latestPrep.revision},owner)),409);
+ const afterFailures=await snapshot();assert.deepEqual(afterFailures.state.purchases.find((purchase:any)=>purchase.id===pending.purchaseIds[0]),purchaseBefore);assert.deepEqual(await db.collection('supplier_intake_submissions').findOne({_id:waiting.receipt.receiptId}),sourceBefore);assert.deepEqual(afterFailures.state.beers,initial.state.beers);assert.deepEqual(afterFailures.state.kegs,initial.state.kegs);assert.equal(afterFailures.revision,deleted.revision,'Rejected stale links do not advance business state');
+ const historicalPrep=await prep(existing.purchaseIds[0]);assert.equal(historicalPrep.tasks[0].beerId,target.id);assert.equal(historicalPrep.tasks[0].beer.id,target.id,'Existing historical task still resolves its retained master');
+ const reliableHidden=await submit('来源仍可下单','fixed-normal'),hiddenOrder=await confirm(reliableHidden.receipt.receiptId),hiddenPurchase=(await snapshot()).state.purchases.find((purchase:any)=>purchase.id===hiddenOrder.purchaseIds[0]);assert.equal(hiddenPurchase.beerId,'');assert.equal(hiddenPurchase.sourceItem.beerName,'来源仍可下单');assert.equal(hiddenPurchase.notes,'原始附加说明');assert.equal(hiddenPurchase.count,2);assert.equal(hiddenPurchase.purchasePrice,'100.25');
+ // Both operations use the same revision fence: a deleted candidate can never win a later link.
+ const racePrep=await prep(pending.purchaseIds[0]),raceBeer=racePrep.beers.find((beer:any)=>beer.id==='fixed-chat'),raceTask=racePrep.tasks[0];
+ const [deleteResponse,linkResponse]=await Promise.all([catalog.POST(req('/api/catalog',{action:'delete',id:'beer:fixed-chat',version:0,revision:racePrep.revision},owner)),flow.confirmSupplierPreparation(req('/api/supplier-submissions/preparation',{action:'link',id:raceTask.id,version:raceTask.version,revision:racePrep.revision,beerId:raceBeer.id,beerSnapshotHash:raceBeer.hash,confirmed:true},owner))]);assert.deepEqual([deleteResponse.status,linkResponse.status].sort(),[200,409]);
+ const raceState=await snapshot(),racePurchase=raceState.state.purchases.find((purchase:any)=>purchase.id===pending.purchaseIds[0]),isHidden=!!await db.collection('catalog_hidden_beers').findOne({_id:'fixed-chat' as any});assert.equal(racePurchase.beerId,isHidden?'':'fixed-chat');assert.deepEqual(raceState.state.beers,initial.state.beers);assert.equal(raceState.state.kegs.length,0);assert.deepEqual(racePurchase.sourceItem,purchaseBefore.sourceItem);
+ console.log('PASS: actual catalog deletion filters all supplier candidates, stale links roll back without losing order fields, hidden reliable identities remain orderable unresolved, historical masters/tasks remain, and concurrent delete/link shares the revision fence.');
+}finally{await db.dropDatabase();await client.close();}

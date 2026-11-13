@@ -1,0 +1,8 @@
+.beer-library-toolbar{flex-wrap:wrap}
+.beer-library-toolbar>input{flex:1 1 240px;min-width:0}
+.beer-library .supplier-card{min-width:0}
+.beer-library input[type=file]{max-width:100%;min-width:0}
+@media(max-width:700px){.beer-library-toolbar>input{flex-basis:100%}.beer-library-toolbar>button{max-width:100%;white-space:normal}.beer-library .supplier-card>.card-tags{flex-wrap:wrap}}
+
+.beer-library .supplier-card>.supplier-actions>div{flex:1 1 180px;min-width:0;overflow-wrap:anywhere}
+.beer-library .supplier-card>.supplier-actions>.beer-art{flex-shrink:0}

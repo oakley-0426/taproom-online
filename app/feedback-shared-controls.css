@@ -1,0 +1,20 @@
+/* Shared feedback-only primitives: the same controls work in Next and the static
+   supplier host without importing the main application's body/sidebar rules. */
+.feedback-widget-dialog,.feedback-panel{font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif;font-size:14px;line-height:1.5;color:#292b28;font-synthesis:none}
+.feedback-widget-dialog *,.feedback-panel *{box-sizing:border-box}
+.feedback-widget-dialog :where(h1,h2,h3,p,figure),.feedback-panel :where(h1,h2,h3,p,figure){margin:0}
+.feedback-widget-dialog button,.feedback-panel button{font:inherit;cursor:pointer;touch-action:manipulation}
+.feedback-widget-dialog button:disabled,.feedback-panel button:disabled{cursor:default}
+.feedback-widget-dialog :is(button,a,input,select,textarea,summary):focus-visible{outline:3px solid #94651c;outline-offset:3px}
+.feedback-panel .muted{color:#74766f}.feedback-panel label{font-size:13px;font-weight:500;color:#555c50}
+.feedback-panel select{width:100%;min-height:46px;border:1px solid #d9dcd3;background:#fffefa;border-radius:10px;padding:11px 12px;color:#424c3c;font:inherit}
+.feedback-panel textarea{border-color:#d9dcd3;background:#fffefa;border-radius:10px;font-family:inherit;font-size:inherit;line-height:1.6}
+.feedback-panel .form-stack{display:flex;flex-direction:column;gap:18px}
+.feedback-panel .error-box{background:#fff0e9;border:1px solid #ebcfc0;color:#964a33;border-radius:12px;padding:13px 16px}
+.feedback-panel [data-slot=button]{display:inline-flex;align-items:center;justify-content:center;gap:8px;flex-shrink:0;min-height:44px;height:auto;padding:9px 16px;border:1px solid transparent;border-radius:10px;background:#30382f;color:#fffefa;font-size:14px;line-height:20px;font-weight:600;box-shadow:none;white-space:normal}
+.feedback-panel [data-slot=button][data-variant=outline]{border-color:#dcded5;background:#fffefa;color:#292b28}
+.feedback-panel [data-slot=button]:hover{background:#444b42}.feedback-panel [data-slot=button][data-variant=outline]:hover{background:#f6ecd7;color:#59451f}
+.feedback-panel [data-slot=button]:disabled{opacity:1;background:#eaece5;color:#61675b;border-color:#dfe2d8}
+.feedback-widget-footer .feedback-clear-draft{margin-inline-end:auto;background:transparent;text-decoration:underline;text-underline-offset:3px}
+.feedback-widget-dialog .sr-only,[data-feedback-widget=trigger] .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+@media(max-width:700px){.feedback-panel :is(textarea,select,input){font-size:16px!important}}

@@ -1,0 +1,118 @@
+{
+  "layers": [
+    {
+      "name": "0/0/0/0/0 · <矩形>",
+      "sourcePath": "0/0/0/0/0",
+      "image": "/posters/layers/0/0.webp",
+      "x": 0,
+      "y": 0,
+      "width": 2250,
+      "height": 3855
+    },
+    {
+      "name": "0/0/0/0/1 · <编组>",
+      "sourcePath": "0/0/0/0/1",
+      "image": "/posters/layers/0/1.webp",
+      "x": 350,
+      "y": 150,
+      "width": 1550,
+      "height": 124
+    },
+    {
+      "name": "0/0/0/1/0 · <编组> + <编组> + <编组>",
+      "sourcePath": "0/0/0/1/0",
+      "image": "/posters/layers/0/2.webp",
+      "x": 0,
+      "y": 507,
+      "width": 2243,
+      "height": 3022
+    },
+    {
+      "name": "0/0/1/0 · <多边形>",
+      "sourcePath": "0/0/1/0",
+      "image": "/posters/layers/0/3.webp",
+      "x": 237,
+      "y": 1243,
+      "width": 1824,
+      "height": 734
+    },
+    {
+      "name": "0/0/1/1 · <多边形> + <椭圆> + <路径> + <椭圆> + <路径> + <椭圆> + <路径> + <路径> + <路径> + <路径>",
+      "sourcePath": "0/0/1/1",
+      "image": "/posters/layers/0/4.webp",
+      "x": 253,
+      "y": 897,
+      "width": 1748,
+      "height": 1410
+    },
+    {
+      "name": "0/0/1/2 · <编组>",
+      "sourcePath": "0/0/1/2",
+      "image": "/posters/layers/0/5.webp",
+      "x": 667,
+      "y": 1911,
+      "width": 138,
+      "height": 241
+    },
+    {
+      "name": "0/0/1/3 · <编组>",
+      "sourcePath": "0/0/1/3",
+      "image": "/posters/layers/0/6.webp",
+      "x": 859,
+      "y": 1894,
+      "width": 138,
+      "height": 241
+    },
+    {
+      "name": "0/0/1/4 · <椭圆> + <椭圆> + <路径> + <路径> + <路径>",
+      "sourcePath": "0/0/1/4",
+      "image": "/posters/layers/0/7.webp",
+      "x": 702,
+      "y": 972,
+      "width": 1263,
+      "height": 1287
+    },
+    {
+      "name": "0/0/2 · <编组>",
+      "sourcePath": "0/0/2",
+      "image": "/posters/layers/0/8.webp",
+      "x": 169,
+      "y": 3398,
+      "width": 1068,
+      "height": 88
+    },
+    {
+      "name": "0/1/0 · 椭圆 1",
+      "sourcePath": "0/1/0",
+      "image": "/posters/layers/0/9.webp",
+      "x": 89,
+      "y": 2833,
+      "width": 436,
+      "height": 192
+    },
+    {
+      "name": "0/1/1 · 椭圆 2",
+      "sourcePath": "0/1/1",
+      "image": "/posters/layers/0/10.webp",
+      "x": 436,
+      "y": 2833,
+      "width": 436,
+      "height": 192
+    },
+    {
+      "name": "0/1/2 · 椭圆 3",
+      "sourcePath": "0/1/2",
+      "image": "/posters/layers/0/11.webp",
+      "x": 793,
+      "y": 2833,
+      "width": 436,
+      "height": 192
+    }
+  ],
+  "artwork": {
+    "x": 1558,
+    "y": 3095,
+    "width": 513,
+    "height": 540
+  }
+}

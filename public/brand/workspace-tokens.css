@@ -1,0 +1,20 @@
+/* Shared visual values for the staff workspace and supplier portal. */
+:root {
+  --nm-paper: #f5f3ee;
+  --nm-surface: #fffefa;
+  --nm-surface-soft: #f6f3ec;
+  --nm-ink: #292b28;
+  --nm-muted: #5f6659;
+  --nm-line: #e5e3db;
+  --nm-focus: #94651c;
+  --nm-radius: 16px;
+  --nm-shadow: 0 3px 18px #292b2805;
+  --nm-primary: #30382f;
+  --nm-primary-ink: #fffefa;
+  --nm-control-line: #d9dcd3;
+  --nm-sidebar: #282d28;
+  --nm-sidebar-ink: #bec6bb;
+  --nm-sidebar-hover: #ffffff0c;
+  --nm-sidebar-selected: #f3e1b8;
+  --nm-sidebar-selected-ink: #393b2b;
+}

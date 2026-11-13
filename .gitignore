@@ -1,0 +1,17 @@
+node_modules/
+.pnpm-store/
+.next/
+.env*
+!.env.example
+.runtime/
+.system-development-*/
+backups/
+*.tsbuildinfo
+.domain-test-generated.mjs
+next-env.d.ts
+
+.DS_Store
+
+# Local test artifacts and operational feedback
+outputs/
+内测反馈.csv

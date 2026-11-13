@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import React from 'react';
+import {renderToStaticMarkup} from 'react-dom/server';
+import SuccessionBeerSummary,{type SuccessionSummaryRow} from '../app/use-succession-summary';
+import SuccessionDeliveryReference from '../app/succession/succession-delivery-reference';
+import {canNavigateTo,primaryNavigation} from '../lib/system-navigation';
+const rows:SuccessionSummaryRow[]=[{slot:{id:'C3'},current:{beer:{id:'current',name:'长酒名甲'}},nextBeer:{id:'next',name:'接续乙'},status:'待到货',supplyStatus:'已关联待收',plan:{expectedOn:'',reviewReason:''}},{slot:{id:'C4'},current:{beer:{id:'current',name:'长酒名甲'}},nextBeer:null,status:'待选款',supplyStatus:'待选款',plan:null}];
+const html=renderToStaticMarkup(<SuccessionBeerSummary rows={rows} beerId="current" legacyText="旧备用候选" ready error=""/>);
+assert(html.includes('/succession?slotId=C3'));assert(html.includes('/succession?slotId=C4'),'every associated position is displayed');assert(html.includes('接续乙'));assert(html.includes('下一款待安排'));assert(html.includes('历史备用文字（待核对）'));assert(!html.includes('销售位接续计划待完善'));
+const next=renderToStaticMarkup(<SuccessionBeerSummary rows={rows} beerId="next" ready error=""/>);assert(next.includes('/succession?slotId=C3'));assert(!next.includes('/succession?slotId=C4'));
+const unavailable=renderToStaticMarkup(<SuccessionBeerSummary rows={[]} beerId="current" ready={false} error="权限变化"/>);assert(unavailable.includes('接续摘要待重读'));assert(!unavailable.includes('暂无关联接续安排'),'failed reads do not claim there are no plans');
+assert(canNavigateTo({permissions:['inventory.view','beer.view']},'succession'));assert(!canNavigateTo({permissions:['inventory.view']},'succession'));assert(!canNavigateTo({permissions:['inventory.view','beer.view'],mustChangePassword:true},'succession'));
+assert(!primaryNavigation({permissions:['inventory.view','beer.view']}).some(entry=>entry.id==='succession'));
+assert(primaryNavigation({permissions:['inventory.view','beer.view']}).some(entry=>entry.id==='board-overview'));
+const reference=renderToStaticMarkup(<SuccessionDeliveryReference purchaseId="purchase-C3" supplierEstimate="2026-11-02～2026-11-03" historicalReference={{asOf:'2026-10-30',all:{samples:7,independentBatches:5,excluded:2,reference:{min:4,max:6}},recent90:{samples:4,independentBatches:4,excluded:1,reference:null},selectedWindow:'all',selectedReference:{min:4,max:6}}}/>);
+assert(reference.includes('采购 purchase-C3 到货周期参考'),'reference stays attached to its stable purchase');assert(reference.includes('供应商逐批预计：2026-11-02～2026-11-03'));assert(reference.includes('4～6天（初步参考）'));assert(reference.includes('有效 7 条 / 5 个独立发货批次'));assert(reference.includes('最近90天'));assert(reference.includes('样本不足，暂无初步周期参考'));assert(reference.includes('有效 4 条 / 4 个独立发货批次'));assert(reference.includes('排除／待核实 1 条'));assert(reference.includes('上海自然日'));assert(reference.includes('统计截至 2026-10-30'));
+const missingReference=renderToStaticMarkup(<SuccessionDeliveryReference purchaseId="legacy-purchase"/>);assert(missingReference.includes('交期待核实'));assert(missingReference.includes('历史实际参考暂不可用'));assert(!missingReference.includes('0天'));
+console.log('PASS succession UI: all-position structured summaries, historical text kept distinct, readable next/current names, failed-read state, stable slot links and shared navigation permissions');

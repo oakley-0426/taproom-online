@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import {readSearchResponse} from '../lib/catalog-search-stream';
+const encoder=new TextEncoder();
+const payload=encoder.encode(JSON.stringify({type:'progress',progress:{stage:'sources',message:'已找到来源'}})+'\n'+JSON.stringify({type:'result',status:502,data:{message:'搜索失败'}})+'\n');
+let index=0;const response=new Response(new ReadableStream({pull(controller){if(index===payload.length){controller.close();return;}controller.enqueue(payload.slice(index,index+2));index=Math.min(index+2,payload.length);}}),{headers:{'Content-Type':'application/x-ndjson'}});
+const messages:string[]=[];const result=await readSearchResponse(response,p=>messages.push(p.message));assert.deepEqual(messages,['已找到来源']);assert.equal(result.status,502);assert.equal(result.data.message,'搜索失败');
+await assert.rejects(readSearchResponse(new Response('{"type":"progress","progress":{"stage":"search","message":"开始"}}\n',{headers:{'Content-Type':'application/x-ndjson'}}),()=>{}),/连接中断/);
+await assert.rejects(readSearchResponse(new Response('{"type":"result","status":200,"data":{}}\n{"type":"progress","progress":{}}\n',{headers:{'Content-Type':'application/x-ndjson'}}),()=>{}),/顺序错误/);
+assert.equal((await readSearchResponse(Response.json({message:'请先登录'},{status:401}),()=>{})).status,401);
+console.log('PASS: live search fragmented UTF-8, progress ordering, provider errors, interrupted stream and JSON auth fallback.');

@@ -1,0 +1,42 @@
+import assert from 'node:assert/strict';
+import {v084RuntimeProfile,matchesV084DatabaseEnvironment} from '../scripts/v084-development-settings.mjs';
+import {parseV084Arguments,v084Environment,loadV084ApplicationServices} from '../scripts/v084-development.mjs';
+import {savedOperationsArguments} from '../scripts/v09-start-options.mjs';
+
+const profile=v084RuntimeProfile('operations');
+assert.equal(profile.settings.port,3159);
+assert.equal(profile.settings.mongoPort,27090);
+assert.equal(profile.settings.database,'taproom_v09_operations_test');
+assert.equal(profile.settings.cookieName,'taproom_v09_operations_test_session');
+assert.equal(profile.environment,'isolated-v09-operations-test');
+for(const marker of [undefined,'refinement']){
+ const old=v084RuntimeProfile(marker);
+ for(const key of ['port','mongoPort','database','cookieName','replicaSet'])assert.notEqual(profile.settings[key],old.settings[key]);
+}
+const options=parseV084Arguments(['prepare','--mongod','/synthetic/public/mongod','--restore-backup','/synthetic/private/source.jsonl'],'operations');
+assert.equal(options.restoreBackupFile,'/synthetic/private/source.jsonl');
+assert.equal(parseV084Arguments(['start'],'operations').restoreBackupFile,undefined,'A subsequent start never implicitly restores or re-seeds');
+for(const args of [['status','--restore-backup','/a'],['stop','--restore-backup','/a'],['prepare','--restore-backup','relative'],['prepare','--restore-backup','/a/../b'],['prepare','--restore-backup','/a','--restore-backup','/b']])assert.throws(()=>parseV084Arguments(args,'operations'));
+for(const marker of [undefined,'refinement'])assert.throws(()=>parseV084Arguments(['prepare','--restore-backup','/synthetic/source.jsonl'],marker));
+const environment=v084Environment({PATH:'/synthetic/bin',MONGODB_URI:'never-inherit',MONGODB_DB:'never-inherit',APP_SESSION_COOKIE_NAME:'never-inherit',SYSTEM_ASSISTANT_TOKENHUB_API_KEY:'never-inherit',NODE_OPTIONS:'never-inherit'},{V084_DATABASE_INSTANCE_ID:'synthetic-operations-instance'},'operations');
+assert(matchesV084DatabaseEnvironment(environment));
+assert.equal(environment.APP_SESSION_COOKIE_NAME,profile.settings.cookieName);
+assert.equal(environment.SYSTEM_ASSISTANT_TOKENHUB_API_KEY,undefined);
+assert.equal(environment.NODE_OPTIONS,undefined);
+for(const marker of [undefined,'refinement'])assert(!matchesV084DatabaseEnvironment({...environment,TAPROOM_PREPARATION_PROFILE:marker}));
+let reads=0;
+for(const action of ['prepare','status','stop','stop-db'])assert.deepEqual(loadV084ApplicationServices({action},'operations',()=>{reads++;throw Error('Unexpected credential read');}).env,{});
+assert.equal(reads,0);
+const explicit=parseV084Arguments(['start','--approved-model-config','/synthetic/private/model.config','--enable-model'],'operations');
+const enabled=loadV084ApplicationServices(explicit,'operations',()=>({env:{SYSTEM_ASSISTANT_ENABLED:'true',SYSTEM_ASSISTANT_MODEL_SOURCE:'dedicated',SYSTEM_ASSISTANT_TOKENHUB_REGION:'ap-guangzhou',SYSTEM_ASSISTANT_MODEL:'deepseek/deepseek-flash',SYSTEM_ASSISTANT_TOKENHUB_API_KEY:'synthetic-only',MONGODB_DB:'never-copy',NODE_OPTIONS:'never-copy'}}));
+assert.equal(enabled.status.enabled,true);
+assert.equal(enabled.env.MONGODB_DB,undefined);
+assert.equal(enabled.env.NODE_OPTIONS,undefined);
+assert(!JSON.stringify(enabled.status).includes('synthetic-only'));
+const saved={schema:'taproom-v09-start-options-v1',arguments:['--approved-model-config','/synthetic/private/model.config','--approved-asr-config','/synthetic/private/asr.config','--enable-model']};
+assert.deepEqual(savedOperationsArguments(saved),['start',...saved.arguments]);
+assert.equal(parseV084Arguments(savedOperationsArguments(saved),'operations').enableModel,true);
+for(const args of [['--restore-backup','/a'],['--mongod','/a'],['--unknown','secret'],['--approved-model-config'],['--approved-model-config','--enable-model']])assert.throws(()=>savedOperationsArguments({...saved,arguments:args}));
+for(const args of [['--enable-model','--enable-model'],['--approved-model-config','/a','--approved-model-config','/b'],['--approved-model-config','relative'],['--approved-model-config','/a/../b'],['--approved-model-config','/a\ninvalid'],['--approved-model-config','/a','--approved-voice-config','/b'],['--approved-search-config','/a','--approved-search-environment','/b'],['--model','not-an-approved-model'],['--research-model','synthetic-secret-instead-of-a-model']])assert.throws(()=>savedOperationsArguments({...saved,arguments:args}));
+assert.throws(()=>savedOperationsArguments({...saved,credential:'never-copy'}));
+console.log('PASS V0.9 operations runtime: independent database/cookie/ports, explicit first restore, no implicit data replacement, and start-only scoped services.');

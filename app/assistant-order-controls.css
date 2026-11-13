@@ -1,0 +1,16 @@
+.assistant-order-controls.assistant-order-context{padding:0;border:0;border-radius:0;background:transparent;margin:0 0 14px;min-width:0}
+.assistant-order-context .assistant-order-current{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13px;line-height:1.6;padding:8px 0;overflow-wrap:anywhere}
+.assistant-order-context .assistant-order-suggestions{padding:12px 14px;border:1px solid #ded1b9;border-radius:10px;background:#fffaf0;margin:0 0 10px}
+.assistant-order-context .assistant-order-suggestions>p{font-size:13px;line-height:1.6;color:#685b45;margin:0 0 8px}
+.assistant-order-context .assistant-order-suggestion{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:8px 0;font-size:13px;line-height:1.6;overflow-wrap:anywhere}
+.assistant-order-context .assistant-order-suggestion>span{min-width:0}
+.assistant-order-context .assistant-order-suggestion>button{flex-shrink:0}
+.assistant-order-context .assistant-order-manual>summary{display:inline-flex;align-items:center;gap:8px;min-height:36px;cursor:pointer;list-style:none;font-size:12px;color:#746448}
+.assistant-order-context .assistant-order-manual>summary::before{content:'›';font-size:18px;transition:transform .15s}
+.assistant-order-context .assistant-order-manual[open]>summary::before{transform:rotate(90deg)}
+.assistant-order-context .assistant-order-manual-content{border:1px solid #e0d4bf;border-radius:10px;padding:14px;background:#fffdf8}
+.assistant-order-context .assistant-order-manual-content>label{font-size:12px;display:flex;flex-direction:column;gap:7px;margin:12px 0}
+.assistant-order-context .assistant-order-manual-content>label input{padding:10px;border:1px solid #dfd2ba;background:white;border-radius:7px;width:100%;font-size:14px}
+@media(max-width:560px){.assistant-order-context .assistant-order-current,.assistant-order-context .assistant-order-suggestion{align-items:flex-start;flex-wrap:wrap}.assistant-order-context .assistant-order-manual-content{padding:10px}.assistant-order-context .assistant-order-suggestion>button{min-height:38px}.assistant-order-context .assistant-order-current>span{width:100%}}
+
+.assistant-order-context article:focus{outline:2px solid #916636;outline-offset:3px;scroll-margin-block:24px}.assistant-order-context .assistant-order-current>div{display:flex;gap:6px;flex-wrap:wrap}.assistant-order-context .assistant-order-manual summary:focus-visible{outline:2px solid #916636;outline-offset:3px}

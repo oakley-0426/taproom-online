@@ -1,0 +1,73 @@
+{
+  "schema": "taproom-poster-font-repack-v1",
+  "fontTools": "4.60.1",
+  "brotli": "1.1.0",
+  "fonts": [
+    {
+      "source": "bold.woff",
+      "file": "taproom-han-bold.woff2",
+      "sourceSha256": "84feb220a651df2263beafa0f16dcf3bb51750827d600c803b649f57484d618d",
+      "sha256": "1311bba2d765fabc405733957326dc9db0eebb5761396c4837377e11211801ca",
+      "sourceBytes": 14665548,
+      "bytes": 11272652,
+      "unicodeCount": 44812,
+      "weight": 700,
+      "postScriptName": "TaproomPosterHan-Bold",
+      "unchangedTables": {
+        "BASE": "3721a8895af9f74f5482b6072b74af469fc7a2c971d29779a2141bcc073b966c",
+        "CFF2": "7bd1b2e5157a99bea42c00f6565cdf2e4a5a2055500080461b7f1579d93a4b95",
+        "GDEF": "6871504753d8c93a6ba6a03a7a82439ca10f087085b591da013eb0a2a8665016",
+        "GPOS": "5316bbae0d958793ae1b98cfd6796c2d34b1745b80066c899f03f0537ff72e0a",
+        "GSUB": "a2d8e8bb37e0b8cd6eace2aca768a34e6602ddedad963a9e8dcd6c7166e0b49d",
+        "OS/2": "88157c9108304f65b9d7035d515de86db7e2eee64803106115ebaea94f7cb43f",
+        "STAT": "d89e875f121a9916e3967666bfdce587fa590367784ca0ebb58debf68d8fda81",
+        "VORG": "662ee73086d8dd75530dd9106b1845b9b19d45c0f4ae6662e7d8f65fd67b7355",
+        "cmap": "b66f12ec79abdbaf4032871c67da78f8a590c7db3b380b0bcb425956029cace0",
+        "hhea": "194203ea824d043535343061b356dcb5872b551ad88835e9bcedffa68b2c6d3c",
+        "hmtx": "71abfa9d534261754d0dd6c4f86c0889301a6d1d0b9726f4a1863768d1c629e8",
+        "maxp": "1c2dd1f6eeea4024f3d77499f4191f6fd724ad556187d54d241788ee83c979ad",
+        "post": "22dd499f08932214bde96943f3882f3619324478217095c049b68a57c6c10693",
+        "vhea": "cbd866b2cac8990cf80d05cd5381294334253dfa781f8b25a97522a181cb4588",
+        "vmtx": "ac0303d36502031faaeb0af132ead015675c19c7d318b7d2aadcad0dd0802243"
+      },
+      "headChanges": [
+        "checkSumAdjustment",
+        "flags.losslessTransform"
+      ],
+      "nameChanges": "Reserved family names replaced; copyright and license notices retained"
+    },
+    {
+      "source": "sans.woff",
+      "file": "taproom-han-heavy.woff2",
+      "sourceSha256": "d6f0b17a051bd906cf07d630947a355ccf277f53cdd345cfa3881fbb39619911",
+      "sha256": "91841328aaf4e20fce9a32a74a803d37e88b9cc82daeaf750eca158c1f2e9de8",
+      "sourceBytes": 14532376,
+      "bytes": 11042012,
+      "unicodeCount": 44812,
+      "weight": 900,
+      "postScriptName": "TaproomPosterHan-Heavy",
+      "unchangedTables": {
+        "BASE": "6c16a07bd20efe0f955693976f80aadf0538679d4b5c8f6ccb37ddfe93972252",
+        "CFF2": "3ed42f01a9f177bd4dfadd50bf438393e1ae44bdcc3d6927d0b64fec3286e765",
+        "GDEF": "6871504753d8c93a6ba6a03a7a82439ca10f087085b591da013eb0a2a8665016",
+        "GPOS": "890d95e555d2814dc5a73c522406f86c539f5f98af7a9abe3c781c8816344b7b",
+        "GSUB": "a2d8e8bb37e0b8cd6eace2aca768a34e6602ddedad963a9e8dcd6c7166e0b49d",
+        "OS/2": "edc8a1a09fbd999d49bb4f78ee1b8e5c102adeb466538ebcd60fbf95854c9c88",
+        "STAT": "5a5f6f5c62f2ca6fb73d682bcedab5965aa2322bcd7e08b45c0a43464dc1a890",
+        "VORG": "662ee73086d8dd75530dd9106b1845b9b19d45c0f4ae6662e7d8f65fd67b7355",
+        "cmap": "b66f12ec79abdbaf4032871c67da78f8a590c7db3b380b0bcb425956029cace0",
+        "hhea": "547f7956d1d27fccb52db7e6a93af0a48664f4ff29c9a4310e1d76bbdd822ef4",
+        "hmtx": "1f73e519f1f8121fb1d026cf4f8a2ce69214c1b493f80d60e5e24d2e5641f992",
+        "maxp": "1c2dd1f6eeea4024f3d77499f4191f6fd724ad556187d54d241788ee83c979ad",
+        "post": "22dd499f08932214bde96943f3882f3619324478217095c049b68a57c6c10693",
+        "vhea": "65335bdc5923ec07d9ccabb9efffc982ab0d3a771084f1a4882096419c887cce",
+        "vmtx": "ac0303d36502031faaeb0af132ead015675c19c7d318b7d2aadcad0dd0802243"
+      },
+      "headChanges": [
+        "checkSumAdjustment",
+        "flags.losslessTransform"
+      ],
+      "nameChanges": "Reserved family names replaced; copyright and license notices retained"
+    }
+  ]
+}

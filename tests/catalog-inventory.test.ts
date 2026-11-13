@@ -1,0 +1,36 @@
+import assert from 'node:assert/strict';
+import {initial,type Keg} from '../lib/domain';
+import {catalogInventoryByBeer} from '../lib/catalog-inventory';
+import type {Purchase} from '../lib/procurement';
+const today='2026-10-30',state=initial('synthetic'),beerId=state.beers[0].id;
+const keg=(id:string,status:Keg['status'],expires:string):Keg=>({id,beerId,status,expires,liters:20,slot:'',produced:'',arrived:'',firstAt:null,remaining:'',batch:''});
+state.kegs=[keg('a','ready','2026-11-01'),keg('b','ready',today),keg('c','ready','2026-10-29'),keg('d','ready',''),keg('e','partial','2026-11-01'),keg('f','hold','2026-11-01'),keg('g','active','2026-11-01'),{...keg('other','ready','2026-11-01'),beerId:state.beers[1].id}];
+const purchase:Purchase={id:'p1',beerId,supplierId:'s1',supplierName:'合成供货方',supplierVersion:1,defaultSettlementTerms:'',settlementTerms:'',paymentStatus:'unpaid',logistics:'transit',futures:false,liters:20,count:5,purchasePrice:'100',produced:'',expires:'',arrived:'',batch:'',notes:'',receiptIds:['r1'],createdAt:'',createdBy:'synthetic',updatedAt:'',receivedAt:null};
+state.purchases=[purchase];
+const source={_id:'source-a',realm:'supplier',supplierId:'s1',items:[{id:'line-a',purchaseId:'p1',status:'confirmed'}],shipments:[{id:'shipment-a',items:[{itemId:'line-a',count:2}]}],logisticDecisions:[] as any[]};
+const before=JSON.stringify(state),projection=catalogInventoryByBeer(state,[source],today)[beerId];
+assert.equal(projection.unopened,4);assert.equal(projection.physicalTotal,7);assert.equal(projection.availableReserve,4);
+assert.equal(projection.reservedOutside,3);assert.equal(projection.transitOutstanding,1);assert.equal(projection.lines[0].received,1);
+assert.equal(catalogInventoryByBeer(state,[source],'2026-11-02')[beerId].availableReserve,1);assert.equal(JSON.stringify(state),before,'Read/date change never mutates facts');
+state.purchases.push({...purchase,id:'p2',count:2,receiptIds:[],logistics:'reserved'});
+assert.equal(catalogInventoryByBeer(state,[source],today)[beerId].reservedOutside,5,'Same beer multiple orders sum by exact purchase ID');
+state.purchases.push(state.purchases[0]);assert.equal(catalogInventoryByBeer(state,[source,source],today)[beerId].reservedOutside,5,'Duplicate display/source references never duplicate a purchase');state.purchases=[purchase];
+source.shipments[0].items[0].count=5;source.logisticDecisions=[{decision:'cancel',purchaseId:'p1',cancelCount:1}];
+assert.equal(catalogInventoryByBeer(state,[source],today)[beerId].transitOutstanding,3,'Explicit cancellation of a fully shipped shortage reduces outstanding transit');
+source.shipments[0].items[0].count=2;
+assert.equal(catalogInventoryByBeer(state,[source],today)[beerId].transitOutstanding,null,'Mixed legacy cancellation without allocation stays reviewable');
+source.logisticDecisions=[];purchase.receiptIds=['r1','r2','r3','r4','r5'];
+assert.equal(catalogInventoryByBeer(state,[source],today)[beerId].reservedOutside,0);assert.equal(catalogInventoryByBeer(state,[source],today)[beerId].transitOutstanding,0,'Receipt before later shipment never creates negative waiting stock');
+purchase.receiptIds=['r1'];purchase.logistics='reserved';assert.equal(catalogInventoryByBeer(state,[],today)[beerId].reservedOutside,4,'Manual/legacy purchase follows its confirmed status');
+purchase.logistics='transit';assert.equal(catalogInventoryByBeer(state,[],today)[beerId].transitOutstanding,4);
+console.log('PASS catalog inventory stable IDs, Shanghai expiry, physical/reserve semantics, split 5/2/1, cancellation uncertainty, multiple orders, late shipment and read-only behavior');
+
+const {visibleCatalog}=await import('../lib/visibility');
+const publicRow={id:'row',version:1,values:Array(30).fill(''),catalogInventory:projection,tags:['偏酸'],ibu:'0'};
+assert.equal(visibleCatalog(publicRow,{permissions:['catalog.view']}).catalogInventory,undefined);
+const inventoryOnly=visibleCatalog(publicRow,{permissions:['catalog.view','inventory.view']});
+assert.equal(inventoryOnly.catalogInventory.availableReserve,4);assert.equal(inventoryOnly.catalogInventory.reservedOutside,null);assert.deepEqual(inventoryOnly.catalogInventory.lines,[]);
+assert.equal(inventoryOnly.ibu,'0');assert.deepEqual(inventoryOnly.tags,['偏酸']);
+assert.equal(visibleCatalog(publicRow,{permissions:['catalog.view','inventory.view','purchase.view','supplier.view']}).catalogInventory.reservedOutside,3);
+
+const optionalExpiry=structuredClone(state);optionalExpiry.kegs=[{...state.kegs[0],expires:''}];assert.equal(catalogInventoryByBeer(optionalExpiry,[],today)[beerId].availableReserve,1,'Unknown optional expiry is available in the shared catalog projection');optionalExpiry.kegs[0].expires='invalid';assert.equal(catalogInventoryByBeer(optionalExpiry,[],today)[beerId].availableReserve,0,'Malformed known expiry remains invalid');

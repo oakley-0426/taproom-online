@@ -1,0 +1,49 @@
+.preorder-create-area:empty{display:none}
+.preorder-workspace{background:var(--nm-surface,#fff);border:1px solid var(--nm-line,#dce3dc);border-radius:16px;padding:clamp(14px,2.8vw,28px);display:grid;gap:18px;min-width:0;color:var(--nm-ink,#203329)}
+.preorder-workspace :is(h2,h3,h4,p,dl,dd){margin:0}
+.preorder-toolbar,.preorder-line header,.preorder-orders button,.preorder-selection{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.preorder-toolbar small,.preorder-line small,.preorder-line dt,.preorder-orders span{color:var(--nm-muted,#52655a)}
+.preorder-workspace :is(button,select,input){font:inherit}
+.preorder-workspace select,.preorder-form select,.preorder-toolbar .supplier-actions>button:not([class]){border:1px solid var(--nm-line,#d6ded6);border-radius:8px;padding:8px;background:#fff;min-height:40px}
+.preorder-toolbar input{max-width:12em}
+.preorder-orders{display:grid;gap:8px;max-height:24rem;overflow:auto}
+.preorder-orders button,.preorder-line{border:1px solid var(--nm-line,#dce3dc);border-radius:12px;padding:12px 14px;min-width:0;overflow-wrap:anywhere}
+.preorder-orders button{background:transparent;text-align:left;color:inherit}
+.preorder-orders button:focus-visible,.preorder-grid button:focus-visible,.preorder-grid button.active{outline:2px solid var(--nm-green,#237656);outline-offset:-2px}
+.preorder-group,.preorder-original,.preorder-change,.preorder-line,.preorder-workspace details[open]{display:grid;gap:10px}
+.preorder-line.is-focused{border-color:#368465}
+.preorder-line dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;font-size:.9rem}
+.preorder-check{display:inline-flex!important;align-items:center;gap:6px;min-height:40px;cursor:pointer}
+.preorder-check input{width:17px;height:17px}
+.preorder-line .supplier-actions a{padding:8px 0;text-decoration:underline}
+.preorder-workspace details{border-top:1px solid var(--nm-line,#dce3dc);padding-top:12px}
+.preorder-workspace summary{cursor:pointer;font-weight:650}
+.preorder-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
+.preorder-grid>button{border:1px solid var(--nm-line,#dce3dc);background:#fff;border-radius:8px;min-width:0;min-height:76px;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;padding:6px;overflow-wrap:anywhere;text-align:left;line-height:1.2;gap:4px}
+.preorder-grid>button.has-orders{background:#eff6ef}
+.preorder-grid span,.preorder-grid small{font-size:.75rem}
+.preorder-selection{border:1px solid #95b4a0;border-radius:10px;padding:12px;background:#eef6ef}
+.preorder-arrival,.preorder-form label,.preorder-workspace>label,.preorder-change label{display:grid;gap:4px;min-width:0}
+.preorder-form fieldset,.preorder-change fieldset{border:0;padding:0;min-width:0}
+.preorder-change fieldset{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.preorder-line .supplier-actions,.preorder-workspace .supplier-actions{flex-wrap:wrap}
+@media(max-width:600px){
+ .preorder-grid{gap:2px}.preorder-grid>button{padding:4px 2px;border-radius:4px;min-height:65px}.preorder-grid span,.preorder-grid small{font-size:.65rem}
+ .preorder-workspace{padding:10px}.preorder-orders button{align-items:flex-start;flex-direction:column}
+ .preorder-line dl{grid-template-columns:repeat(2,minmax(0,1fr))}.preorder-workspace :is(dd,strong,button){overflow-wrap:anywhere}
+}
+
+.preorder-month-controls {
+ display: grid;
+ grid-template-columns: 44px minmax(0, 8rem) 44px;
+ align-items: center;
+ gap: 6px;
+ width: max-content;
+ max-width: 100%;
+ flex: none;
+}
+.preorder-month-controls > input { width: 100%; min-width: 0; max-width: 100%; }
+.preorder-month-controls > button {
+ width: 44px; height: 44px; border: 1px solid var(--nm-line,#dce3dc);
+ border-radius: 8px; background: #fff; color: inherit;
+}

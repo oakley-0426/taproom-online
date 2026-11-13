@@ -1,0 +1,132 @@
+import assert from 'node:assert/strict';
+import {parseV084Arguments,v084Environment,v084Settings,loadV084ApplicationServices,loadRequiredV084ApplicationServices,applicationServiceArguments} from '../scripts/v084-development.mjs';
+import {savedOperationsArguments} from '../scripts/v09-start-options.mjs';
+import {loadedApplicationServices} from '../scripts/application-service-policy.mjs';
+import {v084RuntimeProfile,matchesV084DatabaseEnvironment} from '../scripts/v084-development-settings.mjs';
+import {parseModelConfiguration,parseSearchConfiguration,parseSearchEnvironmentConfiguration} from '../scripts/local-trial-config.mjs';
+import {mkdtempSync,realpathSync,writeFileSync,readFileSync,chmodSync,symlinkSync,rmSync} from 'node:fs';
+import {spawnSync} from 'node:child_process';
+import os from 'node:os';
+import path from 'node:path';
+
+assert.deepEqual(parseV084Arguments([]),{action:'status',mongod:undefined});
+for(const action of ['prepare','start','status','stop','stop-db','help'])assert.equal(parseV084Arguments([action]).action,action);
+assert.equal(parseV084Arguments(['prepare','--mongod','/synthetic/public/mongod']).mongod,'/synthetic/public/mongod');
+for(const args of [['restart'],['stop','--mongod','/synthetic/mongod'],['start','--mongod','relative'],['start','--mongod'],['start','--mongod','/a','--mongod','/b']])assert.throws(()=>parseV084Arguments(args));
+const env=v084Environment({PATH:'/synthetic/bin',HOME:'/synthetic/home',TMPDIR:'/synthetic/tmp',LANG:'C',MONGODB_URI:'mongodb://synthetic-do-not-use:27068',MONGODB_DB:'synthetic-do-not-use',SYSTEM_ASSISTANT_ENABLED:'true',SYSTEM_ASSISTANT_MODEL:'deepseek/deepseek-flash',SYSTEM_ASSISTANT_TOKENHUB_API_KEY:'synthetic-secret',TAP_CONTROL_TENCENT_ENABLED:'true',TAP_CONTROL_ASR_SECRET_KEY:'never-inherit-asr',TENCENT_SEARCHPRO_API_KEY:'never-inherit-search',TENCENT_TOKENHUB_API_KEY:'never-inherit-research',POSTER_COPY_ENABLED:'true',FEISHU_APPROVAL_APP_SECRET:'synthetic-secret',NODE_OPTIONS:'--synthetic-preload',APP_SESSION_COOKIE_NAME:'taproom_usability_preview_session'},{V084_DEVELOPMENT_INSTANCE_ID:'synthetic-instance'});
+assert.equal(env.MONGODB_DB,'taproom_v084_development');
+const uri=new URL(env.MONGODB_URI);assert.equal(uri.hostname,'127.0.0.1');assert.equal(uri.port,'27084');assert.equal(uri.searchParams.get('replicaSet'),'taproom-v084-rs');
+assert.equal(v084Settings.port,3157);assert.equal(env.APP_SESSION_COOKIE_NAME,'taproom_v084_development_session');
+for(const key of ['SYSTEM_ASSISTANT_ENABLED','TAP_CONTROL_TENCENT_ENABLED','FEISHU_APPROVAL_ENABLED','FEEDBACK_WECOM_ENABLED'])assert.equal(env[key],'false');
+for(const key of ['SYSTEM_ASSISTANT_MODEL','SYSTEM_ASSISTANT_TOKENHUB_API_KEY','TAP_CONTROL_ASR_SECRET_KEY','TENCENT_SEARCHPRO_API_KEY','TENCENT_TOKENHUB_API_KEY','POSTER_COPY_ENABLED','FEISHU_APPROVAL_APP_SECRET','NODE_OPTIONS'])assert.equal(env[key],undefined);
+assert.equal(env.HOME,'/synthetic/home');assert.equal(env.V084_DEVELOPMENT_INSTANCE_ID,'synthetic-instance');
+assert.throws(()=>v084Environment({},{MONGODB_DB:'synthetic-other'}));assert.throws(()=>v084Environment({},{SYSTEM_ASSISTANT_ENABLED:'true'}));
+console.log('PASS V0.8.4 argument and environment boundaries: no inherited DB, model, credentials or preload hooks.');
+
+const refinement=v084RuntimeProfile('refinement');
+assert.deepEqual(refinement.settings,{port:3158,mongoPort:27085,replicaSet:'taproom-preparation-refinement-rs',database:'taproom_preparation_refinement',cookieName:'taproom_preparation_refinement_session'});
+assert.equal(refinement.directory,'preparation-refinement');assert.equal(refinement.environment,'isolated-preparation-refinement');
+assert.throws(()=>v084RuntimeProfile('../../unowned'));
+const refinementEnv=v084Environment({TAPROOM_PREPARATION_PROFILE:'malicious',SYSTEM_ASSISTANT_TOKENHUB_API_KEY:'never-inherit',POSTER_COPY_ENABLED:'true',NODE_OPTIONS:'never-inherit'},{V084_DATABASE_INSTANCE_ID:'synthetic-instance'},'refinement');
+assert.equal(refinementEnv.TAPROOM_PREPARATION_PROFILE,'refinement');assert.equal(refinementEnv.MONGODB_DB,refinement.settings.database);assert.equal(refinementEnv.APP_SESSION_COOKIE_NAME,refinement.settings.cookieName);
+assert.equal(new URL(refinementEnv.MONGODB_URI).port,'27085');assert.equal(new URL(refinementEnv.MONGODB_URI).searchParams.get('replicaSet'),refinement.settings.replicaSet);
+assert(matchesV084DatabaseEnvironment(refinementEnv));
+assert(!matchesV084DatabaseEnvironment({...refinementEnv,MONGODB_DB:env.MONGODB_DB}));assert(!matchesV084DatabaseEnvironment({...refinementEnv,MONGODB_URI:env.MONGODB_URI}));
+assert(!matchesV084DatabaseEnvironment({...refinementEnv,TAPROOM_PREPARATION_PROFILE:undefined}));assert(!matchesV084DatabaseEnvironment({...refinementEnv,V084_DATABASE_INSTANCE_ID:undefined}));
+assert.equal(v084Environment({TAPROOM_PREPARATION_PROFILE:'refinement'}).TAPROOM_PREPARATION_PROFILE,undefined,'Ambient source values cannot switch a selected runtime profile');
+for(const key of ['SYSTEM_ASSISTANT_TOKENHUB_API_KEY','POSTER_COPY_ENABLED','NODE_OPTIONS'])assert.equal(refinementEnv[key],undefined,'Preparing or seeding never receives service configuration');
+assert.equal(refinementEnv.SYSTEM_ASSISTANT_ENABLED,'false');
+
+const approved=['start','--approved-model-config','/synthetic/model/config','--enable-model'];
+const approvedOptions=parseV084Arguments(approved,'refinement');assert.equal(approvedOptions.approvedModelConfig,'/synthetic/model/config');assert.equal(approvedOptions.enableModel,true);
+const overriddenOptions=parseV084Arguments([...approved,'--model','deepseek/deepseek-flash'],'refinement');assert.equal(overriddenOptions.modelOverride,'deepseek/deepseek-flash');
+assert.equal(parseV084Arguments(['start','--approved-voice-config','/synthetic/voice/config'],'refinement').approvedVoiceConfig,'/synthetic/voice/config');
+for(const args of [['start','--enable-model'],['prepare','--approved-model-config','/synthetic/config'],['status','--approved-model-config','/synthetic/config'],['stop','--enable-model'],['start','--approved-model-config','relative'],['start','--approved-model-config','/synthetic/../config'],['start','--approved-model-config','/a','--approved-voice-config','/b'],['start','--approved-model-config','/a','--approved-model-config','/a'],['start','--approved-model-config','/a','--enable-model','--enable-model'],['start','--model','hy3'],['start','--approved-model-config','/a','--model','arbitrary'],['status','--model','hy3'],['prepare','--model','hy3']])assert.throws(()=>parseV084Arguments(args,'refinement'));
+const defaultOptions=parseV084Arguments([...approved,'--model','deepseek/deepseek-flash']);assert.equal(defaultOptions.approvedModelConfig,'/synthetic/model/config');assert.equal(defaultOptions.enableModel,true);assert.equal(defaultOptions.modelOverride,'deepseek/deepseek-flash');
+assert.equal(parseV084Arguments(['start','--approved-voice-config','/synthetic/voice/config']).approvedVoiceConfig,'/synthetic/voice/config');
+for(const args of [['prepare','--approved-model-config','/synthetic/config'],['status','--approved-model-config','/synthetic/config'],['stop','--approved-voice-config','/synthetic/config'],['stop-db','--enable-model'],['help','--model','hy3'],['start','--enable-model'],['start','--model','deepseek/deepseek-flash'],['start','--approved-model-config','relative'],['start','--approved-model-config','/a/../b'],['start','--approved-model-config','/a','--approved-voice-config','/b'],['start','--approved-model-config','/a','--model','unapproved'],['start','--approved-model-config','/a','--enable-model','--enable-model']])assert.throws(()=>parseV084Arguments(args));
+let configurationReads=0;
+const synthetic='SYSTEM_ASSISTANT_ENABLED=true\nSYSTEM_ASSISTANT_MODEL_SOURCE=dedicated\nSYSTEM_ASSISTANT_TOKENHUB_REGION=ap-guangzhou\nSYSTEM_ASSISTANT_MODEL=deepseek/deepseek-flash\nSYSTEM_ASSISTANT_TOKENHUB_API_KEY=synthetic-private-only\n';
+const load=options=>{configurationReads++;assert.equal(options.action,'start');const parsed=parseModelConfiguration(synthetic);return {env:{...parsed.env,MONGODB_URI:'never-copy',MONGODB_DB:'never-copy',TENCENT_TOKENHUB_API_KEY:'never-copy',TENCENT_SEARCHPRO_API_KEY:'never-copy',TAP_CONTROL_TENCENT_ENABLED:'true',TAP_CONTROL_ASR_SECRET_KEY:'never-copy',NODE_OPTIONS:'never-copy'},status:{...parsed.status,sourcePath:'/synthetic/private-config-path'}};};
+for(const marker of [undefined,'refinement'])for(const action of ['prepare','status','stop','stop-db'])assert.deepEqual(loadV084ApplicationServices({action},marker,load).env,{});
+assert.equal(configurationReads,0,'Read-only and database commands never read an approved service source');
+for(const marker of [undefined,'refinement'])for(const action of ['prepare','status','stop','stop-db','help'])assert.throws(()=>loadV084ApplicationServices({...approvedOptions,action},marker,load));
+assert.throws(()=>loadV084ApplicationServices({action:'start',enableModel:true},undefined,load));assert.equal(configurationReads,0,'Invalid model selections and non-start commands fail before opening any source');
+const defaultServices=loadV084ApplicationServices(defaultOptions,undefined,load);assert.equal(configurationReads,1);
+assert.equal(defaultServices.status.enabled,true);assert.equal(defaultServices.status.asrEnabled,false);assert.equal(defaultServices.status.searchEnabled,false);assert.equal(defaultServices.status.researchConfigured,false);
+const modelEnvKeys=['SYSTEM_ASSISTANT_ENABLED','SYSTEM_ASSISTANT_MODEL_SOURCE','SYSTEM_ASSISTANT_TOKENHUB_REGION','SYSTEM_ASSISTANT_MODEL','SYSTEM_ASSISTANT_TOKENHUB_API_KEY','POSTER_COPY_ENABLED'].sort();assert.deepEqual(Object.keys(defaultServices.env).sort(),modelEnvKeys,'A 3157 model opt-in cannot carry ASR, search, research, DB or preload values');
+assert.equal(defaultServices.env.SYSTEM_ASSISTANT_TOKENHUB_API_KEY,'synthetic-private-only');assert(!JSON.stringify(defaultServices.status).includes('synthetic-private-only'));
+const services=loadV084ApplicationServices(approvedOptions,'refinement',load);assert.equal(configurationReads,2);
+const overriddenServices=loadV084ApplicationServices(overriddenOptions,'refinement',options=>{assert.equal(options.modelOverride,'deepseek/deepseek-flash');return parseModelConfiguration(synthetic.replace('deepseek/deepseek-flash',options.modelOverride));});assert.equal(overriddenServices.env.SYSTEM_ASSISTANT_MODEL,'deepseek/deepseek-flash');
+assert.deepEqual(Object.keys(services.env).sort(),modelEnvKeys);
+assert.equal(services.env.SYSTEM_ASSISTANT_TOKENHUB_API_KEY,'synthetic-private-only');assert.equal(services.env.POSTER_COPY_ENABLED,'true');assert.equal(services.status.enabled,true);
+assert(!JSON.stringify(services.status).includes('synthetic-private-only'));assert(!JSON.stringify(services.status).includes('/synthetic/private-config-path'));
+const disabled=loadV084ApplicationServices(approvedOptions,'refinement',()=>parseModelConfiguration(synthetic.replace('SYSTEM_ASSISTANT_ENABLED=true','SYSTEM_ASSISTANT_ENABLED=false')));assert.equal(disabled.env.POSTER_COPY_ENABLED,'false');assert.equal(disabled.status.enabled,false);
+console.log('PASS explicit model opt-in: default/refinement start-only approved model sources, five-key app scope, independently granted service scopes, no ambient model configuration in Mongo/seed/status, and redacted runtime status.');
+
+const privateDirectory=realpathSync(mkdtempSync(path.join(os.tmpdir(),'taproom-refinement-services-')));chmodSync(privateDirectory,0o700);
+try{
+ const files=Object.fromEntries(['model','asr','disabled','search','unsafe','voice','environment'].map(name=>[name,path.join(privateDirectory,name+'.config')]));
+ const asr='TAP_CONTROL_TENCENT_ENABLED=true\nTAP_CONTROL_ASR_SECRET_ID=SYNTHETIC_ASR_ID\nTAP_CONTROL_ASR_SECRET_KEY=SYNTHETIC_ASR_KEY\n';
+ const search='BEER_SEARCH_PROVIDER=searchpro\nTENCENT_SEARCHPRO_API_KEY=SYNTHETIC_SEARCH_KEY\nTENCENT_TOKENHUB_API_KEY=SYNTHETIC_RESEARCH_KEY\nTENCENT_RESEARCH_MODEL=deepseek/deepseek-flash\n';
+ for(const [name,value]of Object.entries({model:synthetic,asr,disabled:'TAP_CONTROL_TENCENT_ENABLED=false\n',search,unsafe:search+'MONGODB_URI=mongodb://never-read\n',voice:synthetic+asr+search,environment:search.replace('BEER_SEARCH_PROVIDER=searchpro','BEER_SEARCH_PROVIDER=searchpro-serpapi').replace('deepseek/deepseek-flash','previous-approved-service')+'MONGODB_URI=mongodb://never-copy\nSERPAPI_API_KEY=NEVER_COPY\nNODE_OPTIONS=--never-execute\nBEER_IMAGE_VISION_ENABLED=true\n'}))writeFileSync(files[name],value,{mode:0o600});
+ const sourceBytes=Object.fromEntries(Object.entries(files).map(([name,file])=>[name,readFileSync(file)])),ambient={...process.env};
+ const defaultModel=loadV084ApplicationServices(parseV084Arguments(['start','--approved-model-config',files.model,'--enable-model','--model','deepseek/deepseek-flash']));
+ assert.equal(defaultModel.status.enabled,true);assert.equal(defaultModel.env.SYSTEM_ASSISTANT_MODEL,'deepseek/deepseek-flash');assert.deepEqual(Object.keys(defaultModel.env).sort(),modelEnvKeys);
+ const defaultVoice=loadV084ApplicationServices(parseV084Arguments(['start','--approved-voice-config',files.voice,'--enable-model']));
+ assert.deepEqual(Object.keys(defaultVoice.env).sort(),modelEnvKeys,'A combined approved voice source still grants only the model scope to 3157');
+ for(const name of ['asrConfigured','asrEnabled','searchConfigured','searchEnabled','researchConfigured'])assert.equal(defaultVoice.status[name],false);
+ const disabledModelFile=path.join(privateDirectory,'disabled-model.config');writeFileSync(disabledModelFile,synthetic.replace('SYSTEM_ASSISTANT_ENABLED=true','SYSTEM_ASSISTANT_ENABLED=false'),{mode:0o600});
+ const defaultDisabled=loadV084ApplicationServices(parseV084Arguments(['start','--approved-model-config',disabledModelFile]));assert.equal(defaultDisabled.status.enabled,false);assert.equal(defaultDisabled.env.POSTER_COPY_ENABLED,'false');
+ const defaultEnabled=loadV084ApplicationServices(parseV084Arguments(['start','--approved-model-config',disabledModelFile,'--enable-model']));assert.equal(defaultEnabled.status.enabled,true,'An explicit enable flag only changes the new child configuration');assert(readFileSync(disabledModelFile,'utf8').includes('SYSTEM_ASSISTANT_ENABLED=false'));
+ for(const assignment of ['MONGODB_URI=mongodb://never-read','MONGODB_DB=never-copy','TAP_CONTROL_ASR_SECRET_KEY=NEVER_COPY','TENCENT_SEARCHPRO_API_KEY=NEVER_COPY','OPENAI_API_KEY=NEVER_COPY','NODE_OPTIONS=--never-execute']){
+  const file=path.join(privateDirectory,'extra-'+assignment.split('=')[0]+'.config');writeFileSync(file,synthetic+assignment+'\n',{mode:0o600});
+  assert.throws(()=>loadV084ApplicationServices(parseV084Arguments(['start','--approved-model-config',file,'--enable-model'])),/MODEL_CONFIG_ASSIGNMENT_DENIED/);
+ }
+ const allOptions=parseV084Arguments(['start','--approved-model-config',files.model,'--approved-asr-config',files.asr,'--approved-search-config',files.search,'--enable-model'],'refinement');
+ const all=loadV084ApplicationServices(allOptions,'refinement');
+ assert.equal(all.env.SYSTEM_ASSISTANT_TOKENHUB_API_KEY,'synthetic-private-only');assert.equal(all.env.TAP_CONTROL_ASR_SECRET_KEY,'SYNTHETIC_ASR_KEY');assert.equal(all.env.TAP_CONTROL_ASR_SESSION_TOKEN,undefined);assert.equal(all.env.TENCENT_SEARCHPRO_API_KEY,'SYNTHETIC_SEARCH_KEY');assert.equal(all.env.TENCENT_TOKENHUB_API_KEY,'SYNTHETIC_RESEARCH_KEY');
+ for(const name of ['enabled','asrConfigured','asrEnabled','searchConfigured','searchEnabled','researchConfigured'])assert.equal(all.status[name],true);
+ for(const name of ['MONGODB_URI','MONGODB_DB','NODE_OPTIONS','FEISHU_APPROVAL_APP_SECRET'])assert.equal(all.env[name],undefined);
+ const fullDefaultOptions=parseV084Arguments(['start','--approved-model-config',files.model,'--approved-asr-config',files.asr,'--approved-search-config',files.search,'--enable-model','--model','deepseek/deepseek-flash','--research-model','deepseek/deepseek-flash']);
+ const fullDefault=loadRequiredV084ApplicationServices(fullDefaultOptions);
+ assert.deepEqual(loadedApplicationServices(fullDefault),{model:true,image:true,posterCopy:true,asr:true,search:true,research:true},'The default profile loads every explicitly approved core service with no calls');
+ const savedStart={schema:'taproom-v09-start-options-v1',arguments:applicationServiceArguments(fullDefaultOptions)},restoredStart=parseV084Arguments(savedOperationsArguments(savedStart));
+ assert.equal(restoredStart.modelOverride,'deepseek/deepseek-flash');assert.equal(restoredStart.researchModelOverride,'deepseek/deepseek-flash');
+ assert.deepEqual(loadedApplicationServices(loadRequiredV084ApplicationServices(restoredStart)),loadedApplicationServices(fullDefault),'A saved restart preserves both explicit model choices and all approved scopes');
+ const asrOnly=loadV084ApplicationServices(parseV084Arguments(['start','--approved-asr-config',files.asr],'refinement'),'refinement');assert.equal(asrOnly.status.asrEnabled,true);assert.equal(asrOnly.status.enabled,false);assert.equal(asrOnly.env.SYSTEM_ASSISTANT_TOKENHUB_API_KEY,undefined);assert.equal(asrOnly.env.POSTER_COPY_ENABLED,undefined);
+ const searchOnly=loadV084ApplicationServices(parseV084Arguments(['start','--approved-search-config',files.search],'refinement'),'refinement');assert.equal(searchOnly.status.searchEnabled,true);assert.equal(searchOnly.status.enabled,false);assert.equal(searchOnly.env.TAP_CONTROL_ASR_SECRET_KEY,undefined);
+ const combined=loadV084ApplicationServices(parseV084Arguments(['start','--approved-search-environment',files.environment],'refinement'),'refinement');assert.equal(combined.env.TENCENT_RESEARCH_MODEL,'previous-approved-service','Keep the approved research service ID without falling back to the assistant');assert.equal(combined.env.BEER_SEARCH_PROVIDER,'searchpro');for(const key of ['MONGODB_URI','SERPAPI_API_KEY','NODE_OPTIONS','BEER_IMAGE_VISION_ENABLED'])assert.equal(combined.env[key],undefined);
+ const researchOptions=parseV084Arguments(['start','--research-model','deepseek/deepseek-flash','--approved-search-environment',files.environment],'refinement'),research=loadV084ApplicationServices(researchOptions,'refinement');assert.equal(researchOptions.researchModelOverride,'deepseek/deepseek-flash');assert.equal(research.env.TENCENT_RESEARCH_MODEL,'deepseek/deepseek-flash');assert.equal(research.env.TENCENT_TOKENHUB_API_KEY,combined.env.TENCENT_TOKENHUB_API_KEY,'Explicit model choice never changes the approved research key');assert.equal(research.status.researchModelOverrideInMemory,true);assert.equal(research.status.researchModel,'deepseek/deepseek-flash');assert.equal(research.env.SYSTEM_ASSISTANT_MODEL,undefined,'Research override cannot select an assistant model');
+ for(const args of [['start','--research-model','deepseek/deepseek-flash'],['start','--research-model','unapproved','--approved-search-config','/a'],['start','--research-model','hy3','--research-model','hy3','--approved-search-config','/a'],['status','--research-model','hy3']])assert.throws(()=>parseV084Arguments(args,'refinement'));
+ assert.throws(()=>loadV084ApplicationServices({action:'start',researchModelOverride:'deepseek/deepseek-flash'},'refinement'));
+ assert.throws(()=>loadV084ApplicationServices({...researchOptions,researchModelOverride:'unapproved'},'refinement'));
+ assert.throws(()=>loadV084ApplicationServices({...researchOptions,approvedSearchEnvironment:undefined,approvedSearchConfig:files.search},'refinement',undefined,()=>parseSearchConfiguration('TENCENT_SEARCHPRO_API_KEY=SYNTHETIC_SEARCH_ONLY\n')),/研究Key/);
+ const voiceOnly=loadV084ApplicationServices(parseV084Arguments(['start','--approved-voice-config',files.voice],'refinement'),'refinement');assert.equal(voiceOnly.env.TAP_CONTROL_ASR_SECRET_KEY,undefined);assert.equal(voiceOnly.env.TENCENT_SEARCHPRO_API_KEY,undefined,'Legacy voice option does not implicitly widen previously model-only scope');
+ const disabledAsr=loadV084ApplicationServices({...allOptions,approvedAsrConfig:files.disabled},'refinement');assert.equal(disabledAsr.env.TAP_CONTROL_TENCENT_ENABLED,'false');assert.equal(disabledAsr.env.TAP_CONTROL_ASR_SECRET_ID,undefined);assert.equal(disabledAsr.env.TAP_CONTROL_ASR_SECRET_KEY,undefined);assert.equal(disabledAsr.status.asrEnabled,false);
+ for(const args of [['start','--approved-asr-config','relative'],['start','--approved-search-config','relative'],['start','--approved-search-config','/a/../b'],['start','--approved-search-config','/a','--approved-search-config','/b'],['start','--approved-search-config','/a','--approved-search-environment','/b'],['start','--approved-search-environment','/a','--approved-search-environment','/b'],['status','--approved-search-config','/a'],['status','--approved-search-environment','/a'],['stop','--approved-asr-config','/a'],['prepare','--approved-asr-config','/a']])assert.throws(()=>parseV084Arguments(args,'refinement'));
+ for(const [flag,property,file]of [['--approved-asr-config','approvedAsrConfig',files.asr],['--approved-search-config','approvedSearchConfig',files.search],['--approved-search-environment','approvedSearchEnvironment',files.environment]]){
+  const independent=parseV084Arguments(['start',flag,file]);assert.equal(independent[property],file,'The default profile accepts a new explicitly approved independent scope');
+  const combined=parseV084Arguments(['start','--approved-model-config',files.model,'--enable-model',flag,file]);assert.equal(combined[property],file);assert.equal(combined.approvedModelConfig,files.model);
+  const loaded=loadV084ApplicationServices(combined);
+  assert.equal(loaded.status.enabled,true);
+  if(property==='approvedAsrConfig'){assert.equal(loaded.status.asrEnabled,true);assert.equal(loaded.env.TENCENT_SEARCHPRO_API_KEY,undefined,'ASR approval never grants search access');assert.equal(loaded.env.TENCENT_TOKENHUB_API_KEY,undefined,'ASR approval never grants research access');}
+  else{assert.equal(loaded.status.searchEnabled,true);assert.equal(loaded.status.researchConfigured,true);assert.equal(loaded.env.TAP_CONTROL_ASR_SECRET_KEY,undefined,'Search approval never grants ASR access');}
+ }
+ assert.throws(()=>parseV084Arguments(['start','--approved-model-config',files.model,'--enable-model','--research-model','hy3']));
+ let reads=0;for(const action of ['prepare','status','stop','stop-db'])assert.throws(()=>loadV084ApplicationServices({...allOptions,action},'refinement',()=>{reads++;},()=>{reads++;}));assert.equal(reads,0);
+ assert.throws(()=>loadV084ApplicationServices({...allOptions,approvedSearchConfig:files.unsafe},'refinement'),/SEARCH_CONFIG_ASSIGNMENT_DENIED/);
+ assert.throws(()=>parseSearchConfiguration('BEER_SEARCH_PROVIDER=serpapi\nTENCENT_SEARCHPRO_API_KEY=SYNTHETIC_KEY\n'),/SEARCH_CONFIG_PROVIDER_DENIED/);
+ assert.throws(()=>parseSearchConfiguration('TENCENT_SEARCHPRO_API_KEY=SYNTHETIC_KEY\nTENCENT_SEARCHPRO_API_KEY=OTHER\n'),/SEARCH_CONFIG_DUPLICATE/);
+ assert.throws(()=>parseSearchConfiguration('TENCENT_RESEARCH_MODEL=deepseek/deepseek-flash\n'),/SEARCH_CONFIG_RESEARCH_KEY_REQUIRED/);
+ assert.throws(()=>parseSearchConfiguration('TENCENT_TOKENHUB_API_KEY=SYNTHETIC_KEY\nTENCENT_RESEARCH_MODEL=https://unapproved.example/model\n'),/SEARCH_CONFIG_MODEL_DENIED/);
+ assert.throws(()=>parseSearchEnvironmentConfiguration('MONGODB_URI="multiline\nTENCENT_SEARCHPRO_API_KEY=inside-unrelated-value\n"\n'),/SEARCH_ENVIRONMENT_LITERAL_REQUIRED/);
+ assert.throws(()=>parseSearchEnvironmentConfiguration('TENCENT_SEARCHPRO_API_KEY=$(never-execute)\n'),/SEARCH_CONFIG_LITERAL_REQUIRED/);
+ const linked=path.join(privateDirectory,'linked.config');symlinkSync(files.search,linked);assert.throws(()=>loadV084ApplicationServices({...allOptions,approvedSearchConfig:linked},'refinement'),/SEARCH_CONFIG_PATH_UNSAFE/);
+ chmodSync(files.search,0o644);assert.throws(()=>loadV084ApplicationServices(allOptions,'refinement'),/SEARCH_CONFIG_FILE_UNSAFE/);chmodSync(files.search,0o600);
+ const metadata=JSON.stringify(all.status);for(const value of [files.model,files.asr,files.search,'synthetic-private-only','SYNTHETIC_ASR_ID','SYNTHETIC_ASR_KEY','SYNTHETIC_SEARCH_KEY','SYNTHETIC_RESEARCH_KEY'])assert(!metadata.includes(value));
+ for(const [name,file]of Object.entries(files))assert.deepEqual(readFileSync(file),sourceBytes[name]);assert.deepEqual({...process.env},ambient);
+ console.log('PASS explicit service scopes: default/refinement model/ASR/search opt-ins with independent source boundaries, unchanged disabled sources, no implicit voice widening, rejected foreign keys/database settings, and unchanged environment.');
+}finally{rmSync(privateDirectory,{recursive:true,force:true});}
+const identity=spawnSync(process.execPath,['--import','tsx','tests/v084-development-identity.test.ts'],{cwd:process.cwd(),encoding:'utf8',env:Object.fromEntries(['PATH','HOME','TMPDIR','LANG'].filter(key=>process.env[key]).map(key=>[key,process.env[key]]))});
+assert.equal(identity.status,0,identity.stderr||identity.stdout);process.stdout.write(identity.stdout);

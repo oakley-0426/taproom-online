@@ -1,0 +1,30 @@
+import {supplierOrderQuoteTotal} from '../public/supplier-portal/order-summary.js';
+import {supplierSourceIdentityMatches} from '../lib/supplier-source-identity';
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import {supplierOrderCompletion} from '../lib/supplier-order-completion';
+import {prepareSupplierSubmission} from '../lib/supplier-intake';
+const source:any={supplierId:'s',status:'accepted',items:[{id:'line1',purchaseId:'p1',status:'confirmed'},{id:'line2',purchaseId:'p2',status:'confirmed'}]};
+const logistics:any={items:source.items.map((item:any)=>({id:item.id,confirmed:true,ordered:2,shipped:2,received:2,canceled:0,decisions:[]}))};
+const purchases:any[]=source.items.map((item:any)=>({id:item.purchaseId,supplierId:'s',count:2,purchasePrice:'100',paymentStatus:'paid',paymentRecords:[{id:'payment-'+randomUUID(),amountCents:20000,kind:'payment',occurredAt:'2026-11-09T00:00:00Z',recordedAt:'2026-11-09T00:00:00Z',recordedBy:'synthetic',note:''}]}));
+const statements:any[]=[{_id:'settlement',supplierId:'s',lines:source.items.map((item:any)=>({purchaseId:item.purchaseId,amountCents:20000})),adjustments:[],approvals:[],payments:source.items.map((item:any)=>({amountCents:20000,allocations:[{purchaseId:item.purchaseId,amountCents:20000}],receipt:{status:'confirmed'}}))}];
+assert.equal(supplierOrderCompletion(source,logistics,purchases,statements).status,'completed');
+assert(supplierOrderCompletion(source,{items:[logistics.items[0]]},purchases,statements).pending.includes('物流与实收待核对'));
+assert(supplierOrderCompletion(source,{items:[{...logistics.items[0],received:1},logistics.items[1]]},purchases,statements).pending.includes('待收齐'));
+assert(supplierOrderCompletion(source,logistics,purchases,[]).pending.includes('付款收款记录待核对'));
+assert(supplierOrderCompletion(source,logistics,purchases,[{...statements[0],payments:[statements[0].payments[0],{...statements[0].payments[1],receipt:undefined}]}]).pending.includes('待供应商确认收款'));
+assert(supplierOrderCompletion(source,logistics,purchases,[{...statements[0],payments:[statements[0].payments[0],{...statements[0].payments[1],receipt:{status:'difference'}}]}]).pending.includes('收款差异待解决'));
+assert(supplierOrderCompletion({...source,items:[source.items[0],{...source.items[1],status:'pending'}]},logistics,purchases,statements).pending.includes('待门店确认'));
+assert(supplierOrderCompletion(source,logistics,purchases,[{...statements[0],adjustments:[{amountCents:-100}]}]).pending.includes('退款／抵扣待核对'));
+assert.equal(supplierOrderCompletion({...source,status:'changes_requested'},logistics,purchases,statements).status,'pending');
+assert.equal(supplierOrderCompletion({...source,status:'rejected'},logistics,purchases,statements).label,'已拒绝');
+const fields={supplierName:'s',contactName:'person',contactPhone:'13800000000',beerName:'Synthetic',orderedCount:'1',liters:'20',packageSpec:'steel',quotedPrice:'100'};
+const who:any={name:'s'};assert.throws(()=>prepareSupplierSubmission(who,{submissionConfirmed:false,items:[{fields,materialPermissionConfirmed:false}],documentIds:[],documentNumber:''},'a'),/真实性/);
+assert.equal(prepareSupplierSubmission(who,{submissionConfirmed:true,items:[{fields,materialPermissionConfirmed:false}],documentIds:[],documentNumber:''},'a').content.submissionConfirmed,true);
+console.log('PASS v1.0.0 whole-order completion: all lines, delivery, actual payments, every receipt, discrepancies, refunds and merged consent evidence.');
+
+assert(supplierSourceIdentityMatches({fields:{beerName:'中文名',englishName:'Sample Beer',brewery:' Brewery A ',liters:'20',packageSpec:'钢桶',productVersion:'2026'}},{beerName:'samplebeer',brewery:'BreweryA',liters:'20',packageSpec:'钢桶',productVersion:'2026'}));
+assert.equal(supplierSourceIdentityMatches({fields:{beerName:'相同名',productVersion:'2025'}},{beerName:'相同名',productVersion:'2026'}),false);
+
+assert.equal(supplierOrderQuoteTotal([{status:'confirmed',fields:{orderedCount:'2',quotedPrice:'238.00'}},{status:'pending',fields:{orderedCount:'3',quotedPrice:'100.01'}}]),77603);
+assert.equal(supplierOrderQuoteTotal([{fields:{orderedCount:'2',quotedPrice:''}}]),null);

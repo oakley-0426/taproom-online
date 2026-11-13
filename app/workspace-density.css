@@ -1,0 +1,73 @@
+/* Shared working density: preserve type, touch targets and every business control. */
+body .main { padding:24px 28px; }
+body .pagehead { gap:16px; margin-bottom:18px; }
+body .pagehead .muted { margin-top:6px; }
+body .eyebrow { margin-bottom:6px; }
+body .stats { padding-block:14px; margin-bottom:16px; }
+body .stats strong { margin-top:4px; }
+body .toolbar { gap:10px; margin-bottom:14px; }
+body .form-stack { gap:14px; }
+body .form-grid { gap:12px; }
+body :is(.count-panel,.reports) { padding:18px; }
+body :is(.notice,.error-box,.welcome,.info-box) { margin-bottom:12px; padding:12px 15px; }
+body .history-item { padding-block:12px; }
+body .history-item p { margin-block:8px; }
+body .report-item { padding-block:14px; }
+body .report-actions { margin-bottom:16px; gap:10px; }
+body .stock-row { padding-block:14px; }
+body .board-panel header { padding:16px; }
+body .board-row { padding-block:14px; }
+body .tap-card { min-height:205px; }
+body .card-top { margin-bottom:12px; }
+body .supplier-library-filters { padding:12px; gap:10px; }
+body :is(.supplier-library-browser>header,.beer-library-source-tabs) { margin-bottom:14px; }
+body .main-foot { margin-top:20px; }
+body .team-page { margin-block:24px; padding:24px; }
+body .prep-page { padding:24px 28px 18px; }
+body .prep-card { padding:20px; margin-bottom:16px; }
+body .prep-card-heading { margin-bottom:15px; }
+body .prep-card-actions { margin-top:16px; }
+body .pricing-workflow { gap:18px; }
+body .settlements-page { padding:24px; }
+body .settlement-card { padding:18px; margin-block:14px; }
+body .app-dialog { padding:22px; gap:12px; scroll-padding-bottom:22px; }
+body .app-dialog :is(.form-stack,.form-grid) { min-width:0; }
+body .app-dialog summary { overflow-wrap:anywhere; }
+body .order-payment-panel { margin-top:12px; padding-top:12px; }
+body .order-payment-totals { display:grid; gap:6px; margin-block:10px; }
+body .order-payment-totals>div { display:flex; flex-wrap:wrap; gap:6px 16px; align-items:baseline; padding:9px 12px; background:#f2f2e9; border-radius:8px; }
+body .order-payment-totals b { flex:1 1 180px; overflow-wrap:anywhere; }
+body .order-payment-totals :is(span,strong) { font-variant-numeric:tabular-nums; }
+body .order-payment-columns { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:16px; }
+body :is(.order-payment-evidence,.order-payment-entry) { display:grid; align-content:start; gap:10px; min-width:0; }
+body .order-proof-upload { display:grid; gap:8px; padding:12px; }
+body .order-payment-panel .order-proof-upload-button { width:100%; background:var(--nm-primary,#e7bb48); color:var(--nm-primary-ink,#28251e); border-color:transparent; font-weight:650; min-height:44px; }
+body .order-proof-upload input[hidden] { display:none; }
+body .order-proof-upload span { overflow-wrap:anywhere; }
+body .order-proof-amount { margin:0; padding:10px 12px; justify-content:space-between; gap:8px; }
+body .order-payment-panel .settlement-proof-gallery { gap:10px; }
+body .order-payment-panel .settlement-proof-gallery img { width:140px; height:110px; max-width:100%; }
+body .order-payment-panel details { margin-block:8px; }
+body .order-payment-panel summary { padding-block:8px; min-height:40px; }
+body .order-payment-actions { display:flex; gap:10px; flex-wrap:wrap; }
+body .order-payment-actions>button:first-child { background:var(--nm-primary,#e7bb48); color:var(--nm-primary-ink,#28251e); border-color:transparent; font-weight:650; }
+body .order-payment-confirm-note { color:var(--nm-muted,#5f6659); font-size:13px; }
+body .order-payment-panel .order-payment-history-details { border-top:1px solid var(--nm-line,#ddd6c7); margin-top:12px; padding-top:4px; }
+@media(max-width:1150px) { body .main { padding:22px; } }
+@media(max-width:700px) {
+  body .main { padding:18px 14px; }
+  body .team-page { margin-block:16px; padding:18px 14px; }
+  body .prep-page { padding:18px 13px; }
+  body .prep-card { padding:16px 13px; margin-bottom:14px; }
+  body .settlements-page { padding:14px; }
+  body .settlement-card { padding:14px; }
+  body .pagehead { margin-bottom:16px; }
+  body .stats { padding-block:14px; }
+  body :is(.count-panel,.reports) { padding:14px; }
+  body .app-dialog { padding:18px 14px; }
+  body .order-payment-columns { grid-template-columns:minmax(0,1fr); gap:14px; }
+  body .order-payment-panel :is(button,summary) { min-height:44px; }
+  body .order-payment-panel input:not([type=checkbox]) { font-size:16px!important; }
+  body .order-payment-actions>button { flex:1 1 120px; }
+}
+@media print { body .main { padding:0; } }

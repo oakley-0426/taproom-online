@@ -1,0 +1,21 @@
+[Unit]
+Description=Taproom isolated cloud test
+After=network.target mongod.service
+Requires=mongod.service
+
+[Service]
+Type=simple
+User=ubuntu
+WorkingDirectory=/home/ubuntu/taproom-test
+Environment=NODE_ENV=production
+Environment=PATH=/opt/taproom-node/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/opt/taproom-node/bin/node --env-file=.env.local node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3000
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

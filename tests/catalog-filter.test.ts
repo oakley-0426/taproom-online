@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {matchesCatalogFilters} from '../lib/catalog-filter';
+const row={values:['Active Low','4.9','','4.01','美国','','/api/beer-images/test'],referenceLabels:{'19':'未排枪'}};
+assert.equal(matchesCatalogFilters(row,{0:{mode:'contains',value:'active'},4:{mode:'equals',value:'美国'}}),true);
+assert.equal(matchesCatalogFilters(row,{0:{mode:'contains',value:'active'},4:{mode:'equals',value:'日本'}}),false);
+assert.equal(matchesCatalogFilters(row,{2:{mode:'empty',value:''},6:{mode:'filled',value:''}}),true);
+assert.equal(matchesCatalogFilters(row,{6:{mode:'empty',value:''}}),false);
+assert.equal(matchesCatalogFilters(row,{19:{mode:'equals',value:'未排枪'}}),true);
+assert.equal(matchesCatalogFilters(row,{19:{mode:'empty',value:''}}),false);
+assert.equal(matchesCatalogFilters(row,{3:{mode:'equals',value:'4.0'}}),false);
+assert.equal(matchesCatalogFilters(row,{}),true);
+assert.deepEqual(row.values,['Active Low','4.9','','4.01','美国','','/api/beer-images/test']);
+console.log('PASS: multiple column filters, empty/media cells, exact matching and reference labels.');

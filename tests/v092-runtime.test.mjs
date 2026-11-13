@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {v084RuntimeProfile,matchesV084DatabaseEnvironment} from '../scripts/v084-development-settings.mjs';
+import {v084Environment,parseV084Arguments,loadV084ApplicationServices} from '../scripts/v084-development.mjs';
+const markers=[undefined,'refinement','operations','v091','v091-qa','v092-qa'];
+for(const key of ['port','mongoPort','replicaSet','database','cookieName'])assert.equal(new Set(markers.map(marker=>v084RuntimeProfile(marker).settings[key])).size,markers.length,key+' must be isolated');
+const env=v084Environment({PATH:'/synthetic/bin',MONGODB_URI:'never-inherit',SYSTEM_ASSISTANT_TOKENHUB_API_KEY:'never-copy',NODE_OPTIONS:'never-copy'},{V084_DATABASE_INSTANCE_ID:'synthetic-only',V084_DEVELOPMENT_SERVICE_MODE:'synthetic'},'v092-qa');
+assert(matchesV084DatabaseEnvironment(env));assert.equal(env.SYSTEM_ASSISTANT_TOKENHUB_API_KEY,undefined);assert.equal(env.NODE_OPTIONS,undefined);
+for(const marker of markers.filter(marker=>marker!=='v092-qa'))assert(!matchesV084DatabaseEnvironment({...env,TAPROOM_PREPARATION_PROFILE:marker}));
+assert.throws(()=>parseV084Arguments(['prepare','--restore-backup','/synthetic/previous-db.jsonl'],'v092-qa'));
+let reads=0;for(const action of ['prepare','status','stop','stop-db'])assert.deepEqual(loadV084ApplicationServices({action},'v092-qa',()=>{reads++;throw Error('Unexpected credential read');}).env,{});assert.equal(reads,0);
+console.log('PASS 0.9.2 QA: independent ports/database/cookie/profile, no inherited secrets, no implicit restores or credential reads outside application start.');

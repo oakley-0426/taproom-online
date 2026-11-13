@@ -1,0 +1,50 @@
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import sharp from 'sharp';
+assert(process.env.MONGODB_URI,'Use an explicit isolated loopback replica set');
+process.env.MONGODB_DB='taproom_integrated_supplier_'+randomUUID().replaceAll('-','');
+const {getDb,getClient,createIndexes}=await import('../scripts/mongo.mjs');
+const employee=await import('../lib/auth'),supplier=await import('../lib/supplier-auth');
+const {supplierUpload,supplierSubmit,supplierOwnSubmissions}=await import('../lib/supplier-intake');
+const {saveSupplierLibrary,listSupplierLibrary}=await import('../lib/supplier-library');
+const {readSupplierCatalog}=await import('../lib/supplier-catalog');
+const {readCatalogImage}=await import('../lib/supplier-catalog-image');
+const {normalizeSupplierFields,validateSupplierOrderFields}=await import('../lib/supplier-intake-contract.mjs');
+const db=await getDb(),client=await getClient(),base='http://localhost:3000';
+const req=(path:string,cookie:string,body?:unknown,key=randomUUID())=>new Request(base+path,{method:body===undefined?'GET':'POST',headers:{Origin:base,Cookie:cookie,'Content-Type':'application/json','Idempotency-Key':key},...(body===undefined?{}:{body:JSON.stringify(body)})});
+async function json(response:Response,status=200){assert.equal(response.status,status,await response.clone().text());return response.json();}
+try{
+ await createIndexes(db);
+ await db.collection('store_meta').insertOne({_id:'main' as any,owner:'owner',revision:0,businessDay:'2026-11-06',closedDays:[],nextKeg:1});
+ await db.collection('users').insertOne({_id:'owner' as any,username:'synthetic-owner',role:'admin',passwordHash:employee.passwordHash('Synthetic-Only123')});
+ const owner=employee.cookieName+'='+await employee.createSession('owner');const cookies:Record<string,string>={};
+ for(const id of ['a','b']){await db.collection('suppliers').insertOne({_id:id as any,name:id,status:'active',version:1,beerIds:[]});await db.collection('supplier_accounts').insertOne({_id:id as any,supplierId:id,realm:'supplier',supplierRole:'admin',passwordHash:supplier.hashSupplierPassword('Synthetic-Only123'),passwordVersion:1,version:1,mustChangePassword:false,disabled:false});cookies[id]=supplier.supplierCookieName+'='+await supplier.createSupplierSession(db,id,1);}
+ const image=await sharp({create:{width:20,height:20,channels:3,background:'#f2aa22'}}).png().toBuffer();
+ const body={kind:'product-image',name:'核对酒标.png',type:'image/png',dataBase64:image.toString('base64')};
+ const file=(await json(await supplierUpload(req('/uploads',cookies.a,body)))).file;
+ assert.equal((await json(await supplierUpload(req('/uploads',cookies.a,body)))).file.id,file.id,'image recovery uses content identity');
+ const attachment=Object.fromEntries(['id','name','type','size'].map(key=>[key,file[key]]));
+ const fields=normalizeSupplierFields({supplierName:'a',beerName:'已保存但背景缺项',liters:'20',packageSpec:'钢桶',attachments:[attachment]});
+ const sourceImage={attachmentId:file.id,sourceImageId:'source-image-original',sourceHash:'c'.repeat(64),sheet:'合成来源表',row:7},saveKey=randomUUID(),sourceBody={fields,sourceImages:[sourceImage]};
+ const saved=(await json(await saveSupplierLibrary(req('/library',cookies.a,sourceBody,saveKey)))).item;assert.deepEqual(saved.sourceImages,[{...sourceImage,confirmation:'user-reviewed'}]);assert.equal((await json(await saveSupplierLibrary(req('/library',cookies.a,sourceBody,saveKey)))).item.version,saved.version);
+ const catalog=await json(await readSupplierCatalog(req('/api/supplier-catalog?supplierId=a',owner)));assert.equal(catalog.items[0].images[0].id,file.id);
+ assert.equal((await readCatalogImage(req('/image',owner),saved.id,file.id)).status,200);assert.equal((await readCatalogImage(req('/image',cookies.b),saved.id,file.id)).status,401);
+ await json(await saveSupplierLibrary(req('/library',cookies.b,{fields:{...fields,supplierName:'b'}})),409);
+ const orderFields={...fields,quotedPrice:'100.50',orderedCount:'2'};assert(validateSupplierOrderFields(orderFields).ok);
+ const order={items:[{libraryId:saved.id,libraryVersion:saved.version,fields:orderFields,materialPermissionConfirmed:true}],documentIds:[],documentNumber:'SPARSE-LIBRARY'};
+ const key=randomUUID(),sent=await json(await supplierSubmit(req('/intake',cookies.a,order,key)));assert.equal((await json(await supplierSubmit(req('/intake',cookies.a,order,key)))).receipt.receiptId,sent.receipt.receiptId);
+ await json(await supplierSubmit(req('/intake',cookies.a,{...order,items:[{...order.items[0],fields:{...orderFields,orderedCount:''}}]})),400);
+ await json(await supplierSubmit(req('/intake',cookies.a,{...order,items:[{...order.items[0],libraryVersion:0}]})),409);
+ await db.collection('beers').insertOne({_id:'linked' as any,id:'linked',name:'门店刚更新的酒名',brewery:'共享品牌',catalog:{'2':'门店最新介绍'},abv:5,style:'IPA',origin:'中国'});
+ await db.collection('supplier_library').updateOne({_id:saved.id},{$set:{beerId:'linked'}});
+ const library=await json(await listSupplierLibrary(req('/library',cookies.a)));assert.equal(library.items[0].sharedMaster.name,'门店刚更新的酒名');assert.equal(library.items[0].fields.beerName,fields.beerName,'supplier original fields remain independent');
+ await db.collection('purchases').insertOne({_id:'direct' as any,id:'direct',beerId:'linked',supplierId:'a',supplierName:'a',count:2,liters:20,purchasePrice:'100.50',paymentStatus:'unpaid',settlementTerms:'cash',logistics:'transit',receiptIds:[],updatedAt:new Date().toISOString(),orderRef:{id:'direct-order',number:'STORE-001'}});
+ const history=await json(await supplierOwnSubmissions(req('/intake',cookies.a))),direct=history.submissions.find((row:any)=>row.source==='store');assert(direct);assert.equal(direct.receiptId,'store-order-direct-order');assert.equal(direct.payment.totalCents,20100);assert.equal(direct.payment.status,'unpaid');assert.equal(direct.logistics.items[0].canShip,true);
+ assert.equal((await json(await supplierOwnSubmissions(req('/intake',cookies.b)))).submissions.length,0);assert.equal(await db.collection('kegs').countDocuments(),0);
+ assert.equal(await db.collection('supplier_intake_files').countDocuments(),1);assert.equal(await db.collection('supplier_intake_submissions').countDocuments(),1);
+ const metadataOnly=await json(await saveSupplierLibrary(req('/library',cookies.a,{id:saved.id,version:saved.version,fields:{...fields,description:'来源图仍保留'}})));assert.deepEqual(metadataOnly.item.sourceImages,saved.sourceImages,'ordinary edits retain origin evidence for existing authorized attachments');
+ for(const source of [{...sourceImage,attachmentId:'supplier-file-'+'d'.repeat(64)},{...sourceImage,sourceHash:'not-a-file-hash'},{...sourceImage,downloadUrl:'https://untrusted.invalid/private'}])await json(await saveSupplierLibrary(req('/library',cookies.a,{id:saved.id,version:metadataOnly.item.version,fields,sourceImages:[source]})),source.attachmentId!==file.id?409:400);
+ const after=await json(await listSupplierLibrary(req('/library',cookies.a)));assert.deepEqual(after.items.find((item:any)=>item.id===saved.id).sourceImages,saved.sourceImages,'origin metadata survives a separate read');
+ const removed=(await json(await saveSupplierLibrary(req('/library',cookies.a,{id:saved.id,version:metadataOnly.item.version,fields:{...fields,attachments:[]}})))).item;assert.deepEqual(removed.sourceImages,[],'removing an attachment also removes its current origin association, without deleting the archived file');
+ console.log('PASS integrated supplier: archived image, permission isolation, sparse referenced order, retry/stale version, shared master and direct store-order projection');
+}finally{await db.dropDatabase();await client.close();}

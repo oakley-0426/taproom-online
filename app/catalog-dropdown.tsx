@@ -1,0 +1,5 @@
+"use client";
+export default function CatalogDropdown({label,value,options,disabled,onChange,onAdd,placeholder,addLabel}:{label:string;value:string;options:{value:string;label:string;disabled?:boolean}[];disabled:boolean;onChange:(value:string)=>void;onAdd:()=>void;placeholder?:string;addLabel?:string}){
+ let addValue='__catalog_add_option__';while(options.some(o=>o.value===addValue)||value===addValue)addValue+='_' ;
+ return <div className="catalog-dropdown"><select aria-label={label} value={value} disabled={disabled} onChange={e=>e.target.value===addValue?onAdd():onChange(e.target.value)}><option value="">{placeholder||`选择${label}`}</option>{value&&!options.some(o=>o.value===value)&&<option value={value}>{value}（现有值）</option>}{options.map(o=><option key={o.value} value={o.value} disabled={o.disabled}>{o.label}</option>)}<option value={addValue}>＋ {addLabel||`新增${label}选项`}…</option></select><button type="button" disabled={disabled} onClick={onAdd} aria-label={addLabel||`新增${label}选项`}>＋ {addLabel||'新增'}</button></div>;
+}

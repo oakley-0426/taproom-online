@@ -1,0 +1,115 @@
+{
+  "photos": [
+    {
+      "source": "微信图片_20261029205803_399_80.jpg",
+      "asset": "window.webp",
+      "original_size": [
+        2682,
+        4023
+      ],
+      "web_size": [
+        1400,
+        2100
+      ]
+    },
+    {
+      "source": "微信图片_20261029205803_400_80.jpg",
+      "asset": "tap-wall.webp",
+      "original_size": [
+        4032,
+        2268
+      ],
+      "web_size": [
+        2200,
+        1238
+      ]
+    },
+    {
+      "source": "微信图片_20261029205803_401_80.jpg",
+      "asset": "guitar.webp",
+      "original_size": [
+        1888,
+        3357
+      ],
+      "web_size": [
+        1400,
+        2489
+      ]
+    },
+    {
+      "source": "微信图片_20261029205803_402_80.jpg",
+      "asset": "pour.webp",
+      "original_size": [
+        6240,
+        3512
+      ],
+      "web_size": [
+        2400,
+        1351
+      ]
+    },
+    {
+      "source": "微信图片_20261029210823_414_80.jpg",
+      "asset": "art-wall.webp",
+      "original_size": [
+        2273,
+        1279
+      ],
+      "web_size": [
+        1900,
+        1069
+      ]
+    },
+    {
+      "source": "微信图片_20261029210824_415_80.jpg",
+      "asset": "exterior.webp",
+      "original_size": [
+        2276,
+        1279
+      ],
+      "web_size": [
+        2200,
+        1236
+      ]
+    },
+    {
+      "source": "微信图片_20261029211028_417_80.jpg",
+      "asset": "lion.webp",
+      "original_size": [
+        1280,
+        1280
+      ],
+      "web_size": [
+        1280,
+        1280
+      ]
+    },
+    {
+      "source": "微信图片_20261029211028_418_80.jpg",
+      "asset": "blackboards.webp",
+      "original_size": [
+        1280,
+        1280
+      ],
+      "web_size": [
+        1280,
+        1280
+      ]
+    },
+    {
+      "source": "微信图片_20261029211029_419_80.jpg",
+      "asset": "guitar-detail.webp",
+      "original_size": [
+        1280,
+        1280
+      ],
+      "web_size": [
+        1280,
+        1280
+      ]
+    }
+  ],
+  "logo_source": "brand-entry-logo.png; original artwork, white canvas trimmed for display",
+  "logo_sha256": "94b44b7195741369502aab6dc7d40a531e641eddbb9adc26f935b8452849a143",
+  "reference_candidate": "204d179807fa2c1b3e72d4109cea576c9361542f"
+}

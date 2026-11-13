@@ -1,0 +1,18 @@
+.booking-definition-panel{
+  margin-block: 12px;
+  padding: 12px 16px;
+  scroll-margin-block-start: 5rem;
+  border: 1px solid var(--line,#dedbd4);
+  border-radius: 12px;
+  background: var(--panel,#fff);
+  overflow-wrap: anywhere;
+}
+.booking-definition-heading{display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap}
+.booking-definition-heading h3,.booking-definition-result h4{margin:0}
+.booking-definition-link{color:var(--accent,#705136);text-decoration:underline;text-underline-offset:.2em;display:inline-flex;align-items:center;min-height:40px}
+.booking-definition-result dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));gap:10px}
+.booking-definition-result dl div{min-width:0}
+.booking-definition-result dt,.booking-definition-result li span{color:var(--muted-foreground,#615e57);font-size:.875rem}
+.booking-definition-result dd{margin:2px 0}
+.booking-definition-result ul{list-style:none;padding:0;margin:6px 0 0}
+.booking-definition-result li{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:2px 12px;padding-block:5px;border-top:1px solid var(--line,#dedbd4)}

@@ -1,0 +1,63 @@
+/* Auth and account pages share workspace surfaces, controls and spacing. */
+.auth-main { width: min(980px, calc(100% - 64px)); margin: 64px auto; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 420px); gap: 64px; align-items: center; }
+.auth-main > * { min-width: 0; }
+.auth-intro h1 { font-size: clamp(30px, 3vw, 40px); margin: 20px 0; line-height: 1.4; }
+.auth-intro > p { font-size: 14px; color: var(--muted); line-height: 1.9; margin: 0; }
+.auth-intro > p strong { display: block; color: #555c50; font-weight: 600; overflow-wrap: anywhere; }
+.auth-intro-note { display: flex; align-items: flex-start; gap: 6px; margin-top: 26px; color: #67725e; font-size: 12px; line-height: 1.8; }
+.auth-intro-note .small-dot { margin-top: 8px; }
+.auth-card { padding: 30px; border: 1px solid var(--line); border-radius: var(--nm-radius); background: var(--nm-surface); box-shadow: var(--nm-shadow); }
+.auth-card h2 { font-size: 25px; font-weight: 650; line-height: 1.4; margin: 8px 0 12px; }
+.auth-description { font-size: 13px; line-height: 1.8; color: var(--muted); margin: 0 0 24px; }
+.auth-card .field { margin-top: 20px; }
+.auth-card .primary-button { margin-top: 26px; }
+.password-control { display: block; position: relative; }
+.password-control input { padding-right: 64px !important; }
+.password-toggle { position: absolute; right: 3px; top: 1px; min-width: 52px; min-height: 44px; padding: 8px; border-radius: 8px; color: #586447; font-size: 12px; }
+.auth-contact { border-top: 1px solid var(--line); margin-top: 26px; padding-top: 20px; color: var(--muted); font-size: 12px; line-height: 1.8; }
+.auth-contact strong { color: #555c50; font-size: 13px; font-weight: 600; }
+.auth-contact p { margin: 7px 0 0; }
+.auth-boundary { font-size: 12px; line-height: 1.8; color: var(--muted); margin: 22px 0 0; }
+.auth-error { padding: 13px 16px; border: 1px solid #ebcfc0; border-radius: 12px; background: #fff0e9; color: #964a33; font-size: 13px; line-height: 1.8; margin-top: 18px; overflow-wrap: anywhere; }
+.auth-footer { text-align: center; color: var(--muted); font-size: 10px; letter-spacing: .04em; padding: 24px 20px 32px; }
+.auth-footer > span { margin-inline: 9px; }
+.auth-account-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 16px; }
+/* The account navigation is a real sibling column of the main content. */
+.portal-account .portal-layout > .account-main { width: 100%; max-width: 1250px; margin: 0; padding: 36px; align-items: start; grid-template-columns: minmax(180px, .8fr) minmax(0, 480px); gap: 40px; }
+.portal-account .auth-intro h1 { font-size: 29px; margin-block: 10px 18px; }
+.portal-account .auth-intro .eyebrow { display: block; font-size: 10px; line-height: 1.8; }
+.portal-account .auth-intro .eyebrow-line { display: none; }
+.portal-account .auth-footer { margin-left: var(--supplier-nav-width); }
+.supplier-login .site-header { min-height: 88px; }
+.supplier-login .auth-intro h1 > span { color: #94651c; }
+@media (hover: hover) and (pointer: fine) { .password-toggle:hover { background: #efede6; color: var(--ink); } }
+@media (max-width: 1100px) {
+  .auth-main { gap: 40px; }
+  .portal-account .portal-layout > .account-main { padding: 30px 24px; grid-template-columns: minmax(0, 1fr); gap: 26px; }
+  .portal-account .auth-intro-note { margin-top: 14px; }
+  .portal-account .auth-card { width: min(100%, 560px); }
+}
+@media (max-width: 780px) {
+  .auth-main { width: min(480px, calc(100% - 32px)); display: block; margin: 30px auto 20px; }
+  .auth-intro { margin-bottom: 26px; }
+  .auth-intro h1 { font-size: 30px; margin-block: 16px; }
+  .auth-intro h1 br { display: none; }
+  .auth-intro-note { margin-top: 16px; }
+  .auth-card { padding: 26px 22px; border-radius: 14px; }
+  .auth-card h2 { font-size: 24px; }
+  .auth-card input { font-size: 16px; }
+  .auth-description { margin-bottom: 22px; }
+  .auth-footer { padding: 24px 16px; }
+  .portal-account .portal-layout > .account-main { width: 100%; margin: 0; display: block; padding: 26px 16px 30px; }
+  .portal-account .auth-intro h1 { font-size: 27px; }
+  .portal-account .auth-card { width: 100%; max-width: none; }
+  .portal-account .auth-footer { margin-left: 0; }
+  .portal-account .portal-nav { display: flex; flex-direction: row; gap: 6px; max-height: none; overflow-x: auto; padding: 10px 12px; overscroll-behavior-inline: contain; }
+  .portal-account .portal-nav :is(a, button) { width: auto; flex: 0 0 auto; min-height: 44px; white-space: nowrap; font-size: 12px; padding: 10px 12px; }
+  .portal-account .portal-nav > a[href*="?view="] { display: none; }
+  .portal-account .portal-nav .nav-caption, .portal-account .nav-footnote { display: none; }
+  .portal-account .portal-nav :is(a, button) > span { white-space: nowrap; }
+  .supplier-login .site-header { padding-block: 16px; min-height: 80px; }
+  .supplier-login .brand-caption { font-size: 13px; }
+  .supplier-login .brand-caption small { font-size: 9px; }
+}

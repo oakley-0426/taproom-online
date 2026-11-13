@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {assistantActionScopes,assistantConflictsWithUnknown} from '../lib/assistant-workflow';
+const a={tool:'save_pricing_plan',lifecycle:{purchaseId:'order-a-line-1',action:'save-pricing'}};
+const same={...a},otherLine={...a,lifecycle:{...a.lifecycle,purchaseId:'order-a-line-2'}},otherOrder={...a,lifecycle:{...a.lifecycle,purchaseId:'order-b-line-1'}},otherAction={...a,lifecycle:{...a.lifecycle,action:'confirm-beer'}};
+assert(assistantConflictsWithUnknown(same,[a]));assert(!assistantConflictsWithUnknown(otherLine,[a]));assert(!assistantConflictsWithUnknown(otherOrder,[a]));assert(!assistantConflictsWithUnknown(otherAction,[a]));
+const receipt={tool:'receive',receiptReview:{purchaseId:'order-a-line-1'}};
+assert(assistantConflictsWithUnknown({...receipt,tool:'purchase_receive'},[receipt]));
+const batch={tool:'plan_operations',actions:[{tool:'mount',target:{kegId:'K-000001'}},{tool:'finish',target:{kegId:'K-000002'}}]};
+assert(assistantConflictsWithUnknown({tool:'mount',target:{kegId:'K-000001'}},[batch]));
+assert(!assistantConflictsWithUnknown({tool:'mount',target:{kegId:'K-000003'}},[batch]));assert.equal(assistantActionScopes(batch).length,2);
+assert(assistantConflictsWithUnknown({tool:'mount_keg',target:{kegId:'K-000001'}},[batch]));
+assert(assistantConflictsWithUnknown({tool:'receive_purchase',command:{type:'purchaseReceive',payload:{purchaseId:'order-a-line-1',count:2}}},[receipt]));
+console.log('PASS: uncertain actions block another confirmation for the same purchase/action or physical object, while other order lines remain available.');

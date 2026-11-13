@@ -1,0 +1,37 @@
+import assert from 'node:assert/strict';
+import {posterBeerOptions,posterBeerContent,posterLabelUrl,posterSelectionKey} from '../lib/poster-beers';
+import type {Beer} from '../lib/domain';
+import type {CatalogRow} from '../lib/catalog';
+import type {PosterTemplate} from '../lib/poster-renderer';
+const label='/api/beer-images/12345678-1234-1234-1234-123456789abc';
+const beer:Beer={id:'fixed-normal',name:'正常人',brewery:'顽啤猴',style:'金色艾尔',origin:'中国',abv:'4.9',tags:['偏甜'],catalog:{'3':'3.95','5':'Normal People','6':label,'7':'/api/beer-images/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','2':'原有海报标示 IBU25。'}};
+const values=Array(30).fill('');Object.assign(values,{0:'Active Low',1:'4.9',2:'草本香气，蕨类与百里香。',3:'4.01',4:'美国',5:'Active Low',6:label,7:'/api/beer-images/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'});
+const row:CatalogRow={id:'research',version:1,values,status:'网页研究 · 待人工核对'};
+const template:PosterTemplate={id:'test',name:'test',group:'test',background:'',thumbnail:'',fields:['title','english','brewery','rating','attributes','headline','taste','tagline'].map(key=>({key,label:key,x:0,y:0,width:100,height:100,font:'PosterSans',color:key==='rating'?'#ffffff':'#000000',align:'left'}))};
+const before=JSON.stringify({beer,row});
+const options=posterBeerOptions([beer],[row]);assert.equal(options.length,2);assert.equal(options[0].status,row.status);assert.equal(options[0].brewery,'');assert.equal(options[0].style,'');assert.equal(options[0].artwork,label);
+const researched=posterBeerContent(options[0],template);assert.equal(researched.edits.title.text,'Active Low');assert.equal(researched.edits.english.text,'Active Low');assert.equal(researched.edits.rating.text,'4.01');assert.equal(researched.edits.headline.text,'');assert.equal(researched.edits.attributes.text,'美国  ABV: 4.9%  IBU: N/A');assert.equal(researched.edits.tagline.text,'');assert.equal(researched.edits.taste.text,'');assert.equal(researched.edits.brewery1.text,'');
+assert.equal(posterBeerContent({...options[0],rating:'4.007'},template).edits.rating.text,'4.007');
+const master=posterBeerContent(options[1],template);assert.equal(master.edits.title.text,'正常人\n金色艾尔');assert.equal(master.edits.attributes.text,'中国  ABV: 4.9%  IBU: 25');assert.equal(master.edits.taste.text,'');assert.equal(master.edits.rating.color,'#ffffff');
+const linked={...row,id:'linked',beerId:beer.id,values:[...values]};linked.values[0]='正常人';assert.equal(posterBeerOptions([beer],[linked]).length,1);
+const duplicates=posterBeerOptions([beer],[linked,{...linked,id:'linked-again'}, {...row,id:'same-name-unlinked',values:[...linked.values]}]);
+assert.equal(duplicates.length,2);assert.equal(duplicates[0].id,'beer:'+beer.id);assert.equal(duplicates[0].masterId,beer.id);assert.equal(duplicates[0].status,'共享酒款资料 · 关联工作表 2 行');assert.equal(duplicates[1].id,'row:same-name-unlinked');assert.equal(duplicates[1].masterId,undefined,'Equal names do not merge unlinked records');
+const broken=posterBeerOptions([], [{...linked,beerId:'deleted-master'}]);assert.equal(broken[0].masterId,undefined);assert.match(broken[0].status,/关联已失效/);
+const detailed=posterBeerOptions([{...beer,styleLabel:'淡色金色艾尔',originLabel:'成都'}],[])[0];assert.equal(detailed.style,'淡色金色艾尔');assert.equal(detailed.origin,'成都');
+const older={...linked,id:'a-first-source',values:linked.values.map((v,i)=>i===5?'First saved source':v)},newer={...linked,id:'z-other-source',values:linked.values.map((v,i)=>i===5?'Other saved source':v)};
+assert.equal(posterBeerOptions([beer],[newer,older])[0].english,'First saved source');assert.equal(posterBeerOptions([beer],[older,newer])[0].english,'First saved source');
+assert.equal(posterSelectionKey({id:'row:'+linked.id},[linked]),'beer:'+beer.id,'Old row-based drafts still select the merged beer option');
+assert.equal(posterSelectionKey({id:'row:'+row.id},[row]),'row:'+row.id);assert.equal(posterSelectionKey({id:'row:deleted',masterId:beer.id},[]),'beer:'+beer.id);
+const missing=posterBeerContent({...options[0],abv:'',rating:'5.2',english:'',description:'',artwork:''},template);assert.equal(missing.edits.rating.text,'N/A');assert.equal(missing.edits.english.text,'');assert.equal(missing.edits.headline.text,'');assert.equal(missing.artwork,'');assert(missing.missing.includes('酒精度'));
+for(const text of ['IBU35 或 IBU40','IBU35，版本冲突待核对'])assert(posterBeerContent({...options[0],description:text},template).edits.attributes.text.endsWith('IBU: N/A'));
+assert(posterBeerContent({...options[0],abv:'0',description:'官方 IBU 35。'},template).edits.attributes.text.includes('ABV: 0%  IBU: 35'));
+assert.equal(posterLabelUrl('https://example.com/label.jpg'),'');assert.equal(posterLabelUrl('/api/beer-images/../../api/auth'),'');
+const noLabel=posterBeerOptions([{...beer,catalog:{'6':'','7':label},imageUrl:label}],[])[0];assert.equal(noLabel.artwork,'');
+const long=posterBeerContent({...options[0],description:'字'.repeat(900)},template);assert.equal(long.edits.headline.text,'');assert(!long.shortened.includes('headline'));
+assert.equal(JSON.stringify({beer,row}),before);
+console.log('PASS: poster choices include unlinked research, linked deduplication, exact saved metadata/label routing, missing-field clearing, explicit IBU conflict checks and no source changes.');
+
+import './poster-copy.test';
+import './poster-psd.test';
+
+import './poster-typography.test';

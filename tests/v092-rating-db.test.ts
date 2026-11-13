@@ -1,0 +1,38 @@
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+const uri=process.env.MONGODB_URI;
+assert(uri&&['127.0.0.1','localhost','[::1]'].includes(new URL(uri).hostname),'Rating API regression requires an explicit isolated loopback replica set');
+process.env.MONGODB_DB='taproom_v092_rating_'+randomUUID().replaceAll('-','');
+const {getDb,getClient,createIndexes}=await import('../scripts/mongo.mjs');
+const db=await getDb();await createIndexes(db);
+const auth=await import('../app/api/auth/route'),store=await import('../app/api/store/route');
+const drafts=await import('../lib/preparation-drafts');
+const {readStore}=await import('../db/store');
+const {preparationBeerForm,preparationBeerSave}=await import('../lib/preparation-beer');
+const {preparationRatingIdentity,preparationRatingReference}=await import('../lib/preparation-beer-search');
+const base='http://127.0.0.1:3000';let cookie='';
+const request=(path:string,payload?:unknown,id=randomUUID())=>new Request(base+path,{method:payload===undefined?'GET':'POST',headers:{Origin:base,Cookie:cookie,'Content-Type':'application/json','Idempotency-Key':id},...(payload===undefined?{}:{body:JSON.stringify(payload)})});
+try{
+ const setup=await auth.POST(request('/api/auth',{action:'setup',username:'synthetic-rating-admin',password:randomUUID()+'A1'}));assert.equal(setup.status,200);cookie=setup.headers.get('set-cookie')!.split(';')[0];
+ const initial=await readStore('admin'),beer=initial.state.beers[0],key='synthetic-rating:'+randomUUID();
+ const sourceUrl='https://untappd.com/b/synthetic-bright-day-2026/123';
+ const identity=preparationBeerForm(beer);
+ const adoption={ratingIdentity:preparationRatingIdentity(identity),field:'rating',value:'4.126',ratingCount:80,sourceUrl,sourceLabel:'Untappd',referenceId:'online',referenceName:'Bright Day 2026',referenceBrewery:'Synthetic Brewery',quote:'Untappd aggregateRating: ratingValue=4.126, bestRating=5, reviewCount=80',adoptedAt:'2026-10-26T00:00:00.000Z',manualReview:false};
+ const forms={...preparationBeerForm(beer),abv:'5.2',rating:'4.126',beerInfoAdoptions:JSON.stringify([adoption])};
+ const draftBody={key,expectedVersion:0,payload:{activeStage:'information',beerId:beer.id,forms}};
+ const draftId=randomUUID(),savedDraft=await drafts.POST(request('/api/preparation/drafts',draftBody,draftId));assert.equal(savedDraft.status,200,await savedDraft.clone().text());
+ const replay=await drafts.POST(request('/api/preparation/drafts',draftBody,draftId));assert.equal(replay.status,200);
+ const reopened=await drafts.GET(request('/api/preparation/drafts?key='+encodeURIComponent(key)));assert.equal(reopened.status,200);const restored=(await reopened.json()).draft;
+ assert.equal(preparationRatingReference({...restored.payload.forms,brewery:'Different Brewery'}),undefined,'Identity changes invalidate current reference without deleting historical draft provenance');
+ assert.equal(preparationRatingReference({...restored.payload.forms,description:'Only description changed'})?.ratingCount,80);
+ assert.equal(restored.payload.forms.rating,'4.126');assert.equal(preparationRatingReference(restored.payload.forms)?.ratingCount,80);assert.equal(preparationRatingReference(restored.payload.forms)?.sourceUrl,sourceUrl);
+ const before=await readStore('admin');assert.equal(before.revision,initial.revision,'Saving a rating draft does not modify shared beer or stock');
+ const body={type:'beerSave',revision:before.revision,payload:preparationBeerSave(beer,restored.payload.forms)},saveId=randomUUID();
+ const save=await store.POST(request('/api/store',body,saveId));assert.equal(save.status,200,await save.clone().text());assert.equal((await store.POST(request('/api/store',body,saveId))).status,200);
+ const after=await readStore('admin'),shared=after.state.beers.find(item=>item.id===beer.id)!;
+ assert.equal(shared.catalog?.['3'],'4.126');assert.equal(preparationBeerForm(shared).rating,'4.126');assert.equal(shared.id,beer.id);assert.deepEqual(after.state.kegs,initial.state.kegs);assert.deepEqual(after.state.purchases,initial.state.purchases);assert.deepEqual(after.state.sessions,initial.state.sessions);
+ const malformed=await drafts.POST(request('/api/preparation/drafts',{...draftBody,expectedVersion:restored.version,payload:{...draftBody.payload,forms:{...forms,beerInfoAdoptions:JSON.stringify([{...adoption,ratingCount:0}])}}}));assert.equal(malformed.status,400);
+ const again=(await (await drafts.GET(request('/api/preparation/drafts?key='+encodeURIComponent(key)))).json()).draft;assert.equal(again.version,restored.version);assert.equal(preparationRatingReference(again.payload.forms)?.ratingCount,80,'Rejected metadata keeps the prior draft intact');
+ const unauth=request('/api/store',{...body,revision:after.revision});unauth.headers.delete('Cookie');assert.equal((await store.POST(unauth)).status,401);
+ console.log('PASS: isolated random-database rating/count/source draft CAS/replay, shared score save/reopen, failed metadata recovery, authorization and unchanged inventory/order/session state.');
+}finally{await db.dropDatabase();await (await getClient()).close();}

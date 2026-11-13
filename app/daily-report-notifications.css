@@ -1,0 +1,8 @@
+.report-notify{display:grid;gap:.8rem}
+.report-notify-heading,.report-notify-buttons,.report-notify .report-notify-toggle{display:flex;align-items:center;gap:.65rem;flex-wrap:wrap}
+.report-notify-heading{justify-content:space-between}
+.report-notify-heading h3,.report-notify-heading p,.report-notify form p{margin:0}
+.report-notify .form-stack{max-width:38rem}
+.report-notify select,.report-notify input:not([type=checkbox]){max-width:100%;width:100%;min-width:0}
+.report-notify li{margin:.5rem 0;overflow-wrap:anywhere}
+.report-notify summary{cursor:pointer}

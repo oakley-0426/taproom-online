@@ -1,0 +1,6 @@
+/** Only trusted component configuration chooses API routes; identities are verified by each server realm. */
+export type FeedbackTransport={url:(path:string)=>string;pages:Record<string,string>};
+export const feedbackPageLabels:Record<string,string>={'system-management':'系统管理',taps:'酒头',boards:'黑板',stock:'库存',count:'周盘点',reports:'营业日报',suppliers:'供应商',beers:'酒款资料库',catalog:'酒款资料工作表',posters:'海报设计',feedback:'问题反馈',account:'我的账号',team:'员工与权限','tap-control':'语音助手',procurement:'采购与到货',pricing:'酒价计算',orders:'订购单',preparation:'酒款准备'};
+export const internalFeedbackTransport:FeedbackTransport={url:path=>path,pages:feedbackPageLabels};
+export const supplierFeedbackPages:Record<string,string>={'/supplier?view=home':'供应商 · 创建订单','/supplier?view=create':'供应商 · 订单录入','/supplier?view=history':'供应商 · 订单管理与发货','/supplier?view=library':'供应商 · 酒款资料库','/supplier?view=demands':'供应商 · 门店采购需求','/supplier?view=statement':'供应商 · 月供酒账单','/supplier?view=members':'供应商 · 成员管理','/supplier?view=profile':'供应商 · 个人头像','/supplier?view=logo':'供应商 · 企业标识','/supplier?view=import':'供应商 · Excel资料核对','/supplier/account':'供应商 · 账号安全'};
+export const supplierFeedbackTransport:FeedbackTransport={url:path=>path.replace(/^\/api\/feedback(?=\/|$)/,'/api/supplier/feedback'),pages:supplierFeedbackPages};
