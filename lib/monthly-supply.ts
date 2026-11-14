@@ -223,6 +223,19 @@ function kegHistory(keg:Keg, beer:Beer|undefined, sessions:Session[], events:Eve
   return {row,inMonth,bound:clip(bound,start,cutoff),paused:clip(pauses,start,cutoff),first,finishedAt,
     included:occupiedThisPeriod||atEnd||finished||status==='临时下枪'||(issues.size>0&&timed.some(e=>e.day?.slice(0,7)===month))};
 }
+/** The same pause/resume projection used by the monthly report, across the keg's full history. */
+export function salesSupplyHistory(state:Source, now:number) {
+  const beers = new Map(state.beers.map(beer => [beer.id, beer]));
+  const sessions = bucket(state.sessions, session => session.kegId);
+  const events = bucket(state.events.filter(event => event.kegId), event => event.kegId!);
+  const period = {month:dayOf(new Date(now).toISOString()).slice(0,7),start:0,end:now,cutoff:now,now,startVerified:true,endVerified:true,notes:[]};
+  return state.kegs.map(keg => {
+    const bindings = sessions.get(keg.id) ?? [];
+    const trace = kegHistory(keg, beers.get(keg.beerId), bindings, events.get(keg.id) ?? [], period);
+    const confirmed = bindings.filter(s=>s.endKind==='finish' && s.end).map(s=>Date.parse(s.end!)).filter(t=>Number.isFinite(t) && t<=now);
+    return {keg, historyComplete:trace.row.complete, intervals:trace.inMonth, soldOutAtMs:confirmed.length===1?confirmed[0]:null};
+  });
+}
 export function monthlySupply(state:Source, period:MonthlyPeriod) {
   const beerById=new Map(state.beers.map(beer=>[beer.id,beer]));
   const eventsByKeg=bucket(state.events.filter(e=>e.kegId),e=>e.kegId!);
@@ -289,12 +302,12 @@ export function monthlySupply(state:Source, period:MonthlyPeriod) {
       const row=byKeg.get(ranges[0].kegId)!;
       return {beerId,name:row.name,style:row.style,role:row.role,hours:duration(ranges)};
     }).sort((a,b)=>b.hours-a.hours);
-    return {slot,boardIndex:plan?.board ?? null,beers,plan:plan ? plan.title+' · '+plan.rule : '未分配',hours:duration(serving),
+    return {slot,boardIndex:plan?.board ?? null,beers,hours:duration(serving),
       styles:[...new Set(actual.map(r=>r.style))].join('、'),roles:[...new Set(actual.map(r=>r.role))].join('、')};
   });
   const notes=[
     '有效供应含闭店期间的连续在枪时间。系统未记录可核实的整段开门和打烊时间，营业内覆盖率待核对。',
-    '大类按酒款主档标准风格归并；标准风格为其他或待分类时使用原名中明确的 IPA 标识。西海岸、浑浊等中英文别名统一到对应细分风格。经营角色采用酒款主档设置。旧档沿用明确角色标签，固定酒款默认为常驻。分类和销售位规则使用现有主档。',
+    '大类按酒款主档标准风格归并；标准风格为其他或待分类时使用原名中明确的 IPA 标识。西海岸、浑浊等中英文别名统一到对应细分风格。经营角色按酒款资料统计，销售位按实际供应记录归集。',
     '周表从可定位的月初起每七天分段。无覆盖指该段内没有已知供应记录的小时数。已知暂停计入占用，营业日交界和物理位置缺失会影响空置判断。',
   ];
   if (!period.startVerified || !period.endVerified) notes.push('营业月交界有记录缺口。有效酒头小时和期末状态按可定位的统计窗口计算。');

@@ -178,3 +178,27 @@
   .preorder-header-fields { grid-template-areas: "supplier supplier" "ordered ordered" "number number" "arrival arrival" "note note"; }
   .preorder-form .preorder-arrival { grid-template-columns: minmax(0, 1fr); }
 }
+
+.preorder-beer-image { margin-bottom: 12px; min-width: 0; }
+.preorder-image-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.preorder-beer-image button { min-height: 44px; }
+.preorder-image-actions :is(small, span), .preorder-image-review small { color: var(--nm-muted, #52655a); }
+.preorder-image-review {
+  display: grid;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 12px;
+  background: var(--nm-surface, #f6f8f4);
+  border: 1px solid var(--nm-line, #dce3dc);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+.preorder-image-review p, .preorder-image-review dl, .preorder-image-review dd { margin: 0; }
+.preorder-image-review dl { display: flex; flex-wrap: wrap; gap: 8px 20px; }
+.preorder-image-review dt { font-size: .8125rem; color: var(--nm-muted, #52655a); }
+.preorder-image-review dd { font-variant-numeric: tabular-nums; }
+.preorder-image-review button { justify-self: start; }
+
+.preorder-image-original { margin-top: 8px; overflow-wrap: anywhere; }
+.preorder-image-original summary { cursor: pointer; padding: 8px 0; }
+.preorder-image-original img { display: block; max-width: 100%; max-height: 60vh; object-fit: contain; }

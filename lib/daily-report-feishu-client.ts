@@ -2,8 +2,9 @@ import {boundedFeishuJson, feishuAccessToken} from './feishu-approval-client';
 
 const api = 'https://open.feishu.cn/open-apis/im/v1/';
 const chatPattern = /^oc_[A-Za-z0-9_-]{1,120}$/;
-const textPreviewLength = 8000;
-type Operation = 'list' | 'send';
+const pngSignature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+const endpoints = {list: 'chats', upload: 'images', send: 'messages'} as const;
+type Operation = keyof typeof endpoints;
 
 export class DailyReportFeishuError extends Error {
   constructor(message: string, public readonly deliveryUnknown = false) {
@@ -26,6 +27,11 @@ async function applicationToken() {
 }
 
 function providerError(operation: Operation, status: number, code: unknown) {
+  if (operation === 'upload') {
+    if (status === 401 || status === 403 || code === 99991672 || code === 230027)
+      return new DailyReportFeishuError('上传酒板截图需要飞书应用的 im:resource 或 im:resource:upload 权限。');
+    return new DailyReportFeishuError('酒板截图上传失败，可以重试。');
+  }
   if (code === 230002 || code === 230034 || code === 232009)
     return new DailyReportFeishuError('请核对接收群 ID，并将应用机器人加入该群。');
   if (code === 230006)
@@ -45,15 +51,15 @@ function providerError(operation: Operation, status: number, code: unknown) {
   return new DailyReportFeishuError(operation === 'list' ? '获取飞书群列表失败，请稍后重试。' : '飞书拒绝了日报消息，请核对机器人配置。');
 }
 
-async function request(operation: Operation, query: URLSearchParams, body?: string) {
+async function request(operation: Operation, query: URLSearchParams, body?: string | FormData) {
   const token = await applicationToken();
-  const url = new URL(operation === 'send' ? 'messages' : 'chats', api);
+  const url = new URL(endpoints[operation], api);
   url.search = query.toString();
   const signal = AbortSignal.timeout(10000);
   try {
     const response = await fetch(url, {
-      method: operation === 'send' ? 'POST' : 'GET',
-      headers: {Authorization: 'Bearer ' + token, 'Content-Type': 'application/json; charset=utf-8'},
+      method: operation === 'list' ? 'GET' : 'POST',
+      headers: {Authorization: 'Bearer ' + token, ...(operation === 'upload' ? {} : {'Content-Type': 'application/json; charset=utf-8'})},
       body, signal, cache: 'no-store', redirect: 'error',
     });
     const payload = await boundedFeishuJson(response, signal);
@@ -67,14 +73,19 @@ async function request(operation: Operation, query: URLSearchParams, body?: stri
   }
 }
 
-export async function sendDailyReportMessage(chatId: string, text: string, uuid: string): Promise<void> {
-  if (!chatPattern.test(chatId) || !/^[A-Za-z0-9_-]{1,50}$/.test(uuid) || !text.trim())
-    throw new DailyReportFeishuError('日报缺少有效的接收群、消息内容或投递编号。');
-  // Feishu interprets mention tags even in plain text. Keep report data literal.
-  const literal = text.replace(/<at(?=\s)/gi, '＜at');
-  const preview = literal.length <= textPreviewLength ? literal
-    : literal.slice(0, textPreviewLength).replace(/[\uD800-\uDBFF]$/, '') + '\n…请在系统的「营业日报」查看全文。';
-  const body = JSON.stringify({receive_id: chatId, msg_type: 'text', content: JSON.stringify({text: preview}), uuid});
+export async function sendDailyReportMessage(chatId: string, image: Buffer, uuid: string): Promise<void> {
+  if (!chatPattern.test(chatId) || !/^[A-Za-z0-9_-]{1,50}$/.test(uuid))
+    throw new DailyReportFeishuError('日报缺少有效的接收群或投递编号。');
+  if (!Buffer.isBuffer(image) || image.length <= pngSignature.length || image.length > 10 * 1024 * 1024 ||
+      !image.subarray(0, pngSignature.length).equals(pngSignature))
+    throw new DailyReportFeishuError('酒板截图须为有效的 PNG 图片，且不超过 10 MB。');
+  const upload = new FormData();
+  upload.set('image_type', 'message');
+  upload.set('image', new Blob([new Uint8Array(image)], {type: 'image/png'}), 'sales-board.png');
+  const {image_key: imageKey} = await request('upload', new URLSearchParams(), upload);
+  if (typeof imageKey !== 'string' || !/^img_[A-Za-z0-9_-]{1,240}$/.test(imageKey))
+    throw new DailyReportFeishuError('飞书未返回有效的图片编号，请重试上传。');
+  const body = JSON.stringify({receive_id: chatId, msg_type: 'image', content: JSON.stringify({image_key: imageKey}), uuid});
   const data = await request('send', new URLSearchParams({receive_id_type: 'chat_id'}), body);
   if (typeof data.message_id !== 'string' || !data.message_id || (data.chat_id !== undefined && data.chat_id !== chatId))
     throw providerError('send', 200, undefined);

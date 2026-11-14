@@ -127,3 +127,18 @@ console.log('月报财务通过：营业日、到货、分摊、冲回、缺价�
   const postponed={...order,receiptIds:[],booking:{...booking,history:[{...booking.history[0],at:when('12-02')}]}};
   assert.equal(evaluate([postponed]).summary.orderedPendingKegs,3);
 }
+
+{
+  const booking = {sourceKind:'seasonal-workbook' as const,sourcePaymentStatus:'已付款',
+    orderDate:'2026-10-10',orderNote:'',originalArrival:'2026-12',expectedArrival:'2026-12',
+    originalQuantity:1,labelPrice:'1780',cancelled:0,settled:1,history:[]};
+  const imported = {...purchase,count:1,logistics:'reserved' as const,receiptIds:[],booking};
+  const unpaid = {...imported,id:'unpaid',booking:{...booking,sourcePaymentStatus:'未付款',settled:0}};
+  const future = {...unpaid,id:'later-import',createdAt:when('12-03')};
+  const report = evaluate([imported,unpaid,future]);
+  assert.deepEqual(report.orders.map(row=>[row.id,row.outstandingCents]),[[imported.id,0],[unpaid.id,178000]]);
+  assert.equal(report.suppliers[0].outstandingCents,178000);
+  assert.equal(report.summary.outstandingCents,178000);
+  assert.equal(report.summary.paidCents,0);
+  assert.equal(report.summary.orderedPendingKegs,2);
+}

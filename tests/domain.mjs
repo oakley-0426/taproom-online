@@ -42,9 +42,9 @@ let fefo=command(expiry,'receive',{beerId:'fixed-normal',produced:'2026-09-01',e
 fefo=command(fefo,'mount',{kegId:'K-000003',tap:1,scannedCode:'K-000003',connectionConfirmed:true},staff,afterMidnight).state;
 assert.equal(current(fefo,'K-000003').tap,1); // Expired earlier kegs do not demand a FIFO exception.
 const firstReport=command(expiry,'close',{},admin,beforeMidnight).state;
-assert.doesNotMatch(firstReport.reports[0].text,/• A1 .*缺1桶备用/);
+assert.doesNotMatch(firstReport.reports[0].text,/• A1：缺1桶备用/);
 const nextReport=command(firstReport,'close',{regenerate:true,reason:'日期跨日核查'},admin,afterMidnight).state;
-assert.match(nextReport.reports[1].text,/• A1 .*缺1桶备用/);assert.equal(nextReport.reports[0].text,firstReport.reports[0].text);
+assert.match(nextReport.reports[1].text,/• A1：缺1桶备用/);assert.equal(nextReport.reports[0].text,firstReport.reports[0].text);
 let count=command(nextReport,'countStart',{},staff,afterMidnight).state;
 assert.equal(count.counts[0].expected.length,2);
 count=command(count,'countScan',{countId:count.counts[0].id,kegId:'K-000001'},staff,afterMidnight).state;

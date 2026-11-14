@@ -2,7 +2,7 @@ import {randomUUID} from 'node:crypto';
 import {getDb,getClient} from '@/scripts/mongo.mjs';
 import {actor,passwordHash,sameOrigin} from '@/lib/auth';
 import {normalizeSupplierLoginName} from '@/lib/supplier-auth';
-import {allPermissions,readonlyGrantablePermissions,builtInTemplates,permissionList,effectivePermissions,can,hasAdministratorAccess,type Permission} from '@/lib/permissions';
+import {allPermissions,readonlyGrantablePermissions,builtInTemplates,permissionList,effectivePermissions,roleAllowsPermission,can,hasAdministratorAccess,type Permission} from '@/lib/permissions';
 import {requireManageableTarget,lockPermissionTemplate,resolveUser,requirePermissions,authorizeCommit,audit,PermissionError,type AuthorizedActor} from '@/lib/authorization';
 export const runtime='nodejs';
 const reply=(data:unknown,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
@@ -26,6 +26,7 @@ async function change(r:Request,create:boolean){
     const permissions=permissionList(p.permissions),base=builtInTemplates[p.templateId],old=await db.collection('permission_templates').findOne({_id:p.templateId as any},{session});
     if(p.version!==(old?.version||0))throw Error('岗位版本冲突，请刷新');
     if(p.templateId==='readonly'&&permissions.some(x=>!readonlyGrantablePermissions.includes(x)))throw Error('只读岗位不可配置操作权限');
+    if(permissions.some(permission=>!roleAllowsPermission(p.templateId,permission)))throw new PermissionError('仅店长和开发人员可以维护酒款资料');
     await db.collection('permission_templates').updateOne({_id:p.templateId as any},{$set:{name:base.name,permissions,updatedAt:new Date()},$inc:{version:1}},{upsert:true,session});
     await db.collection('users').updateMany({templateId:p.templateId},{$inc:{permissionVersion:1}},{session});
     await audit(db,session!,fresh,'template.update',p.templateId,{before:old?.permissions||base.permissions,after:permissions});return {ok:true};
@@ -44,6 +45,7 @@ async function change(r:Request,create:boolean){
     const effective=effectivePermissions(base,allow,deny);
     if(!hasAdministratorAccess(fresh)&&(effective.some(x=>!fresh.permissions.includes(x))||effective.some(x=>x.startsWith('employee.')||x==='template.edit')))throw new PermissionError('不得超出自己的授权范围或授予员工管理权限');
     if(p.templateId==='readonly'&&effective.some(x=>!readonlyGrantablePermissions.includes(x)))throw Error('只读员工不可授予操作权限');
+    if(effective.some(permission=>!roleAllowsPermission(p.templateId,permission)))throw new PermissionError('仅店长和开发人员可以维护酒款资料');
     if(p.templateId==='developer'&&(allow.length||deny.length))throw Error('开发人员固定拥有完整管理员能力，无需个人权限覆盖');
     update.templateId=p.templateId;update.accountType=p.templateId==='developer'?'developer':'internal';update.allow=allow;update.deny=deny;
     if(typeof p.name!=='string'||!p.name.trim()||p.name.length>80)throw Error('姓名须为1—80字');update.displayName=p.name.trim();

@@ -6,15 +6,15 @@ import {groupStock,matchingStock} from '@/lib/inventory-display';
 import {kegLocationLabel,kegStatusTone} from '@/lib/keg-presentation';
 import './stock-groups.css';
 
-export default function StockGroups({state,filter,query,today,onOpen}:{state:Store;filter:string;query:string;today:string;onOpen:(id:string)=>void}) {
-  const groups=groupStock(matchingStock(state.kegs,state.beers,filter,query,today));
+export default function StockGroups({state,filter,query,today,onOpen,beerId}:{beerId?:string;state:Store;filter:string;query:string;today:string;onOpen:(id:string)=>void}) {
+  const groups=groupStock(matchingStock(beerId?state.kegs.filter(keg=>keg.beerId===beerId):state.kegs,state.beers,filter,query,today));
   return <div className="stock-groups" aria-label="按酒款分组的库存">
     {!groups.length&&<div className="empty-state">没有匹配的酒桶</div>}
     {groups.map(group=>{
       const beer=state.beers.find(beer=>beer.id===group.beerId)!;
       const capacities=[...new Set(group.kegs.map(keg=>keg.liters))];
       const counts=[...new Set(group.kegs.map(keg=>keg.status))].map(status=>`${statusNames[status]} ${group.kegs.filter(keg=>keg.status===status).length}桶`);
-      return <details className="stock-group" key={group.beerId+':'+query} open={query.trim()?true:undefined}>
+      return <details className="stock-group" key={group.beerId+':'+query} open={query.trim()||beerId?true:undefined}>
         <summary><BeerArtwork beer={beer} className="stock-art" fallback/><div className="stock-group-title"><strong>{beer.name} <span>×{group.kegs.length}桶</span></strong><small>{capacities.length===1?`每桶 ${capacities[0]} L`:`容量 ${capacities.join(' / ')} L`} · {counts.join(' · ')}</small></div><span className="stock-expand"><span>逐桶查看</span><ChevronRight size={18}/></span></summary>
         <div className="stock-group-rows">{group.kegs.map(keg=>{
           const binding=current(state,keg.id);

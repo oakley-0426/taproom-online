@@ -24,8 +24,8 @@ async function call(type:string,payload:object,key=randomUUID(),revision?:number
   assert.equal(response.status,200,body.message);
   return body.result;
 }
-const messages:Array<{chat:string;text:string;uuid:string}>=[];
-const send=async(chat:string,text:string,uuid:string)=>{messages.push({chat,text,uuid});};
+const messages:Array<{chat:string;image:Buffer;uuid:string}>=[];
+const send=async(chat:string,image:Buffer,uuid:string)=>{messages.push({chat,image,uuid});};
 try{
   await initializeStore();
   await db.collection('users').insertOne({_id:'admin' as any,username:'synthetic-owner',role:'admin',passwordVersion:0});
@@ -46,7 +46,7 @@ try{
   assert.equal(await queue.countDocuments(),1);
   assert.deepEqual((await Promise.all([deliverNextDailyReport(db,send),deliverNextDailyReport(db,send)])).sort(),[false,true]);
   assert.equal(messages.length,1);
-  assert.equal(messages[0].text,(await db.collection('daily_reports').findOne({_id:reportId}))?.text);
+  assert.equal(messages[0].image.subarray(0,8).toString('hex'),'89504e470d0a1a0a');
   assert.equal(messages[0].chat,chatId);
   assert.equal((await listDailyReportDeliveries(db))[0].status,'sent');
   assert.equal(await retry(reportId),false);

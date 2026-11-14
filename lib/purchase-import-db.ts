@@ -15,7 +15,7 @@ import {visibleStore} from './visibility';
 import {analyzePurchaseImport,PURCHASE_IMPORT_MAX_ROWS} from './purchase-import';
 import {extractMaterialFile,MaterialExtractionError} from './material-extraction';
 import {purchaseDocumentImport} from './purchase-document-import';
-import {recognizeSystemAssistantImage,systemAssistantMediaStatus,SystemAssistantModelError} from './system-assistant-tencent';
+import {recognizeManualBeerImage,recognizeSystemAssistantImage,systemAssistantMediaStatus,SystemAssistantModelError} from './system-assistant-tencent';
 import {TapRecognitionError,type TapImageInput} from './tap-control-recognition';
 import {can,requiredCommandPermissions,type Permission} from './permissions';
 import {purchaseCorrection,purchaseCorrectionKeys} from './purchase-correction';
@@ -130,9 +130,9 @@ function registeredPurchaseImportResponse(source:PurchaseImportSource){
 }
 function assertPurchaseImportActive(request:Request){if(request.signal.aborted)throw new PurchaseImportError('图片识别已取消，未办理任何订购',499);}
 /** Both upload entries use the same image model. Archived OCR text is never a recognition cache. */
-export async function recognizePurchaseImport(input:TapImageInput,request:Request,dependencies:PurchaseImportDependencies){
+async function recognizeBeforeDeadline<T>(request:Request,recognize:(signal:AbortSignal)=>Promise<T>,timeoutMs=45000){
  const controller=new AbortController(),signal=AbortSignal.any([request.signal,controller.signal]);
- const timer=setTimeout(()=>controller.abort(new PurchaseImportError('图片识别超时，请重试；未办理任何订购',504)),dependencies.recognitionTimeoutMs??45000);
+ const timer=setTimeout(()=>controller.abort(new PurchaseImportError('图片识别超时，请重试；未办理任何订购',504)),timeoutMs);
  let cancel:(()=>void)|undefined;
  try{
   const cancelled=new Promise<never>((_,reject)=>{
@@ -140,20 +140,45 @@ export async function recognizePurchaseImport(input:TapImageInput,request:Reques
    if(signal.aborted)cancel();else signal.addEventListener('abort',cancel,{once:true});
   });
   if(signal.aborted)return await cancelled;
-  return await Promise.race([(dependencies.recognize??recognizeSystemAssistantImage)(input,{signal}),cancelled]);
+  return await Promise.race([recognize(signal),cancelled]);
  }finally{clearTimeout(timer);if(cancel)signal.removeEventListener('abort',cancel);}
+}
+export async function recognizePurchaseImport(input:TapImageInput,request:Request,dependencies:PurchaseImportDependencies){
+ return recognizeBeforeDeadline(request,signal=>(dependencies.recognize??recognizeSystemAssistantImage)(input,{signal}),dependencies.recognitionTimeoutMs);
+}
+async function readPurchaseImage(request:Request){
+  const contentType=request.headers.get('content-type')||'';
+  if(!/^multipart\/form-data;.*boundary=/i.test(contentType))throw new PurchaseImportError('请使用图片上传表单');
+  const raw=await readPurchaseImportBody(request,PURCHASE_IMPORT_IMAGE_LIMIT+64*1024);
+  let data:FormData;try{data=await new Response(raw,{headers:{'Content-Type':contentType}}).formData();}catch{throw new PurchaseImportError('图片上传格式错误');}
+  const entries=[...data.entries()];if(entries.length!==1||entries[0][0]!=='file'||!(entries[0][1] instanceof File))throw new PurchaseImportError('每次只能上传一张图片，不接受其他来源字段');
+  return validatePurchaseImportImage(entries[0][1]);
+}
+/** Use the same upload gate and provider budget as order import. Preview never archives or registers an order. */
+export async function previewManualBeerImage(request:Request){
+ const user=await purchaseImportActor(request);
+ requirePermissions(user,['model.call']);
+ if(extracting)throw new PurchaseImportError('已有订购图片正在识别，请稍后重试',429);
+ extracting=true;
+ try{
+  const input=await readPurchaseImage(request);
+  await currentPurchaseImportActor(request,user,true);
+  assertPurchaseImportActive(request);
+  if(!systemAssistantMediaStatus().image)throw new PurchaseImportError('图片识别尚未启用，可继续手动填写',503);
+  const rows=await withProviderBudget(request,'employee:'+user.id,()=>recognizeBeforeDeadline(request,signal=>
+   recognizeManualBeerImage({data:input.bytes,mimeType:input.mimeType},{signal})));
+  await currentPurchaseImportActor(request,user,true);
+  assertPurchaseImportActive(request);
+  if(!rows.length)throw new PurchaseImportError('未读到可核对的酒款，请裁剪至清晰的酒标或订购明细后重试',422);
+  return purchaseImportResponse({rows});
+ }finally{extracting=false;}
 }
 export async function uploadPurchaseImport(request:Request,dependencies:PurchaseImportDependencies={}){
  const user=await purchaseImportActor(request);
  if(extracting)throw new PurchaseImportError('已有订购图片正在识别，请稍后重试',429);
  extracting=true;
  try{
-  const contentType=request.headers.get('content-type')||'';
-  if(!/^multipart\/form-data;.*boundary=/i.test(contentType))throw new PurchaseImportError('请使用图片上传表单');
-  const raw=await readPurchaseImportBody(request,PURCHASE_IMPORT_IMAGE_LIMIT+64*1024);
-  let data:FormData;try{data=await new Response(raw,{headers:{'Content-Type':contentType}}).formData();}catch{throw new PurchaseImportError('图片上传格式错误');}
-  const entries=[...data.entries()];if(entries.length!==1||entries[0][0]!=='file'||!(entries[0][1] instanceof File))throw new PurchaseImportError('每次只能上传一张图片，不接受其他来源字段');
-  const input=await validatePurchaseImportImage(entries[0][1]);
+  const input=await readPurchaseImage(request);
   assertPurchaseImportActive(request);
   const existing=await((await getDb()) as Db).collection<PurchaseImportSource>('purchase_import_sources').findOne({_id:input.sha256});
   if(existing?.registered){await currentPurchaseImportActor(request,user);return registeredPurchaseImportResponse(existing);}

@@ -31,4 +31,4 @@ const unchanged=render(prepared,plan,true);assert(!unchanged.includes('当前主
 const pending=render(current,undefined,true);assert(pending.includes('<h4>当前新酒名</h4>'));assert(pending.includes('尚未确认酒款准备快照'));assert(pending.includes('待补充 / 重新核对'));assert(!pending.includes('<dd>已完成</dd>'));
 assert.equal(calls,0);console.log('PASS preparation summary static render: confirmed snapshot, current-master differences, original order costs/specification, collected media, archive links, no operational-field or completion confusion.');
 
-const boardChanged=render({...prepared,board:'special'},plan,true);assert(boardChanged.includes('当前主档已变化，需要重新核对'));assert(boardChanged.includes('所属酒板')&&boardChanged.includes('尖货与风味'));
+const boardChanged=render({...prepared,board:'special'},plan,true);assert(boardChanged.includes('当前主档已变化，需要重新核对'));assert(boardChanged.includes('所属酒板')&&boardChanged.includes('D板'));

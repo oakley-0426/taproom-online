@@ -3,7 +3,7 @@ import {createHash,randomUUID} from 'node:crypto';
 import {GridFSBucket,type Db,type ClientSession} from 'mongodb';
 import {getClient,getDb} from '../scripts/mongo.mjs';
 import {readStoreWithRelated} from '../db/store';
-import {authorizeCommit,audit,requirePermissions,type AuthorizedActor} from './authorization';
+import {authorizeOrderCommit,requireOrderPermissions,audit,requirePermissions,type AuthorizedActor} from './authorization';
 import type {Permission} from './permissions';
 import type {Beer} from './domain';
 import {beerAbvIssue} from './beer-information';
@@ -86,14 +86,16 @@ function posterInput(p:any,plan:LifecyclePlan){
 
 export async function saveLifecycle(user:AuthorizedActor,p:any,key:string,staged:StagedLifecycleAsset[]=[],transaction?:{db:Db;session:ClientSession}){
  if(!['save-pricing','confirm-beer','archive-poster'].includes(p?.action))throw Error('生命周期操作无效');
- const needed=[...lifecyclePermissions(p.action),...(p.rememberCup===true?['beer.edit' as const]:[]),...(p.createCatalogCup===true?['catalog.edit' as const]:[])];
+ const orderPermissions=lifecyclePermissions(p.action);
+ requireOrderPermissions(user,orderPermissions);
+ const needed=[...(p.rememberCup===true?['beer.edit' as const]:[]),...(p.createCatalogCup===true?['catalog.edit' as const]:[])];
  requirePermissions(user,needed);
  lifecycleText(key,'请求标识',120);const revision=lifecycleInteger(p.revision,'门店版本'),expectedVersion=lifecycleInteger(p.expectedVersion,'准备版本');
  const token=`${user.id}:lifecycle:${key}`,fingerprint=lifecycleHash({payload:p,assets:staged.map(({asset})=>({mimeType:asset.mimeType,size:asset.size,sha256:asset.sha256}))});
  const db=transaction?.db||await getDb(),session=transaction?.session||(await getClient()).startSession();
  try{
   const work=async()=>{
-   const fresh=await authorizeCommit(db,session,user,needed);
+   const fresh=await authorizeOrderCommit(db,session,user,orderPermissions);requirePermissions(fresh,needed);
    const prior=await db.collection('idempotency_requests').findOne({_id:token as any},{session});
    if(prior){conflict(prior.hash===fingerprint,'同一请求标识不能提交不同内容');return {...prior.result,reused:true};}
    const meta=await db.collection('store_meta').findOne({_id:'main' as any},{session});conflict(meta?.revision===revision,'系统资料已更新，请刷新后重新核对');
@@ -172,7 +174,7 @@ export async function saveLifecycleBatch(user:AuthorizedActor,items:Record<strin
  if(!Array.isArray(items)||items.length<1||items.length>8||items.some(item=>!['save-pricing','confirm-beer'].includes(String(item.action))))throw Error('整批准备仅支持1–8款定价或资料确认；海报必须逐款预览确认');
  const db=await getDb(),session=(await getClient()).startSession(),token=`${user.id}:lifecycle:${key}`,fingerprint=lifecycleHash({items,revision});
  try{const output=(await session.withTransaction(async()=>{
-  const needed=[...new Set(items.flatMap(item=>lifecyclePermissions(String(item.action))))];await authorizeCommit(db,session,user,needed);
+  const needed=[...new Set(items.flatMap(item=>lifecyclePermissions(String(item.action))))];await authorizeOrderCommit(db,session,user,needed);
   const prior=await db.collection('idempotency_requests').findOne({_id:token as any},{session});if(prior){conflict(prior.hash===fingerprint,'同一批次请求标识不能修改内容');return {...prior.result,reused:true};}
   const results=[];for(const [index,item] of items.entries())results.push(await saveLifecycle(user,{...item,revision:revision+index},`${key}:line:${index}`,[],{db,session}));
   const result={ok:true,plans:results.map(item=>item.plan),revision:revision+items.length};await db.collection('idempotency_requests').insertOne({_id:token as any,key:token,hash:fingerprint,result},{session});return result;

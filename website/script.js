@@ -2,6 +2,14 @@
 
 const menuToggle = document.querySelector('.menu-toggle');
 const nav = document.querySelector('#main-nav');
+if (window.location.origin === 'https://test.naughtymonkey.cn') {
+  const login = document.createElement('a');
+  login.className = 'nav-login';
+  login.href = '/tap-control';
+  login.textContent = '店铺登录';
+  nav.append(login);
+}
+
 function closeMenu() {
   menuToggle.setAttribute('aria-expanded', 'false');
   nav.classList.remove('is-open');
@@ -72,55 +80,7 @@ new ResizeObserver(measureHeader).observe(document.querySelector('.site-header')
 measureHeader();
 updateChapter();
 
-const loginHelp = document.querySelector('.login-help');
-const loginMessage = document.querySelector('#login-help-message');
-let loginTrigger;
-function showLoginHelp(trigger, message) {
-  closeMenu();
-  loginTrigger = trigger;
-  loginMessage.textContent = message;
-  loginHelp.showModal();
-}
-function loginAddress(value) {
-  if (typeof value !== 'string' || !value.trim()) return null;
-  const raw = value.trim();
-  if (!/^https?:\/\//i.test(raw) && !/^\/(?!\/)/.test(raw)) return null;
-  try {
-    const address = new URL(raw, window.location.href);
-    if (!['http:', 'https:'].includes(address.protocol) || address.username || address.password) return null;
-    const here = new URL(window.location.href);
-    // Avoid sending visitors back to this same static homepage by mistake.
-    const pagePath = pathname => pathname.replace(/\/index\.html$/, '/');
-    if (address.origin === here.origin && pagePath(address.pathname) === pagePath(here.pathname)) return null;
-    return address.href;
-  } catch { return null; }
-}
 const siteConfig = window.NAUGHTY_MONKEY_SITE || {};
-document.querySelectorAll('[data-login]').forEach(link => {
-  const label = link.dataset.login === 'main' ? '门店登录' : '供应商登录';
-  const configured = siteConfig[link.dataset.login === 'main' ? 'mainLoginUrl' : 'supplierLoginUrl'];
-  const address = loginAddress(configured);
-  if (address) {
-    link.href = address;
-    link.title = `前往${label}，新窗口打开`;
-    link.target = '_blank';
-    link.rel = 'noopener noreferrer';
-    link.setAttribute('aria-label', `${label}，新窗口打开`);
-  } else {
-    link.title = `${label}入口暂不可用，查看帮助`;
-    link.addEventListener('click', event => {
-      event.preventDefault();
-      showLoginHelp(link, `${label}入口暂未配置或地址无效，请联系门店管理员获取登录地址。`);
-    });
-  }
-});
-document.querySelector('.login-help-link').addEventListener('click', event => {
-  event.preventDefault();
-  showLoginHelp(event.currentTarget, '请使用顶部的登录入口。门店员工选择“登录”，供货方选择“供应商登录”。');
-});
-loginHelp.querySelector('button').addEventListener('click', () => loginHelp.close());
-loginHelp.addEventListener('click', event => { if (event.target === loginHelp) loginHelp.close(); });
-loginHelp.addEventListener('close', () => loginTrigger?.focus({ preventScroll: true }));
 
 const photoButtons = [...document.querySelectorAll('[data-photo]')];
 const photos = photoButtons.map(button => ({
@@ -206,12 +166,18 @@ if(registration?.company)document.querySelector('[data-company]').textContent=re
 if(registration?.icp&&publicWebAddress(registration.icpUrl)){
   const link=document.querySelector('[data-icp]');link.textContent=registration.icp;link.href=publicWebAddress(registration.icpUrl);
 }
-if(registration?.publicSecurityNumber&&publicWebAddress(registration.publicSecurityUrl)){
-  const link=document.querySelector('[data-public-security]');link.textContent=registration.publicSecurityNumber;link.href=publicWebAddress(registration.publicSecurityUrl);link.hidden=false;
+const filingLink = document.querySelector('[data-public-security]');
+const filingUrl = publicWebAddress(registration?.publicSecurityUrl);
+if (registration?.publicSecurityNumber && filingUrl) {
+  filingLink.querySelector('span').textContent = registration.publicSecurityNumber;
+  filingLink.href = filingUrl;
+} else {
+  filingLink.hidden = true;
 }
 const channelIcons={
   wechat:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3C4.6 3 1 5.8 1 9.2c0 1.9 1 3.6 2.7 4.8L3 17l3.2-1.5c.9.2 1.8.3 2.8.3.3-4 3.7-6.9 8.3-6.9C17 5.6 13.4 3 9 3Z"/><path d="M23 14.3c0-2.8-2.9-5.1-6.4-5.1s-6.4 2.3-6.4 5.1 2.9 5.1 6.4 5.1c.8 0 1.5-.1 2.2-.3l2.6 1.2-.6-2.4c1.4-.9 2.2-2.2 2.2-3.6Z"/></svg>',
-  weibo:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 10c2 1.2 3 2.8 2.5 4.7C20.7 18.2 15.6 21 10 21c-5 0-9-2.4-9-5.5 0-2 1.4-4.4 4-6.9C8.5 5.3 12.5 4 13.8 5.4c.7.8.3 2.2-.2 3.5 3.1-.7 5.2-.2 5.4 1.1ZM6 15c0 1.8 2.3 3.1 5.1 2.8 2.9-.3 5-1.9 4.8-3.8-.2-1.8-2.6-2.9-5.5-2.6C7.7 11.7 5.8 13.2 6 15Z"/><path fill="none" stroke="currentColor" stroke-width="2" d="M17 2a7 7 0 0 1 6 6M17 5a4 4 0 0 1 3 3"/></svg>',
+  'wechat-channels':'<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M12 13C8 5 3 2 3 7c0 5 5 14 7 13 2-1 5-10 8-13 5-5 3 7-1 12-2 3-4-2-5-6Z"/></svg>',
+  xiaohongshu:'<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M12 6c-3-2-6-2-10-1v14c4-1 7-1 10 1 3-2 6-2 10-1V5c-4-1-7-1-10 1Zm0 0v14"/></svg>',
   miniapp:'<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.5" d="M8 16V8a4 4 0 1 1 4 4H8a4 4 0 1 0 4 4V8"/></svg>'
 };
 const channelDialog=document.querySelector('.channel-dialog'),channelContent=channelDialog.querySelector('.channel-dialog-content');
@@ -219,16 +185,17 @@ let channelTrigger=null;
 const desktopChannels=()=>window.matchMedia('(hover: hover) and (pointer: fine) and (min-width: 701px)').matches;
 function channelImage(value){return typeof value==='string'&&/^assets\/[a-z0-9._-]+$/i.test(value)?value:null;}
 function channelCard(channel,withLink){
-  const card=document.createElement('div');card.className='channel-card';
+  const card=document.createElement('div');card.className='channel-card';card.dataset.channelId=channel.id;
   const name=document.createElement('p');name.textContent=channel.name;card.append(name);
   const qr=channelImage(channel.qr),address=publicWebAddress(channel.url);
   if(qr){
-    const image=document.createElement('img');image.src=qr;image.alt=channel.label+'「'+channel.name+'」二维码';image.width=240;image.height=240;card.append(image);
+    const image=document.createElement('img');image.src=qr;image.alt=channel.label+'「'+channel.name+'」二维码';image.width=240;image.height=240;const frame=document.createElement('div');
+    frame.className='channel-qr-frame';frame.append(image);card.append(frame);
     const failure=document.createElement('div');failure.className='channel-image-failure';failure.hidden=true;
     const message=document.createElement('p');message.textContent=channel.label+'二维码暂时无法加载。';
-    const retry=document.createElement('button');retry.type='button';retry.textContent='重新加载二维码';retry.addEventListener('click',()=>{failure.hidden=true;image.hidden=false;image.src=qr;});failure.append(message,retry);card.append(failure);
-    image.addEventListener('error',()=>{image.hidden=true;failure.hidden=false;});
-    const hint=document.createElement('small');hint.textContent='使用微信或对应应用扫描二维码';card.append(hint);
+    const retry=document.createElement('button');retry.type='button';retry.textContent='重新加载二维码';retry.addEventListener('click',()=>{failure.hidden=true;frame.hidden=false;image.src=qr;});failure.append(message,retry);card.append(failure);
+    image.addEventListener('error',()=>{frame.hidden=true;failure.hidden=false;});
+    const hint=document.createElement('small');hint.textContent=channel.id==='xiaohongshu'?'使用小红书扫码':'使用微信扫码';card.append(hint);
   }
   if(withLink&&address){const link=document.createElement('a');link.href=address;link.target='_blank';link.rel='noopener noreferrer';link.className='button channel-open';link.textContent='前往'+channel.label+' ↗';card.append(link);}
   return card;
@@ -238,7 +205,7 @@ function showChannel(channel,trigger){
   channelDialog.querySelector('h2').textContent=channel.label;channelContent.replaceChildren(channelCard(channel,true));channelDialog.showModal();document.body.classList.add('dialog-open');
 }
 for(const channel of Array.isArray(siteConfig.channels)?siteConfig.channels:[]){
-  if(!['wechat','miniapp','weibo'].includes(channel.id)||!channel.name||!channel.label)continue;
+  if(!Object.hasOwn(channelIcons,channel.id)||!channel.name||!channel.label)continue;
   const qr=channelImage(channel.qr),address=publicWebAddress(channel.url);if(!qr&&!address)continue;
   const item=document.createElement('div');item.className='official-channel';item.dataset.channel=channel.id;
   const trigger=document.createElement(address?'a':'button');trigger.className='channel-trigger';if(!address)trigger.type='button';

@@ -10,5 +10,7 @@ export async function register(){
   if(process.env.APP_DEPLOYMENT_ENV==='test'){
     const {startPaymentCommentWorker}=await import('./lib/feishu-payment-comment-worker');
     startPaymentCommentWorker();
+    const {startDailyYouzanWorker}=await import('./lib/youzan-daily-worker');
+    startDailyYouzanWorker();
   }
 }

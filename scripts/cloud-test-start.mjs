@@ -141,7 +141,7 @@ export function planCloudTestStart({root,source,readSelection=readCloudTestSelec
   try{feishuEnv=loadFeishu(feishuSource).env;}
   catch{fail('云测试飞书手动同步来源读取或校验失败，请核对专用文件的权限和配置。');}
  }
- return {buildId,selectionFingerprint:fingerprint,env:{...base,...services.env,...feishuEnv}};
+ return {buildId,selectionFingerprint:fingerprint,env:{...base,...services.env,...feishuEnv,YOUZAN_DAILY_WORKER:'1'}};
 }
 
 export async function runCloudTestStart(argv=process.argv.slice(2)){

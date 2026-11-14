@@ -47,3 +47,59 @@
  width: 44px; height: 44px; border: 1px solid var(--nm-line,#dce3dc);
  border-radius: 8px; background: #fff; color: inherit;
 }
+
+.preorder-calendar-controls {
+ display: flex;
+ flex-wrap: wrap;
+ align-items: center;
+ gap: 8px 16px;
+ max-width: 100%;
+}
+.preorder-calendar-switch {
+ display: inline-flex;
+ padding: 2px;
+ border: 1px solid var(--nm-line,#dce3dc);
+ border-radius: 9px;
+ background: var(--nm-surface,#fff);
+}
+.preorder-calendar-switch button {
+ min-height: 40px;
+ padding: 0 14px;
+ border-radius: 6px;
+ color: var(--nm-muted,#52655a);
+}
+.preorder-calendar-switch button[aria-pressed="true"] {
+ color: #fff;
+ background: var(--nm-green,#275b42);
+ font-weight: 650;
+}
+.preorder-year { text-align: center; }
+.preorder-month-grid {
+ display: grid;
+ grid-template-columns: repeat(4,minmax(0,1fr));
+ gap: 8px;
+}
+.preorder-month-grid button {
+ min-width: 0;
+ min-height: 94px;
+ display: flex;
+ flex-direction: column;
+ align-items: flex-start;
+ gap: 4px;
+ padding: 12px;
+ border: 1px solid var(--nm-line,#dce3dc);
+ border-radius: 8px;
+ background: #fff;
+ color: inherit;
+ text-align: left;
+ overflow-wrap: anywhere;
+}
+.preorder-month-grid .has-orders { background: #eff6ef; }
+.preorder-month-grid small { color: var(--nm-muted,#52655a); }
+.preorder-month-grid span { font-size: .875rem; font-weight: 600; }
+.preorder-month-grid button:hover { border-color: var(--nm-green,#237656); }
+.preorder-month-grid button:focus-visible,
+.preorder-calendar-controls button:focus-visible { outline: 2px solid var(--nm-green,#237656); outline-offset: 1px; }
+@media (max-width: 640px) {
+ .preorder-month-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}

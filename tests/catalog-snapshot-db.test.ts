@@ -47,6 +47,7 @@ try{
  await createIndexes(db);
  const hello=await db.admin().command({hello:1});assert(hello.isWritablePrimary&&hello.setName,'A real MongoDB replica set is required');
  const setup=await auth.POST(request('/api/auth',{action:'setup',username:'synthetic-snapshot',password:randomUUID()+'A1'}));assert.equal(setup.status,200,await setup.clone().text());
+ await db.collection('users').updateOne({_id:'admin' as any},{$set:{accountType:'developer'}});
  cookie=setup.headers.get('set-cookie')!.split(';')[0];
 
  await test('catalog returns a complete snapshot when a concurrent transaction changes its master and worksheet row',async()=>{

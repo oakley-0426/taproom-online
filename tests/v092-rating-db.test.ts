@@ -10,10 +10,13 @@ const drafts=await import('../lib/preparation-drafts');
 const {readStore}=await import('../db/store');
 const {preparationBeerForm,preparationBeerSave}=await import('../lib/preparation-beer');
 const {preparationRatingIdentity,preparationRatingReference}=await import('../lib/preparation-beer-search');
+const {cookieName:managerCookieName,createSession:createManagerSession,passwordHash:managerPasswordHash}=await import('../lib/auth');
 const base='http://127.0.0.1:3000';let cookie='';
 const request=(path:string,payload?:unknown,id=randomUUID())=>new Request(base+path,{method:payload===undefined?'GET':'POST',headers:{Origin:base,Cookie:cookie,'Content-Type':'application/json','Idempotency-Key':id},...(payload===undefined?{}:{body:JSON.stringify(payload)})});
 try{
- const setup=await auth.POST(request('/api/auth',{action:'setup',username:'synthetic-rating-admin',password:randomUUID()+'A1'}));assert.equal(setup.status,200);cookie=setup.headers.get('set-cookie')!.split(';')[0];
+ const setup=await auth.POST(request('/api/auth',{action:'setup',username:'synthetic-rating-admin',password:randomUUID()+'A1'}));assert.equal(setup.status,200);
+ await db.collection('users').insertOne({_id:'catalog-manager' as any,username:'catalog-manager',role:'staff',templateId:'manager',passwordHash:managerPasswordHash(randomUUID()),passwordVersion:0});
+cookie=managerCookieName+'='+await createManagerSession('catalog-manager');
  const initial=await readStore('admin'),beer=initial.state.beers[0],key='synthetic-rating:'+randomUUID();
  const sourceUrl='https://untappd.com/b/synthetic-bright-day-2026/123';
  const identity=preparationBeerForm(beer);

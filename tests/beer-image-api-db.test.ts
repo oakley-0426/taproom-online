@@ -11,11 +11,14 @@ import {NextRequest} from 'next/server';
 process.env.MONGODB_DB='taproom_image_verification_'+randomUUID().replaceAll('-','');
 const {getDb,getClient,createIndexes}=await import('../scripts/mongo.mjs'),db=await getDb();await createIndexes(db);
 const auth=await import('../app/api/auth/route'),upload=await import('../app/api/beer-images/route'),image=await import('../app/api/beer-images/[id]/route'),adopt=await import('../app/api/beer-images/import/route');
+const {cookieName:managerCookieName,createSession:createManagerSession,passwordHash:managerPasswordHash}=await import('../lib/auth');
 const base='http://127.0.0.1:3000';
 const request=(path:string,body:any,cookie='',origin=base)=>new NextRequest(base+path,{method:'POST',headers:{'Content-Type':'application/json',Origin:origin,Host:new URL(base).host,Cookie:cookie},body:JSON.stringify(body)});
 const originalFetch=globalThis.fetch,dir='.runtime/image-test-'+randomUUID();await mkdir(dir,{recursive:true});
 try{
- const setup=await auth.POST(request('/api/auth',{action:'setup',username:'image-check',password:randomUUID()+'A1'}));assert.equal(setup.status,200);const cookie=setup.headers.get('set-cookie')!.split(';')[0];
+ const setup=await auth.POST(request('/api/auth',{action:'setup',username:'image-check',password:randomUUID()+'A1'}));assert.equal(setup.status,200);
+ await db.collection('users').insertOne({_id:'catalog-manager' as any,username:'catalog-manager',role:'staff',templateId:'manager',passwordHash:managerPasswordHash(randomUUID()),passwordVersion:0});
+const cookie=managerCookieName+'='+await createManagerSession('catalog-manager');
  const bytes=await sharp({create:{width:1600,height:1200,channels:3,background:'gold'}}).jpeg().toBuffer();
  const form=new FormData();form.set('image',new File([bytes],'高清酒标.jpg',{type:'image/jpeg'}));
  const r=await upload.POST(new Request(base+'/api/beer-images',{method:'POST',headers:{Cookie:cookie,Origin:base},body:form}));assert.equal(r.status,200);const saved=await r.json(),id=saved.imageUrl.split('/').at(-1);
@@ -49,7 +52,7 @@ try{
  await db.collection('catalog_research').insertOne({_id:'source-page-image' as any,version:1,values:['Test',...Array(29).fill('')],mediaCandidates:[],searchPro:{pages:[{url:legacy.sourceUrl,label:'Test',snippet:'Test can',images:[{url:legacy.url,caption:'Test can'}]}]}});
  assert.equal((await adopt.POST(request('/api/beer-images/import',{rowId:'source-page-image',field:7,url:legacy.url},cookie))).status,200,'Server-owned product clues reconstructed for display are importable');
  const imageCountBeforeRevoked=await db.collection('beer_images').countDocuments(),chunkCountBeforeRevoked=await db.collection('beer_image_files.chunks').countDocuments();
- globalThis.fetch=async()=>{await db.collection('auth_sessions').deleteMany({userId:'admin'});return new Response(bytes,{headers:{'Content-Type':'image/jpeg'}});};
+ globalThis.fetch=async()=>{await db.collection('auth_sessions').deleteMany({userId:'catalog-manager'});return new Response(bytes,{headers:{'Content-Type':'image/jpeg'}});};
  const deniedPublication=await adopt.POST(request('/api/beer-images/import',{rowId:'test-candidate',field:7,url:'https://cdn.halfwaycrooks.beer/test.jpg'},cookie));
  assert.equal(deniedPublication.status,401);assert.equal(await db.collection('beer_images').countDocuments(),imageCountBeforeRevoked);assert.equal(await db.collection('beer_image_files.chunks').countDocuments(),chunkCountBeforeRevoked);
  globalThis.fetch=originalFetch;

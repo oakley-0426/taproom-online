@@ -15,7 +15,10 @@ try{
  await migrateUnarrangedSlotIndex(db);await migrateUnarrangedSlotIndex(db);
  const indexes=await db.collection('tap_sessions').listIndexes().toArray();assert.equal(indexes.some((row:any)=>row.name==='active_unique_slot'),false);assert.deepEqual(indexes.find((row:any)=>row.name==='active_unique_assigned_slot')!.partialFilterExpression,{active:true,slot:{$gt:''}});
  const setup=await auth.POST(request('/api/auth',{action:'setup',username:'synthetic-unarranged',password:'Synthetic-Unarranged123'}));await json(setup);const cookie=setup.headers.get('set-cookie')!.split(';')[0];
- const change=async(type:string,payload:any,status=200,key=randomUUID(),revision?:number)=>json(await store.POST(request('/api/store',{type,payload,revision:revision??(await readStore('admin')).revision},cookie,key)),status);
+ const {cookieName,createSession}=await import('../lib/auth');
+ await db.collection('users').insertOne({_id:'beer-manager' as any,username:'beer-manager',role:'staff',templateId:'manager'});
+ const managerCookie=cookieName+'='+await createSession('beer-manager');
+ const change=async(type:string,payload:any,status=200,key=randomUUID(),revision?:number)=>json(await store.POST(request('/api/store',{type,payload,revision:revision??(await readStore('admin')).revision},type==='beerSave'?managerCookie:cookie,key)),status);
  await change('receive',{beerId:'fixed-normal',count:2,liters:20,expires:'2099-01-01'});await change('receive',{beerId:'fixed-chat',count:1,liters:20,expires:'2099-01-01'});
  const revision=(await readStore('admin')).revision,key=randomUUID(),payload={kegId:'K-000001',scannedCode:'K-000001',connectionConfirmed:true};await change('mount',payload,200,key,revision);await change('mount',payload,200,key,revision);
  await change('mount',{kegId:'K-000003',tap:9,scannedCode:'K-000003',connectionConfirmed:true});let snap=await readStore('admin');assert.equal(snap.state.sessions.length,2);assert(snap.state.sessions.every(row=>row.slot===''));assert.equal(await db.collection('tap_sessions').countDocuments({active:true,slot:''}),2);

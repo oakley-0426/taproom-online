@@ -7,6 +7,8 @@
     "node": ">=22.13.0"
   },
   "scripts": {
+    "test:youzan": "node --import tsx --test tests/youzan-client.test.ts tests/youzan-daily-worker.test.ts tests/youzan-window.test.ts tests/youzan-sales-analysis.test.ts",
+    "test:youzan-db": "node --import tsx tests/youzan-orders-db.test.ts && node --import tsx tests/youzan-sales-mappings-db.test.ts && node --import tsx tests/youzan-sales-view-db.test.ts",
     "test:monthly-report": "node --import tsx tests/monthly-period.test.ts && node --import tsx tests/monthly-supply.test.ts && node --import tsx tests/monthly-finance.test.ts",
     "test:daily-report-delivery-db": "node --env-file=.env.local --import tsx tests/daily-report-delivery-db.test.ts && node --env-file=.env.local --import tsx tests/daily-report-settings-db.test.ts",
     "test:monthly-report-db": "node --import tsx tests/monthly-report-db.test.ts",

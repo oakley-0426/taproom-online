@@ -38,7 +38,7 @@ test('supplier accounts, private originals and collected sources are business da
   rejected(c=>{c.booking_payment_proofs=[];},/实付记录缺少相应水单/);
   assert(backupCollections.includes('succession_plans'));
  assert(backupCollections.includes('supplier_purchase_demands'));
- assert.equal(backupCollections.length,56);
+ assert.equal(backupCollections.length,59);
 assert.equal(new Set(backupCollections).size,backupCollections.length);
   for(const name of ['supplier_library','supplier_preparation_tasks'])assert(backupCollections.includes(name));
   for(const name of ['supplier_auth_sessions','supplier_login_attempts']){

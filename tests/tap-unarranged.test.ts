@@ -32,7 +32,7 @@ test('same-beer fresh keg preserves the next other beer; an explicit guarantee f
  const off=command(old,'finish',{kegId:'K-000001',sessionId:old.sessions[0].id},user,at).state,next=mount(off,'K-000002',8);
  const other=plan({nextBeerId:'fixed-chat'}),first=dbFor([other]);await reconcileSuccession(first.db,{} as any,next,old.sessions,old.kegs);assert.equal(first.updates.length,0);assert.equal(other.nextBeerId,'fixed-chat');assert.equal(other.version,1);
  const generic=plan(),second=dbFor([generic]);await reconcileSuccession(second.db,{} as any,next,old.sessions,old.kegs);assert.equal(second.updates.length,0,'generic same-beer intention does not consume a routine renewal');
- const specific=plan({supply:{kind:'keg',kegId:'K-000002',adoptPartial:false,reason:''}}),third=dbFor([specific]);await reconcileSuccession(third.db,{} as any,next,old.sessions,old.kegs);assert.equal(third.updates.length,1);assert.equal(specific.nextBeerId,'fixed-normal');assert.equal(specific.supply,null);assert.equal(specific.history[0].action,'mounted');
+ const specific=plan({supply:{kind:'keg',kegId:'K-000002',adoptPartial:false,reason:''}}),third=dbFor([specific]);await reconcileSuccession(third.db,{} as any,next,old.sessions,old.kegs);assert.equal(third.updates.length,1);assert.equal(specific.nextBeerId,'');assert.equal(specific.supply,null);assert.equal(specific.history[0].action,'mounted');
 });
 test('unarranged mount never consumes a sales plan; later supplement can consume a matching plan once',async()=>{
  const before=fixture(),mounted=mount(before,'K-000001',8),saved=plan({supply:{kind:'keg',kegId:'K-000001',adoptPartial:false,reason:''}}),testDb=dbFor([saved]);await reconcileSuccession(testDb.db,{} as any,mounted,before.sessions,before.kegs);assert.equal(testDb.updates.length,0);
@@ -51,10 +51,10 @@ test('same-beer replacement can inherit only the explicit latest finished bindin
 test('mount from a board slot verifies the physical keg, slot assignment and mount in one command',()=>{
  const s=fixture(),staff={...user,permissions:['inventory.view','tap.mount'] as typeof allPermissions};
  const input={kegId:'K-000001',tap:11,boardSlot:'A4',boardWaitingId:'',assignForBoard:true,connectionConfirmed:true,ruleConfirmed:true};
- assert.throws(()=>command(s,'mount',{...input,ruleConfirmed:false},user,at),/人工确认/);
+ assert.equal(command(s,'mount',{...input,ruleConfirmed:false},user,at).state.sessions[0].slot,'A4');
  assert.throws(()=>command(s,'mount',input,staff,at),/权限/);
  assert.throws(()=>command(s,'mount',{...input,assignForBoard:false},staff,at),/分配授权/);
- assert.throws(()=>command(s,'mount',{...input,boardSlot:'A2'},user,at),/不符合/);
+ assert.equal(command(s,'mount',{...input,boardSlot:'D2'},user,at).state.sessions[0].slot,'D2');
  assert.throws(()=>command(s,'mount',{...input,boardWaitingId:'K-000001'},user,at),/待上枪桶已变化/);
  const expired=structuredClone(s);expired.kegs[0].expires='2026-01-01';
  assert.throws(()=>command(expired,'mount',input,user,at),/超过到期/);

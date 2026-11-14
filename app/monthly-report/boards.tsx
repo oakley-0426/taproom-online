@@ -19,7 +19,6 @@ function SlotCard({slot}:{slot:Slot}){
     <div className="board-live-backup">
       <span className="board-next-label">月内有效供应</span>
       <strong className="board-next-name">{hours(slot.hours)}</strong>
-      <details className="mr-board-detail"><summary>销售位规则</summary><span>{slot.plan}</span></details>
     </div>
   </article>;
 }

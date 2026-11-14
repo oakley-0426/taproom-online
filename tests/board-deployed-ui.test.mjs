@@ -310,13 +310,13 @@ try{
   assert.match(await a1.locator('.board-live-state').innerText(),/暂停/);
   assert.match(await a1.locator('.board-live-name').innerText(),/正常人/);
   await checkArtwork();
-  const emptyFixed=slotRow('B3');
+  const emptySlot=slotRow('B3');
   const fixedMaster=state.beers.find(beer=>beer.id==='fixed-maao');
-  assert.equal(await emptyFixed.locator('.board-next-name').innerText(),fixedMaster.name);
+  assert.equal(await emptySlot.locator('.board-next-name').innerText(),'待选备款');
   assert.doesNotMatch(await page.locator('#board-slot-B3').innerText(),new RegExp(fixedMaster.name));
   const d1=slotRow('D1');
   assert.equal(await d1.locator('.board-next-label').innerText(),'备款');
-  assert.equal(await d1.locator('.board-next-name').innerText(),'库存为空');
+  assert.equal(await d1.locator('.board-next-name').innerText(),'待选备款');
   assert.equal(await d1.locator('.board-live-timing').count(),0);
   assert.equal(await a1.locator('.board-mount-start time').getAttribute('datetime'),state.sessions[0].start);
   assert.match(await a1.locator('.board-mount-start').innerText(),/2026.11.10.*10:00/);
@@ -373,8 +373,8 @@ try{
   assert.equal(await a5.locator('.board-next-name').innerText(),rotating[1].name);
 
   const firstBoard=rail.locator('.board-live-browser').first();
-  await firstBoard.getByRole('button',{name:'查看清爽与拉格'}).click();
-  assert.equal(await page.locator('h2:focus').textContent(),'清爽与拉格');
+  await firstBoard.getByRole('button',{name:'查看B板'}).click();
+  assert.equal(await page.locator('h2:focus').textContent(),'B板');
   await rail.focus();await page.keyboard.press('Home');
   await page.setViewportSize({width:1150,height:820});
   const draggable=nextChoice('A2');await draggable.scrollIntoViewIfNeeded();
@@ -432,7 +432,7 @@ try{
   assert.equal(eligible.length,2);
   for(const keg of eligible)apply('kegEdit',{kegId:keg.id,produced:keg.produced,arrived:'2026-11-02',expires:'2026-11-05',reason:'合成到期核对'});
   await page.getByRole('button',{name:'刷新数据'}).click();
-  await reserve.filter({hasText:'库存为空'}).waitFor();
+  await reserve.filter({hasText:'待选备款'}).waitFor();
   assert.equal(await action.locator('.board-next-status').count(),0,'Expired stock cannot be presented as a reserve');
   for(const keg of eligible)apply('kegEdit',{kegId:keg.id,produced:keg.produced,arrived:keg.arrived,expires:keg.expires,reason:'恢复合成日期'});
   await page.getByRole('button',{name:'刷新数据'}).click();
@@ -446,7 +446,7 @@ try{
   await tab(page,'在库状态').click();assert.equal(await page.getByText('已预选',{exact:true}).count(),0);
   assert.deepEqual(mockedWrites,['save','cancel']);
 
-  apply('beerSave',{name:'合成未标果泥 20L',brewery:'验收酒厂',style:'其他',origin:'中国',abv:'5',board:'special',tags:[]});
+  apply('beerSave',{name:'合成未标果泥 20L',brewery:'验收酒厂',style:'其他',origin:'中国',abv:'5',board:'',tags:[]});
   const untagged=state.beers.at(-1);receive(untagged.id,1);
   apply('beerSave',{name:'合成已占桶 20L',brewery:'验收酒厂',style:'其他',origin:'中国',abv:'5',board:'special',tags:['酸']});
   const claimed=state.beers.at(-1);receive(claimed.id,1);
@@ -458,19 +458,20 @@ try{
   const selectable=row.getByRole('option',{name:new RegExp(untagged.name)});
   const unavailable=row.getByRole('option',{name:new RegExp(claimed.name)});
   await selectable.waitFor();await unavailable.waitFor();
-  assert(await selectable.isEnabled(),'Same-board physical stock stays selectable without historic fruit tags');
+  assert(await selectable.isEnabled(),'Stock with unknown board and no fruit tags stays selectable');
   assert(await unavailable.isDisabled(),'Stock held by another position stays visible and disabled');
   assert.match(await unavailable.innerText(),/已占|不可|其他销售位|占用|已分配|安排/);
-  assert.equal(await row.getByRole('option',{name:/正常人/}).count(),0,'Stock from other boards is excluded');
+  assert(await row.getByRole('option',{name:/正常人/}).isEnabled(),'Free inventory from other boards stays selectable');
   await selectable.click();
-  const manual=row.getByLabel(/已人工核对/);
-  if(await manual.isVisible()) await manual.check();
+  assert.equal(await row.getByRole('checkbox').count(),0,'Choosing a beer has no style or origin confirmation');
   await row.getByRole('button',{name:'核对预选'}).click();
   await row.getByRole('button',{name:'确认保存预选'}).click();
   await row.waitFor({state:'hidden'});
   await slotRow('D1').locator('.board-next-name').filter({hasText:untagged.name}).waitFor();
   await mountButton('D1').waitFor();
   assert.deepEqual(mockedWrites,['save','cancel','save']);
+  const explicitKeg=state.kegs.find(keg=>keg.beerId==='fixed-maao'&&keg.status==='ready');
+  apply('assign',{slot:'B3',kegId:explicitKeg.id});
  });
  await scenario('390px 触控布局与权限收回',async()=>{
   await page.setViewportSize({width:390,height:844});await tab(page,'在枪状态').click();
@@ -553,11 +554,11 @@ try{
   assert.equal(ended('A3').endKind,'abnormal');
   assert.equal(state.kegs.find(keg=>keg.id===ended('A3').kegId).status,'hold');
   await openAction(mountButton('B3'));
-  const unassigned=state.kegs.find(keg=>keg.beerId==='fixed-maao'&&keg.status==='ready');
-  assert.equal(unassigned.slot,'');
-  await checkLockedReserve(unassigned.id);
+  const assigned=state.kegs.find(keg=>keg.beerId==='fixed-maao'&&keg.status==='ready');
+  assert.equal(assigned.slot,'B3');
+  await checkLockedReserve(assigned.id);
   assert.equal(await dialog.getByLabel('物理酒头').count(),0);
-  await verifyMountPreview('B3',unassigned.id);
+  await verifyMountPreview('B3',assigned.id);
   await dialog.screenshot({path:path.join(evidence,'boards-mount-preview.png')});
   await dialog.getByRole('checkbox',{name:/已核对酒桶与酒板/}).check();
   await submitAction('确认上枪');
@@ -574,8 +575,7 @@ try{
   const confirmSwap=dialog.getByRole('button',{name:'确认售罄并换桶',exact:true});
   assert(await confirmSwap.isDisabled(),'A swap needs explicit confirmation');
   await dialog.getByLabel(/确认.*售罄/).check();
-  const matchReview=dialog.getByLabel('确认酒款符合此销售位的要求');
-  if(await matchReview.isVisible()) await matchReview.check();
+  assert.equal(await dialog.getByLabel('确认酒款符合此销售位的要求').count(),0);
   await dialog.getByRole('checkbox',{name:/已核对酒桶与酒板/}).check();
   await submitAction('确认售罄并换桶');
   await checkReturned('A5');
@@ -620,12 +620,12 @@ try{
   await openWorkspace('/preparation?purchaseId='+encodeURIComponent(state.purchases[0].id));
   const select=page.getByRole('combobox',{name:'准备所属酒板'});
   await select.waitFor();assert.equal(await select.inputValue(),'resident');
-  assert.deepEqual(await select.locator('option').allTextContents(),['待补所属酒板','常驻与传统','清爽与拉格','酒花与IPA','尖货与风味']);
+  assert.deepEqual(await select.locator('option').allTextContents(),['待补所属酒板','A板','B板','C板','D板']);
  });
  await scenario('日报四板、历史文字和原样复制',async()=>{
   await openWorkspace('/?view=reports');
   await page.getByRole('region',{name:'四板营业日报'}).waitFor();
-  assert.deepEqual(await page.locator('.daily-board h4').allTextContents(),['常驻与传统','清爽与拉格','酒花与IPA','尖货与风味']);
+  assert.deepEqual(await page.locator('.daily-board h4').allTextContents(),['A板','B板','C板','D板']);
   assert.deepEqual(await page.locator('.daily-board h5').allTextContents(),Array.from({length:4},()=>['每日消耗','待采购']).flat());
   await page.getByText(legacyText,{exact:true}).waitFor();
   await context.grantPermissions(['clipboard-read','clipboard-write'],{origin});

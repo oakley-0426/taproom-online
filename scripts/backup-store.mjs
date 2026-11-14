@@ -19,6 +19,7 @@ const lifecycleCollections=['lifecycle_plans','lifecycle_versions','lifecycle_as
 const feishuCollections=['feishu_approval_sources','feishu_approval_versions'];
 const preparationCollections=['preparation_drafts','preparation_sync_status'];
 const supplierCollections=['supplier_accounts','supplier_intake_submissions','supplier_intake_files','supplier_library','supplier_preparation_tasks'];
+const youzanReportCollections=['youzan_report_days','youzan_report_orders'];
 const dailyNotificationCollections=['daily_report_settings','daily_report_deliveries'];
 const bookingCollections=['booking_payment_invoices','booking_payment_files','booking_payment_proofs'];
 const observationCollections=['operations_observation_events','operations_observation_settings'];
@@ -37,11 +38,11 @@ export const backupCollections = Object.freeze([
   ...preparationCollections,
   ...supplierCollections,
   'supplier_settlements', 'supplier_purchase_demands', 'succession_plans', 'supplier_direct_logistics',
-  ...observationCollections, ...bookingCollections, ...dailyNotificationCollections,
+  ...observationCollections, ...bookingCollections, ...dailyNotificationCollections, ...youzanReportCollections, 'youzan_sales_records',
 ]);
 // This development-only marker belongs to the isolated runtime, never restored business data.
 export const backupSessionCollections=Object.freeze(['auth_sessions','login_attempts','supplier_auth_sessions','supplier_login_attempts']);
-export const backupExcludedCollections=Object.freeze([...backupSessionCollections,'restore_status','v084_development_ownership','feishu_payment_comment_schedule']);
+export const backupExcludedCollections=Object.freeze([...backupSessionCollections,'restore_status','v084_development_ownership','feishu_payment_comment_schedule','youzan_sync_locks','youzan_sync_schedule']);
 const optionalLegacyCollections = new Set(backupCollections.slice(11));
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 function requireValue(condition, message) { if (!condition) throw Error(message); }
@@ -634,7 +635,9 @@ export async function restoreBackup(client, payload, target, current) {
 }
 
 function streamHelpers(){
-  const beforeNotifications=backupCollections.filter(name=>!dailyNotificationCollections.includes(name));
+  const beforeSalesRecords=backupCollections.filter(name=>name!=='youzan_sales_records');
+  const beforeYouzan=beforeSalesRecords.filter(name=>!youzanReportCollections.includes(name));
+  const beforeNotifications=beforeYouzan.filter(name=>!dailyNotificationCollections.includes(name));
   const beforeBooking=beforeNotifications.filter(name=>!bookingCollections.includes(name));
   const beforeObservation=beforeBooking.filter(name=>!observationCollections.includes(name));
   const beforeDirect=beforeObservation.filter(name=>name!=='supplier_direct_logistics');
@@ -650,5 +653,5 @@ function streamHelpers(){
   const beforeImports=beforeLifecycle.filter(name=>name!=='purchase_import_sources');
   const beforePurchases=beforeImports.filter(name=>name!=='purchases');
   const beforeFeedback = beforePurchases.filter(name => !feedbackCollections.includes(name));
-  return {collections:backupCollections,legacyCollectionLists:[beforeNotifications,beforeBooking,beforeObservation,beforeDirect,beforeDemands,beforeSuccession,beforeBoth,beforeSettlement,beforePortalDevelopment,beforeSupplierAccounts,beforePreparation,beforeFeishu,beforeLifecycle,beforeImports,beforePurchases,beforeFeedback,beforeFeedback.filter(name=>!['permission_templates','permission_audit'].includes(name))],excludedCollections:backupExcludedCollections,sessionCollections:backupSessionCollections,canonical,validateRelations,inspectFeishuVersion,inspectSupplierIntakeFile,validateObservationDocument:validObservationDocument,validateTarget,createIndexes};
+  return {collections:backupCollections,legacyCollectionLists:[beforeSalesRecords,beforeYouzan,beforeNotifications,beforeBooking,beforeObservation,beforeDirect,beforeDemands,beforeSuccession,beforeBoth,beforeSettlement,beforePortalDevelopment,beforeSupplierAccounts,beforePreparation,beforeFeishu,beforeLifecycle,beforeImports,beforePurchases,beforeFeedback,beforeFeedback.filter(name=>!['permission_templates','permission_audit'].includes(name))],excludedCollections:backupExcludedCollections,sessionCollections:backupSessionCollections,canonical,validateRelations,inspectFeishuVersion,inspectSupplierIntakeFile,validateObservationDocument:validObservationDocument,validateTarget,createIndexes};
 }

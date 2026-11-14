@@ -12,7 +12,23 @@ import {SUPPLIER_LABELS,validateSupplierLabel} from '@/lib/supplier-labels';
 import {FIXED_SUPPLIERS,fixedSupplier} from '@/lib/fixed-suppliers';
 export const runtime='nodejs';
 const reply=(data:unknown,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
-export async function GET(r:Request){const user=await actor(r);if(!user)return reply({message:'请先登录'},401);if(!can(user,'supplier.view'))return reply({message:'未获供应商查看权限'},403);try{const suppliers=await(await getDb()).collection('suppliers').find({}).sort({name:1}).toArray();const fresh=await actor(r);if(!fresh||!can(fresh,'supplier.view'))return reply({message:'查看权限已撤销'},403);return reply({suppliers:suppliers.map((s:any)=>visibleSupplier({...s,fixedSupplier:!!fixedSupplier(s._id)},fresh)),admin:can(fresh,'supplier.edit'),labelOptions:SUPPLIER_LABELS});}catch{return reply({message:'供应商资料暂时无法读取'},503);}}
+export async function GET(r:Request){
+ try{
+  const user=await actor(r);
+  if(!user)return reply({message:'请先登录'},401);
+  if(!can(user,'supplier.view'))return reply({message:'未获供应商查看权限'},403);
+  const orderOptions=new URL(r.url).searchParams.get('view')==='order-options';
+  const collection=(await getDb()).collection('suppliers');
+  const query=orderOptions
+   ?collection.find({status:'active'},{projection:{_id:1,name:1,status:1,version:1,settlementTerms:1}})
+   :collection.find({});
+  const suppliers=await query.sort({name:1}).toArray();
+  const fresh=await actor(r);
+  if(!fresh||!can(fresh,'supplier.view'))return reply({message:'查看权限已撤销'},403);
+  if(orderOptions)return reply({suppliers});
+  return reply({suppliers:suppliers.map((s:any)=>visibleSupplier({...s,fixedSupplier:!!fixedSupplier(s._id)},fresh)),admin:can(fresh,'supplier.edit'),labelOptions:SUPPLIER_LABELS});
+ }catch{return reply({message:'供应商资料暂时无法读取'},503);}
+}
 async function observedPOST(r:Request){if(!sameOrigin(r))return reply({message:'来源不匹配'},403);const user=await actor(r);if(!user||!can(user,'supplier.edit'))return reply({message:'仅管理员可维护供应商'},403);try{const raw=await r.text();if(raw.length>20000)return reply({message:'请求过大'},413);const p=JSON.parse(raw);const fields=['name','contact','phone','wechat','orderCycle','orderCutoff','logistics','notes'];const data:any={};for(const key of fields){if(typeof p[key]!=='string'||p[key].length>1000)throw Error('资料格式错误');data[key]=p[key].trim();}if(!data.name)throw Error('请填写供应商名称');for(const key of ['leadMin','leadMax']){if(p[key]!==''&&(!Number.isInteger(Number(p[key]))||Number(p[key])<0||Number(p[key])>3650))throw Error('物流天数应为0—3650的整数');data[key]=p[key]===''?null:Number(p[key]);}if(data.leadMin!==null&&data.leadMax!==null&&data.leadMin>data.leadMax)throw Error('最短物流天数不能大于最长天数');if(!Array.isArray(p.beerIds)||p.beerIds.length>2000||p.beerIds.some((id:unknown)=>typeof id!=='string'))throw Error('酒款关联格式错误');const {state}=await readStore(user.id);if(p.beerIds.some((id:string)=>!state.beers.some(b=>b.id===id)))throw Error('关联酒款已不存在，请刷新');data.beerIds=[...new Set(p.beerIds)];if(!['active','inactive'].includes(p.status))throw Error('供应商状态错误');data.status=p.status;data.updatedAt=new Date();data.updatedBy=user.id;return await authorizedTransaction(user,['supplier.edit'],'supplier.save',p.id||'new',{after:data,previousVersion:p.version},async(db,session)=>{
  // Share a real write fence with store transactions so an inline new supplier cannot miss a concurrent name/status change.
  await db.collection('store_meta').updateOne({_id:'main' as any},{$inc:{supplierMasterFence:1}},{session});

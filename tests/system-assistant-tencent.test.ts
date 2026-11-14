@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import sharp from 'sharp';
-import {recognizeSystemAssistantIntent,recognizeSystemAssistantImage,systemAssistantModelStatus,systemAssistantMediaStatus,createSystemAssistantImageAdapter,SystemAssistantModelError,type SystemAssistantModelReason,type SystemAssistantBusinessContext} from '../lib/system-assistant-tencent';
+import {recognizeManualBeerImage,recognizeSystemAssistantIntent,recognizeSystemAssistantImage,systemAssistantModelStatus,systemAssistantMediaStatus,createSystemAssistantImageAdapter,SystemAssistantModelError,type SystemAssistantModelReason,type SystemAssistantBusinessContext} from '../lib/system-assistant-tencent';
 import {assistantToolDefinitions,type AssistantContext} from '../lib/system-assistant-tools';
 import {systemAssistantBusinessContext} from '../lib/system-assistant-business';
 import {initial,command} from '../lib/domain';
@@ -124,6 +124,17 @@ try{
  const recognized=await recognizeTapImage({data:png,mimeType:'image/png'},image);assert.equal(tapImageReviewText(recognized),'K-000001 上枪到2号酒头');assert.equal(recognized.provider,'tencent-tokenhub.deepseek.deepseek-v4-flash-vision-exp');
  const imageBody=JSON.parse(imageWire[0].body);assert.equal(imageBody.model,env.TENCENT_RESEARCH_MODEL);assert.deepEqual(imageBody.thinking,{type:'disabled'});assert(imageBody.messages[1].content[0].image_url.url.startsWith('data:image/jpeg;base64,'));
  const imageResponse=(value:unknown)=>({choices:[{index:0,finish_reason:'stop',message:{role:'assistant',content:JSON.stringify(value)}}]});
+ // A label supplies identity even without an order. Only keg rows can provide order quantities or unit prices.
+ const beerRow={name:'合成酒款 2026',brewery:'合成酒厂',packaging:'keg',liters:'20',count:'2',labelPrice:'680',purchasePrice:'612.50'};
+ const recognizeRows=(rows:unknown)=>recognizeManualBeerImage({data:png,mimeType:'image/png'},{},{
+  env:{...env,TENCENT_RESEARCH_MODEL:'deepseek/deepseek-flash'},transport:transport(imageResponse({rows}))});
+ const recognizedRows=await recognizeRows([beerRow,{...beerRow,packaging:'other',liters:'0.33',count:'12'}]);
+ assert.deepEqual(recognizedRows,[
+  {name:beerRow.name,brewery:beerRow.brewery,liters:'20',count:'2',labelPrice:'680',purchasePrice:'612.50'},
+  {name:beerRow.name,brewery:beerRow.brewery,liters:'',count:'',labelPrice:'',purchasePrice:''}]);
+ assert.equal(JSON.parse(requests.at(-1)!.body).model,'deepseek/deepseek-flash');
+ assert.deepEqual(await recognizeRows([]),[]);
+ await assert.rejects(()=>recognizeRows([{...beerRow,beerId:'not-from-user'}]),/换清晰图片/);
  const document={classification:'purchase',documentType:'supplier-sales-order',supplierName:'合成供应商',orderNumber:'SYNTHETIC-082',rows:[{name:'合成完整酒款20L',brewery:'',milliliters:'20000',count:'2',purchasePrice:'680.00',priceBasis:'per-keg',packaging:'keg'}],hasUnallocatedDiscount:true};
  for(const selected of [{...dedicated,SYSTEM_ASSISTANT_MODEL:'deepseek-v4-pro',SYSTEM_ASSISTANT_IMAGE_MODEL:'deepseek/deepseek-flash'},{...env,TENCENT_RESEARCH_MODEL:'deepseek-v4-pro',SYSTEM_ASSISTANT_IMAGE_MODEL:'deepseek/deepseek-v4-flash-vision-exp'},{...dedicated,SYSTEM_ASSISTANT_MODEL:'deepseek-v4-pro',SYSTEM_ASSISTANT_IMAGE_MODEL:'kimi-k3.1-pro'}]){
   await recognizeSystemAssistantIntent({text:'查询库存',tools},{env:selected,transport:transport(response())});assert.equal(JSON.parse(requests.at(-1)!.body).model,'deepseek-v4-pro');

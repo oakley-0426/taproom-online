@@ -10,6 +10,7 @@ import PurchaseMasterFields,{purchaseMasterIssue,type PurchaseMasterDraft} from 
 import PurchaseCorrectionFields,{purchaseCorrectionIssue,correctionPayload,type PurchaseCorrectionDraft} from './purchase-correction';
 import {confirmDiscardChanges,useUnsavedChanges} from './use-unsaved-changes';
 import ArrivalField from './preorder-arrival-field';
+import PreorderBeerImage from './preorder-beer-image';
 import './lifecycle.css';
 import './preorder.css';
 import './purchase-order-create.css';
@@ -32,9 +33,25 @@ export default function PurchaseOrderCreate({state,revision,me,onSaved,disabled=
  const active=useRef(onActiveChange);active.current=onActiveChange;
  useEffect(()=>{active.current?.(open);return()=>{if(open)active.current?.(false);};},[open]);
  useEffect(()=>{if(open){panel.current?.scrollIntoView({block:'start'});panel.current?.focus({preventScroll:true});}},[open,review]);
- useEffect(()=>{if(!open)return;const abort=new AbortController();setLoading(true);setReadError('');
-   fetch('/api/suppliers',{cache:'no-store',signal:abort.signal}).then(async res=>{const body=await res.json();if(!res.ok)throw Error(body.message||'供应商读取失败');if(!abort.signal.aborted)setSuppliers(body.suppliers.filter((item:Supplier)=>item.status==='active'));}).catch(e=>{if(!abort.signal.aborted)setReadError(e.message);}).finally(()=>{if(!abort.signal.aborted)setLoading(false);});
-   return()=>abort.abort();
+ useEffect(()=>{
+  if(!open)return;
+  const abort=new AbortController();
+  async function loadSupplierOptions(){
+   setLoading(true);setReadError('');setSuppliers([]);
+   try{
+    const res=await fetch('/api/suppliers?view=order-options',{cache:'no-store',signal:abort.signal});
+    const body=await res.json().catch(()=>null);
+    if(abort.signal.aborted)return;
+    if(!res.ok||!Array.isArray(body?.suppliers)){
+     const message=typeof body?.message==='string'?body.message:'供应商列表暂时无法读取，请重试。';
+     setReadError(message);return;
+    }
+    setSuppliers(body.suppliers);
+   }catch{if(!abort.signal.aborted)setReadError('供应商列表暂时无法读取，请检查网络后重试。');}
+   finally{if(!abort.signal.aborted)setLoading(false);}
+  }
+  void loadSupplierOptions();
+  return ()=>abort.abort();
  },[open,read]);
  function persist(value:Draft,submission:Submission|null){try{sessionStorage.setItem(storageKey,JSON.stringify({draft:value,submission}));}catch{/* Private browsing may disable session storage. */}}
  useEffect(()=>{if(draft)persist(draft,frozen.current);},[draft,unknown,storageKey]);
@@ -79,6 +96,7 @@ export default function PurchaseOrderCreate({state,revision,me,onSaved,disabled=
      <label className="preorder-note">备注<Input maxLength={500} value={draft.orderNote} onChange={e=>patch({orderNote:e.target.value})}/></label>
    </div>
    <div className="lifecycle-builder-lines">{draft.lines.map((row,index)=><article key={row.id}><header><b>明细 {index+1}</b><Button type="button" variant="ghost" aria-label={'移除明细 '+(index+1)} disabled={locked||draft.lines.length===1} onClick={()=>patch({lines:draft.lines.filter(r=>r.id!==row.id)})}><Trash2 size={15}/></Button></header>
+     {!locked&&<PreorderBeerImage beers={state.beers} canCreate={can(me,'beer.edit')} canRecognize={can(me,'model.call')} onApply={value=>patchLine(row.id,value)}/>}
      <div className="preorder-line-fields">
      <PurchaseMasterFields fields="beer" value={row} beers={state.beers} suppliers={suppliers} canCreateBeer={can(me,'beer.edit')} canCreateSupplier={false} labelPrefix={'明细 '+(index+1)+' '} disabled={locked} onChange={value=>patchLine(row.id,value)}/>
      {([['liters','每桶容量（L）','容量'],['count','订购桶数','桶数'],['labelPrice','标签单价（元/桶）','标签价'],['purchasePrice','折后采购单价（元/桶，选填）','进货价']] as const).map(([key,label,short])=><label key={key}>{label}<Input type="number" min={key==='count'?1:0} step={key==='count'?1:'any'} aria-label={'明细 '+(index+1)+' '+short} value={row[key]} onChange={e=>patchLine(row.id,{[key]:e.target.value})}/></label>)}

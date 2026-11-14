@@ -3,6 +3,7 @@ import test from 'node:test';
 import {DailyReportFeishuError, listDailyReportChats, sendDailyReportMessage} from '../lib/daily-report-feishu-client';
 
 const chat = 'oc_synthetic';
+const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64');
 const uuid = 'synthetic-close-id';
 const respond = (data: unknown, status = 200) => Response.json(data, {status});
 
@@ -12,6 +13,7 @@ test('日报飞书群聊客户端（隔离合成传输）', async context => {
   process.env.FEISHU_APP_SECRET = 'synthetic-secret';
   process.env.FEISHU_TENANT_KEY = 'synthetic-tenant';
   let requests = 0;
+  let upload = (_init: RequestInit): Response => respond({code: 0, data: {image_key: 'img_synthetic'}});
   let serve = (_url: URL, _init: RequestInit): Response => respond({code: 0, data: {}});
   context.mock.method(globalThis, 'fetch', async (input: URL | string, init: RequestInit) => {
     const url = new URL(input);
@@ -23,19 +25,29 @@ test('日报飞书群聊客户端（隔离合成传输）', async context => {
     assert.equal(url.origin, 'https://open.feishu.cn');
     requests++;
     assert.equal(new Headers(init.headers).get('Authorization'), 'Bearer synthetic-test-token');
+    if (url.pathname === '/open-apis/im/v1/images') {
+      assert.equal(init.method, 'POST');
+      assert.ok(init.body instanceof FormData);
+      assert.equal(new Headers(init.headers).get('Content-Type'), null, 'fetch generates multipart boundary');
+      assert.equal(init.body.get('image_type'), 'message');
+      const file = init.body.get('image');
+      assert.ok(file instanceof Blob && file.type === 'image/png');
+      assert.deepEqual(Buffer.from(await file.arrayBuffer()), png);
+      return upload(init);
+    }
     return serve(url, init);
   });
 
-  await context.test('固定发群接口、投递编号、纯文本消息与回执', async () => {
+  await context.test('固定发群接口、投递编号、仅图片消息与回执', async () => {
     serve = (url, init) => {
       assert.equal(url.pathname, '/open-apis/im/v1/messages');
       assert.equal(url.searchParams.get('receive_id_type'), 'chat_id');
       assert.equal(init.method, 'POST');
       const body = JSON.parse(String(init.body));
-      assert.deepEqual(body, {receive_id: chat, uuid, msg_type: 'text', content: JSON.stringify({text: '日报\n收店'})});
+      assert.deepEqual(body, {receive_id: chat, uuid, msg_type: 'image', content: JSON.stringify({image_key: 'img_synthetic'})});
       return respond({code: 0, data: {chat_id: chat, message_id: 'om_synthetic'}});
     };
-    await sendDailyReportMessage(chat, '日报\n收店', uuid);
+    await sendDailyReportMessage(chat, png, uuid);
   });
 
   await context.test('列表仅读取正常群的名称和 ID，正确保留分页标记', async () => {
@@ -62,8 +74,8 @@ test('日报飞书群聊客户端（隔离合成传输）', async context => {
 
   await context.test('校验接收者、投递编号、分页与应用配置，拒绝时无网络请求', async () => {
     const before = requests;
-    await assert.rejects(sendDailyReportMessage('ou_synthetic', '日报', uuid), /有效/);
-    await assert.rejects(sendDailyReportMessage(chat, '日报', 'a'.repeat(51)), /有效/);
+    await assert.rejects(sendDailyReportMessage('ou_synthetic', png, uuid), /有效/);
+    await assert.rejects(sendDailyReportMessage(chat, png, 'a'.repeat(51)), /有效/);
     await assert.rejects(listDailyReportChats('bad\ncursor'), /分页/);
     process.env.FEISHU_APPROVAL_ENABLED = 'false';
     try { await assert.rejects(listDailyReportChats(), /尚未加载/); }
@@ -71,15 +83,24 @@ test('日报飞书群聊客户端（隔离合成传输）', async context => {
     assert.equal(requests, before);
   });
 
-  await context.test('长文本保留阅读指引并转义群提及', async () => {
-    serve = (_url, init) => {
-      const message = JSON.parse(JSON.parse(String(init.body)).content).text;
-      assert.ok(message.startsWith('日报 ＜at '));
-      assert.ok(message.length < 8100);
-      assert.match(message, /营业日报.*全文/);
-      return respond({code: 0, data: {message_id: 'om_synthetic'}});
-    };
-    await sendDailyReportMessage(chat, '日报 <at user_id="all">所有人</at>' + '酒'.repeat(9000), uuid);
+  await context.test('图片或上传失败时不发送群消息，可安全重试', async () => {
+    const before = requests;
+    let messages = 0;
+    serve = () => { messages++; return respond({code: 0, data: {message_id: 'om_unexpected'}}); };
+    await assert.rejects(sendDailyReportMessage(chat, Buffer.from('test'), uuid), /PNG/);
+    assert.equal(requests, before);
+    const okUpload = upload;
+    for (const failed of [
+      () => respond({code: 99991672, msg: 'PRIVATE'}, 403),
+      () => { throw new TypeError('PRIVATE'); },
+      () => respond({code: 0, data: {image_key: ''}}),
+    ]) {
+      upload = failed;
+      await assert.rejects(sendDailyReportMessage(chat, png, uuid), (error: unknown) =>
+        error instanceof DailyReportFeishuError && !error.deliveryUnknown && !error.message.includes('PRIVATE'));
+    }
+    assert.equal(messages, 0);
+    upload = okUpload;
   });
 
   await context.test('已拒收、丢失回执与无查看群权限都有各自的脱敏错误', async () => {
@@ -87,16 +108,16 @@ test('日报飞书群聊客户端（隔离合成传输）', async context => {
       error instanceof DailyReportFeishuError && error.deliveryUnknown === unknown &&
       match.test(error.message) && !error.message.includes('PRIVATE');
     serve = () => respond({code: 230002, msg: 'PRIVATE-ID/TOKEN'}, 400);
-    await assert.rejects(sendDailyReportMessage(chat, '日报', uuid), isError(false, /加入/));
+    await assert.rejects(sendDailyReportMessage(chat, png, uuid), isError(false, /加入/));
     serve = () => respond({code: 99991672, msg: 'PRIVATE-ID/TOKEN'}, 403);
     await assert.rejects(listDailyReportChats(), isError(false, /im:chat:read/));
     serve = () => respond({code: 230049, msg: 'PRIVATE-ID/TOKEN'}, 400);
-    await assert.rejects(sendDailyReportMessage(chat, '日报', uuid), isError(true, /回执/));
+    await assert.rejects(sendDailyReportMessage(chat, png, uuid), isError(true, /回执/));
     serve = () => { throw new TypeError('PRIVATE network address'); };
-    await assert.rejects(sendDailyReportMessage(chat, '日报', uuid), isError(true, /回执/));
+    await assert.rejects(sendDailyReportMessage(chat, png, uuid), isError(true, /回执/));
     serve = () => respond({code: 0, data: {chat_id: chat}});
-    await assert.rejects(sendDailyReportMessage(chat, '日报', uuid), isError(true, /回执/));
+    await assert.rejects(sendDailyReportMessage(chat, png, uuid), isError(true, /回执/));
     serve = () => new Response('PRIVATE-ID/TOKEN', {headers: {'Content-Length': String(3 * 1024 * 1024)}});
-    await assert.rejects(sendDailyReportMessage(chat, '日报', uuid), isError(true, /回执/));
+    await assert.rejects(sendDailyReportMessage(chat, png, uuid), isError(true, /回执/));
   });
 });

@@ -163,3 +163,5 @@ button.board-live-next:disabled { opacity: .6; cursor: wait; }
  .board-view-tools .board-refresh { width: 44px; height: 44px; padding: 0; }
  .board-refresh span { display: none; }
 }
+
+.board-master-name{display:inline-flex;align-items:center;min-height:44px;color:var(--primary);text-decoration:underline;text-underline-offset:.2em;overflow-wrap:anywhere}

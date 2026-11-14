@@ -45,9 +45,11 @@ try {
  assert.equal(await db.collection('suppliers').countDocuments(fixedSupplierCleanupFilter() as any),1);
  assert.deepEqual(await fixedRows(),fixedBefore,'editing the synthetic supplier cannot change fixed supplier data or versions');
  assert.equal((await suppliers.POST(request('/api/suppliers',supplier))).status,403);
+ await db.collection('users').insertOne({_id:'fixture-manager' as any,username:'fixture-manager',role:'staff',templateId:'manager',passwordVersion:0});
+ const managerCookie='taproom_session='+await (await import('../lib/auth')).createSession('fixture-manager');
  const send=async(type:string,payload:unknown)=>{
   const {revision}=await readStore('admin');
-  return store.POST(request('/api/store',{type,payload,revision},cookie));
+  return store.POST(request('/api/store',{type,payload,revision},managerCookie));
  };
  const nonexistent='/api/beer-images/'+randomUUID();
  let before=await readStore('admin');

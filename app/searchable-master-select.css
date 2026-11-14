@@ -1,3 +1,24 @@
 .purchase-master-select{position:relative;min-width:0}.purchase-master-trigger{width:100%;height:auto;min-height:44px;justify-content:space-between;text-align:left;white-space:normal}.purchase-master-trigger>span:first-child{min-width:0;overflow-wrap:anywhere}.purchase-master-menu{position:relative;margin-top:5px;z-index:30;min-width:0;padding:10px;border:1px solid #d9cbb7;border-radius:10px;background:#fff;box-shadow:0 8px 26px #302b2526}.purchase-master-menu [role=listbox]{max-height:220px;overflow-y:auto;margin:8px 0}.purchase-master-menu [role=option]{display:block;width:100%;padding:10px;text-align:left;border-radius:6px;overflow-wrap:anywhere;font:inherit}.purchase-master-menu [role=option]:hover,.purchase-master-menu [role=option]:focus-visible,.purchase-master-menu [aria-selected=true]{background:#fff0d2}.purchase-master-menu>button{width:100%;border-top:1px solid #e1d9cc}.purchase-master-menu small{display:block;padding:6px;color:#796044}.purchase-master-detail{margin-top:5px}
 
 .purchase-master-menu [role=option]:disabled { color: var(--muted-foreground); background: transparent; cursor: not-allowed; }
+
+.purchase-master-menu [role=option][data-badged]:not(:disabled) {
+ background: #edf5ed;
+ box-shadow: inset 3px 0 #35714e;
+}
+.purchase-master-menu [role=option][data-badged]:not(:disabled):is(:hover,:focus-visible,[aria-selected=true]) {
+ background: #fff0d2;
+}
+.purchase-option-badge {
+ display: inline-block;
+ margin-inline-end: .5em;
+ padding: .1em .55em;
+ border-radius: 1em;
+ background: #225b40;
+ color: white;
+ font-size: .85em;
+ font-weight: 600;
+ white-space: nowrap;
+}
+
+.purchase-master-menu [role=option]:disabled .purchase-option-badge { background: #59635c; }

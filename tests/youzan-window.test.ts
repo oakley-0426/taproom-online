@@ -1,0 +1,20 @@
+import {strict as assert} from 'node:assert';
+import {test} from 'node:test';
+import {validReportDay} from '../lib/youzan-sync';
+import {defaultReportDay,activeReportDay,fixedYouzanWindow,latestClosedReportDay,outsideYouzanWindow} from '../lib/store-business-hours';
+const day='2026-11-12';
+const ms=(s:string)=>Date.parse(s+'+08:00');
+test('北京18时开窗、次日02时关窗，日外和跨午夜没有缺秒或重叠',()=>{
+  assert.equal(fixedYouzanWindow(day,ms(day+'T17:59:59')).phase,'upcoming');
+  assert.equal(fixedYouzanWindow(day,ms(day+'T18:00:00')).phase,'open');
+  assert.equal(fixedYouzanWindow(day,ms('2026-11-13T01:59:59')).end,'2026-11-13 01:59:59');
+  assert.equal(fixedYouzanWindow(day,ms('2026-11-13T02:00:00')).phase,'closed');
+  assert.equal(defaultReportDay(ms('2026-11-13T01:59:59')),day);
+  assert.equal(defaultReportDay(ms('2026-11-13T17:59:59')),day);
+  assert.equal(defaultReportDay(ms('2026-11-13T18:00:00')),'2026-11-13');
+  assert.equal(activeReportDay(ms('2026-11-13T02:00:00')),null);
+  assert.equal(latestClosedReportDay(ms('2026-11-13T01:59:59')),'2026-11-11');
+  assert.equal(latestClosedReportDay(ms('2026-11-13T02:00:00')),day);
+  assert.deepEqual(outsideYouzanWindow(day,ms(day+'T18:00:00')),{start:day+' 02:00:00',end:day+' 17:59:59',started:true});
+  for(const value of ['2026-02-29','2026-11-15','2026-1-1']) assert.equal(validReportDay(value,ms('2026-11-14T04:00:00')),false);
+});

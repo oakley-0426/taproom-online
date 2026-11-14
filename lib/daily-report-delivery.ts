@@ -2,6 +2,7 @@ import {randomUUID} from 'node:crypto';
 import type {ClientSession, Db} from 'mongodb';
 import type {Report} from './domain';
 import {getDb} from '../scripts/mongo.mjs';
+import {dailyBoardImage} from './daily-board-image';
 import {sendDailyReportMessage} from './daily-report-feishu-client';
 
 type Status = 'pending' | 'sending' | 'sent' | 'failed' | 'uncertain';
@@ -75,7 +76,7 @@ export async function deliverNextDailyReport(db:Db,send=sendDailyReportMessage,n
     await finish('uncertain',unknown,true);
     return true;
   }
-  const report=await db.collection<Report & {_id:string}>('daily_reports').findOne({_id:job._id},{projection:{text:1}});
+  const report=await db.collection<Report & {_id:string}>('daily_reports').findOne({_id:job._id},{projection:{day:1,version:1,text:1,boardSnapshot:1}});
   if(!report?.text){
     await finish(job.ambiguous?'uncertain':'failed',job.ambiguous?unknown:'未找到对应版本的日报正文，请核对营业日报。',true);
     return true;
@@ -84,8 +85,18 @@ export async function deliverNextDailyReport(db:Db,send=sendDailyReportMessage,n
     await finish(job.ambiguous?'uncertain':'failed',job.ambiguous?unknown:changed,true);
     return true;
   }
+  let image:Buffer;
+  try{image=await dailyBoardImage(report);}
+  catch{
+    await finish(job.ambiguous?'uncertain':'failed',job.ambiguous?unknown:'无法生成本版酒板截图，请核对日报快照后重试。');
+    return true;
+  }
+  if(!matches(job,await settings(db))){
+    await finish(job.ambiguous?'uncertain':'failed',job.ambiguous?unknown:changed,true);
+    return true;
+  }
   try{
-    await send(job.chatId,report.text,job.uuid);
+    await send(job.chatId,image,job.uuid);
   }catch(error){
     const provider=error as {deliveryUnknown?:boolean;message?:string}|null;
     if(!job.ambiguous && provider?.deliveryUnknown===false){

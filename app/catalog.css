@@ -117,3 +117,5 @@
 .catalog-media-cell{gap:7px;padding:10px}.catalog-media-cell img{height:clamp(112px,calc(var(--catalog-row-height,160px) - 20px),480px);padding:4px}.catalog-media-cell .beer-image-upload-actions{display:flex;flex-wrap:wrap;gap:5px}.catalog-media-cell .beer-image-upload-actions button{min-height:34px;height:auto;padding:5px 8px;font-size:11px}.catalog-media-cell .catalog-image-actions{gap:6px}.catalog-media-cell .catalog-image-actions button{padding:5px 8px;border:1px solid #d8cfba;border-radius:6px;text-decoration:none;background:#fffdf8;min-height:32px}.catalog-image-download{flex-wrap:wrap}.catalog-image-download button{min-height:32px}.catalog-image-quality{overflow-wrap:anywhere}
 
 @media(max-width:560px){.catalog-media-cell .beer-image-upload-actions button,.catalog-media-cell .catalog-image-actions button,.catalog-image-download button{min-height:44px}}
+
+.catalog-master-heading{padding:12px 20px;scroll-margin-top:4rem}.catalog-master-heading h2{font-size:1.25rem;font-weight:700}.catalog-master-heading p{color:var(--muted-foreground);margin-top:4px}

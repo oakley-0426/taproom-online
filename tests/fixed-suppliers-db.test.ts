@@ -109,12 +109,14 @@ try{
   }
  });
  await scenario('catalog supplier creation rejects a missing canonical master and reuses its stable ID after explicit installation',async()=>{
+ await db.collection('users').insertOne({_id:'beer-manager' as any,username:'beer-manager',role:'staff',templateId:'manager'});
+ tokens.manager=await createSession('beer-manager');
   const selected=FIXED_SUPPLIERS[4];await db.collection('suppliers').deleteOne({_id:selected.id as any});
   const before=await records(),beforeBusiness=await business();
-  const failed=await output(await catalogApi.POST(req('/api/catalog',{action:'supplier',name:selected.name})),400);
+  const failed=await output(await catalogApi.POST(req('/api/catalog',{action:'supplier',name:selected.name},'manager')),400);
   assert.match(failed.message,/固定供应商/);assert.deepEqual(await records(),before);assert.deepEqual(await business(),beforeBusiness);
   await install();const stable=await records();
-  const reused=await output(await catalogApi.POST(req('/api/catalog',{action:'supplier',name:selected.name})));
+  const reused=await output(await catalogApi.POST(req('/api/catalog',{action:'supplier',name:selected.name},'manager')));
   assert.equal(reused.id,selected.id);assert.deepEqual(await records(),stable);
   assert.equal(await db.collection('suppliers').countDocuments({name:selected.name}),1);
   assert.equal(await db.collection('kegs').countDocuments(),0);assert.equal(await db.collection('purchases').countDocuments(),0);
@@ -153,7 +155,18 @@ try{
  });
  await scenario('supplier reads derive the fixed marker, enforce view permissions and never write or disclose contacts to view-only staff',async()=>{
   await db.collection('suppliers').updateOne({_id:FIXED_SUPPLIERS[0].id as any},{$set:{contact:'合成私密联系人',phone:'synthetic-phone',wechat:'synthetic-wechat',notes:'合成私密备注'},$unset:{fixedSupplier:''}});
+  await db.collection('suppliers').updateOne({_id:FIXED_SUPPLIERS[1].id as any},{$set:{status:'inactive'}});
   const before=await records(),beforeBusiness=await business();
+  const optionsPath='/api/suppliers?view=order-options';
+  await output(await supplierApi.GET(req(optionsPath,undefined,'anonymous')),401);
+  await output(await supplierApi.GET(req(optionsPath,undefined,'blocked')),403);
+  const options=await output(await supplierApi.GET(req(optionsPath,undefined,'viewer')));
+  type OrderOption={_id:string;name:string;status:string;version:number;settlementTerms:string};
+  const expected:OrderOption[]=before;
+  const activeOptions=expected.filter(row=>row.status==='active')
+   .map(({_id,name,status,version,settlementTerms})=>({_id,name,status,version,settlementTerms}))
+   .sort((a,b)=>Buffer.compare(Buffer.from(a.name),Buffer.from(b.name)));
+  assert.deepEqual(options.suppliers,activeOptions);
   await output(await supplierApi.GET(req('/api/suppliers',undefined,'anonymous')),401);
   await output(await supplierApi.GET(req('/api/suppliers',undefined,'blocked')),403);
   for(const who of ['admin','viewer']){const data=await output(await supplierApi.GET(req('/api/suppliers',undefined,who)));

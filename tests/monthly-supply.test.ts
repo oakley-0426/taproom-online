@@ -119,6 +119,26 @@ future.firstAt=null;future.status='ready';future.arrived='2026-12-08';
 event(future,'receive','2026-12-08T09:00');
 assert.ok(!monthlySupply(state,november).kegs.some(k=>k.id===future.id));
 const admin={id:'test',name:'测试'};
+// Partial master maintenance must work even for an old beer with incomplete identity fields.
+const incompleteMaster=structuredClone(concurrent);
+const selectedMaster=incompleteMaster.beers[0];
+selectedMaster.abv='';
+selectedMaster.brewery='';
+selectedMaster.style='待分类';
+delete selectedMaster.styleLabel;
+const profile=command(incompleteMaster,'beerProfileUpdate',{
+ beerId:selectedMaster.id,style:'皮尔森',operatingRole:'轮换'
+},admin).state;
+assert.deepEqual(profile.beers[0],{...selectedMaster,style:'皮尔森',operatingRole:'轮换'});
+assert.deepEqual(profile.beers.slice(1),incompleteMaster.beers.slice(1));
+assert.deepEqual(profile.kegs,incompleteMaster.kegs);
+assert.deepEqual(profile.sessions,incompleteMaster.sessions);
+const updatedSupply=monthlySupply(profile,november);
+assert.ok(updatedSupply.kegs.some(k=>k.beerId===selectedMaster.id&&k.category==='拉格'&&k.style==='皮尔森'&&k.role==='轮换'));
+assert.deepEqual(updatedSupply.beers,monthlySupply(incompleteMaster,november).beers);
+assert.throws(()=>command(profile,'beerProfileUpdate',{beerId:selectedMaster.id,style:'拉格',price:'20'},admin),/资料/);
+assert.throws(()=>command(profile,'beerProfileUpdate',{beerId:selectedMaster.id,abv:'101'},admin),/酒精度/);
+
 const userForm=beerInformationForm({...concurrent.beers[0],abv:'5'});
 const base=JSON.stringify(userForm);
 userForm.operatingRole='新品试售';

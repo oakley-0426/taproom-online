@@ -64,7 +64,7 @@ export default function SystemSidebar({user,current,onNavigate,stockCount,onLogo
     return onNavigate&&!routePages.has(entry.id)?<button key={entry.id} type="button" {...shared} onClick={()=>{onNavigate(entry.id as WorkspaceView);setMoreOpen(false);}}>{contents}</button>:<a key={entry.id} href={entry.href} {...shared}>{contents}</a>;
   };
   return <aside className="sidebar system-sidebar">
-    <div className="wordmark"><BrandLogo/><span>门店智能管理</span></div>
+    <a className="wordmark" href="/tap-control" aria-label="顽啤猴 · 返回门店主页"><BrandLogo/><span>门店智能管理</span></a>
     <BuildIdentity className="env-label"/>
     <p className="mobile-nav-hint">左右滑动切换 · 辅助功能在更多</p>
     <nav ref={navigation} aria-label="系统导航">

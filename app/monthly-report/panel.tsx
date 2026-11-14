@@ -40,12 +40,13 @@ function Overview({report}:{report:MonthlyReport}){
 
 function ReportReader(){
   const [selected,setSelected]=useState(''),[report,setReport]=useState<MonthlyReport|null>(null),[limitMonth,setLimitMonth]=useState(''),[error,setError]=useState('');
+  const [notice,setNotice]=useState('');
   const [section,setSection]=useState<Section>('概览'),[drill,setDrill]=useState<Drill|null>(null),[attempt,setAttempt]=useState(0);
   useEffect(()=>{
     let controller:AbortController|undefined,disposed=false;
     const clear=()=>{controller?.abort();setReport(null);setError('');};
-    const load=async()=>{
-      clear();
+    const load=async(keep=false)=>{
+      if(keep){controller?.abort();setError('');}else clear();
       if(document.hidden||disposed)return;
       const current=new AbortController();
       controller=current;
@@ -57,25 +58,27 @@ function ReportReader(){
           throw Error('月报读取失败，请稍后重试。');
         }
         const data:MonthlyReport=await response.json();
-        if(!disposed&&!current.signal.aborted){setReport(data);setLimitMonth(data.currentMonth);}
+        if(!disposed&&!current.signal.aborted){setReport(data);setLimitMonth(data.currentMonth);if(keep)setNotice(n=>n+' 月报已更新。');}
       }catch(cause){if(!disposed&&!current.signal.aborted)setError(cause instanceof TypeError?'无法连接服务器，请检查网络后重试。':cause instanceof Error?cause.message:'月报读取失败。');}
     };
     const onVisibility=()=>{if(document.hidden)clear();else void load();};
     const onRestore=(event:PageTransitionEvent)=>{if(event.persisted)void load();};
+    const reload=()=>void load(), afterSave=()=>void load(true);
     void load();
-    window.addEventListener('taproom:refresh',load);window.addEventListener('taproom:account-ended',clear);
+    window.addEventListener('taproom:monthly-beer-saved',afterSave);window.addEventListener('taproom:refresh',reload);window.addEventListener('taproom:account-ended',clear);
     window.addEventListener('pagehide',clear);window.addEventListener('pageshow',onRestore);
     document.addEventListener('visibilitychange',onVisibility);
-    return ()=>{disposed=true;controller?.abort();window.removeEventListener('taproom:refresh',load);window.removeEventListener('taproom:account-ended',clear);window.removeEventListener('pagehide',clear);window.removeEventListener('pageshow',onRestore);document.removeEventListener('visibilitychange',onVisibility);};
+    return ()=>{disposed=true;controller?.abort();window.removeEventListener('taproom:monthly-beer-saved',afterSave);window.removeEventListener('taproom:refresh',reload);window.removeEventListener('taproom:account-ended',clear);window.removeEventListener('pagehide',clear);window.removeEventListener('pageshow',onRestore);document.removeEventListener('visibilitychange',onVisibility);};
   },[selected,attempt]);
-  const selectMonth=(month:string)=>{if(!month||month===report?.month)return;setReport(null);setError('');setDrill(null);setSelected(month);};
+  const selectMonth=(month:string)=>{if(!month||month===report?.month)return;setReport(null);setError('');setDrill(null);setNotice('');setSelected(month);};
   return <main className="mr-report"><div className="mr-controls"><label htmlFor="mr-month">营业月份<input id="mr-month" type="month" value={selected||report?.month||''} max={limitMonth||undefined} onChange={e=>{if(e.target.validity.valid)selectMonth(e.target.value);}}/></label>{report&&<p className="mr-cutoff"><span>统计截至 <time dateTime={new Date(report.period.cutoff).toISOString()}>{timestamp(report.period.cutoff)}</time></span><span>门店时间 · 上海</span></p>}</div>
     <nav className="mr-tabs" aria-label="月报分区">{sections.map(s=><button key={s} type="button" aria-current={s===section?'page':undefined} onClick={()=>setSection(s)}>{s}</button>)}</nav>
+    {notice&&<p role="status" className="mr-save-notice">{notice}</p>}
     {error?<div className="mr-section"><p role="alert">{error}</p><button className="mr-more" onClick={()=>setAttempt(i=>i+1)}>重试</button></div>:!report?<p className="mr-empty" role="status">正在读取月报…</p>:
     <div key={report.month}>
       {section==='概览'&&<><Overview report={report}/><Review supply={report.supply}/><Notes notes={[...report.period.notes,...report.supply.notes,...report.finance.notes]}/></>}
       {section==='品类'&&<Mix supply={report.supply} onDrill={(kind,value)=>{setDrill({kind,value});setSection('酒款与单桶');}}/>}
-      {section==='酒款与单桶'&&<Beers supply={report.supply} drill={drill} onClear={()=>setDrill(null)}/>}
+      {section==='酒款与单桶'&&<Beers supply={report.supply} drill={drill} onClear={()=>setDrill(null)} onSaved={name=>{setNotice(name+'的酒款主档已保存。');window.dispatchEvent(new Event('taproom:monthly-beer-saved'));}}/>}
       {section==='酒板'&&<MonthlyBoards slots={report.supply.slots}/>}
       {section==='库存与备货'&&<Stock finance={report.finance}/>}
       {section==='财务'&&<Accounts finance={report.finance}/>}

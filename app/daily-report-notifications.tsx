@@ -67,11 +67,11 @@ export default function DailyReportNotifications({userId,revision}:{userId:strin
   }
   return <section className="report-notify report-item" aria-labelledby="report-notify-heading">
     <div className="report-notify-heading"><div><h3 id="report-notify-heading">飞书群通知</h3>
-      <p className="muted">{!saved?(error?'设置读取失败':'正在读取设置…'):saved.enabled?'已开启 · 结束营业后自动发送当版日报':'未开启 · 结束营业后仅在此保存日报'}</p></div>
+      <p className="muted">{!saved?(error?'设置读取失败':'正在读取设置…'):saved.enabled?'已开启 · 结束营业后自动发送当版酒板截图':'未开启 · 结束营业后仅在此保存日报'}</p></div>
       {saved?.admin&&!editing&&<Button variant="outline" onClick={edit}>设置接收群</Button>}
     </div>
     {editing&&<form className="form-stack" onSubmit={event=>{event.preventDefault();void save();}}>
-      <label className="report-notify-toggle"><input type="checkbox" checked={enabled} disabled={busy} onChange={event=>setEnabled(event.target.checked)}/>结束营业后发送到飞书群</label>
+      <label className="report-notify-toggle"><input type="checkbox" checked={enabled} disabled={busy} onChange={event=>setEnabled(event.target.checked)}/>结束营业后发送酒板截图到飞书群</label>
       <label>接收群 ID<Input value={chatId} required={enabled} maxLength={123} pattern="oc_[A-Za-z0-9_\-]+" placeholder="oc_…" disabled={busy} onChange={event=>setChatId(event.target.value)} /></label>
       <p className="muted">请先将门店飞书应用机器人加入接收群，并允许机器人在群内发言。</p>
       <div><Button type="button" variant="outline" disabled={busy} onClick={()=>void loadChats()}>从机器人已加入的群中选择</Button></div>

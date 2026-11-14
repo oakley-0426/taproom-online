@@ -11,7 +11,9 @@ const envKeys=['BEER_SEARCH_PROVIDER','TENCENT_SEARCHPRO_API_KEY','TENCENTCLOUD_
 const envBefore=Object.fromEntries(envKeys.map(k=>[k,process.env[k]]));
 try{
  for(const k of envKeys)delete process.env[k];
- const setup=await auth.POST(new Request(base+'/api/auth',{method:'POST',headers:{Origin:base,'Content-Type':'application/json'},body:JSON.stringify({action:'setup',username:'search-test',password:randomUUID()+'A1'})}));assert.equal(setup.status,200);const cookie=setup.headers.get('set-cookie')!.split(';')[0];
+ const setup=await auth.POST(new Request(base+'/api/auth',{method:'POST',headers:{Origin:base,'Content-Type':'application/json'},body:JSON.stringify({action:'setup',username:'search-test',password:randomUUID()+'A1'})}));assert.equal(setup.status,200);
+ await db.collection('users').updateOne({_id:'admin' as any},{$set:{accountType:'developer'}});
+ const cookie=setup.headers.get('set-cookie')!.split(';')[0];
  assert.equal((await api.GET(new Request(base+'/api/catalog/search'))).status,401);
  assert.equal((await api.POST(request({name:'酒款'}))).status,401);assert.equal((await api.POST(request({name:'酒款'},cookie,randomUUID(),'http://foreign.invalid'))).status,403);
  await db.collection('users').insertOne({_id:'staff-search' as any,username:'staff-search',role:'staff',passwordVersion:0});const staff=await createSession('staff-search');
@@ -33,30 +35,29 @@ try{
  assert.equal((await api.POST(request({name:'SearchPro Beer'},cookie,searchKey))).status,200);assert.equal(calls,5);
  process.env.TENCENT_TOKENHUB_API_KEY='model-test-secret';
  const sharp=(await import('sharp')).default,bytes=await sharp({create:{width:900,height:900,channels:3,background:'white'}}).png().toBuffer();
- const imagePage='https://halfwaycrooks.beer/beer/test-verified/',imageUrl='https://cdn.halfwaycrooks.beer/test-verified.png';let modelCalls=0,changeOwner=false;
- const ownerBefore=(await db.collection('store_meta').findOne({_id:'main' as any}))!.owner;
+ const imagePage='https://halfwaycrooks.beer/beer/test-verified/',imageUrl='https://cdn.halfwaycrooks.beer/test-verified.png';let modelCalls=0,revokeMaintenance=false;
  globalThis.fetch=async(input)=>{
   const url=String(input);
   if(url.includes('api.wsa.cloud.tencent.com'))return Response.json({Response:{Pages:[JSON.stringify({url:imagePage,title:'Test Verified',passage:'Test Verified by Halfway Crooks Beer. ABV 5.2%'})],Version:'standard',RequestId:'image-search'}});
   if(url.includes('tokenhub.tencentmaas.com')){modelCalls++;return Response.json({choices:[{message:{content:JSON.stringify(modelCalls%2?{identity:'matched',brewery:'Halfway Crooks Beer',name:'Test Verified',fields:[{field:1,value:'5.2',url:imagePage,quote:'ABV 5.2%'}]}:{identity:'matched',approvedFields:[1]})}}]});}
   if(url===imagePage)return new Response(`<img alt="Test Verified" src="${imageUrl}">`,{headers:{'Content-Type':'text/html'}});
-  if(url===imageUrl){if(changeOwner)await db.collection('store_meta').updateOne({_id:'main' as any},{$set:{owner:'changed-for-test'}});return new Response(bytes,{headers:{'Content-Type':'image/png'}});}
+  if(url===imageUrl){if(revokeMaintenance)await db.collection('users').updateOne({_id:'admin' as any},{$unset:{accountType:''}});return new Response(bytes,{headers:{'Content-Type':'image/png'}});}
   throw Error('Unexpected test fetch');
  };
  const withImage=await api.POST(request({name:'Test Verified'},cookie));assert.equal(withImage.status,200);
  const imageRow=await db.collection('catalog_research').findOne({_id:(await withImage.json()).id});
  assert.equal(imageRow!.review.images[0].width,900);assert(imageRow!.review.images[0].url.startsWith('/api/beer-images/'));assert.equal(await db.collection('beer_image_files.files').countDocuments(),1);
- changeOwner=true;const filesBefore=await db.collection('beer_image_files.files').countDocuments();
+ revokeMaintenance=true;const filesBefore=await db.collection('beer_image_files.files').countDocuments();
  const orphan=await api.POST(request({name:'Test Verified Fail'},cookie));assert.equal(orphan.status,403);assert.equal(await db.collection('beer_image_files.files').countDocuments(),filesBefore);
- await db.collection('store_meta').updateOne({_id:'main' as any},{$set:{owner:ownerBefore}});
+ await db.collection('users').updateOne({_id:'admin' as any},{$set:{accountType:'developer'}});
  // A storage cleanup failure must preserve the business response and release
  // the per-user search lock. Deliberately left files stay in this isolated DB.
  const {GridFSBucket}=await import('mongodb'),originalDelete=GridFSBucket.prototype.delete,originalError=console.error,cleanupErrors:string[]=[];
  try{
   GridFSBucket.prototype.delete=async()=>{throw Error('simulated cleanup failure');};console.error=(message)=>cleanupErrors.push(String(message));
   const cleanupFailure=await api.POST(request({name:'Test Cleanup Failure'},cookie));assert.equal(cleanupFailure.status,403);assert(cleanupErrors.includes('[catalog-search] staged image cleanup failed'));
- }finally{GridFSBucket.prototype.delete=originalDelete;console.error=originalError;await db.collection('store_meta').updateOne({_id:'main' as any},{$set:{owner:ownerBefore}});}
- changeOwner=false;
+ }finally{GridFSBucket.prototype.delete=originalDelete;console.error=originalError;await db.collection('users').updateOne({_id:'admin' as any},{$set:{accountType:'developer'}});}
+ revokeMaintenance=false;
  assert.equal((await api.POST(request({name:'After Cleanup Failure',preview:true},cookie))).status,200,'Cleanup failure must release the search lock for the next request');
  console.log('PASS: failed staged-image cleanup preserves the business response, logs no private error details and releases the per-user search lock.');
  delete process.env.TENCENT_TOKENHUB_API_KEY;

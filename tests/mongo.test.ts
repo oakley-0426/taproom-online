@@ -14,7 +14,9 @@ try{
  const catalogResponse=await catalog.GET(new Request(base+'/api/catalog',{headers:{Cookie:cookie}}));assert.equal(catalogResponse.status,200);
  const catalogData=await catalogResponse.json();assert.equal(catalogData.rows.length,5);assert.equal(catalogData.rows[0].id,'research-test');assert.equal(catalogData.rows[0]._id,undefined);
  assert.equal(await db.collection('kegs').countDocuments(),0);
- const postCatalog=(p:any,key=randomUUID(),c=cookie)=>{const req=request('/api/catalog',p,c);req.headers.set('Idempotency-Key',key);return catalog.POST(req);};
+ await db.collection('users').insertOne({_id:'fixture-manager' as any,username:'fixture-manager',role:'staff',templateId:'manager',passwordVersion:0});
+ const managerCookie='taproom_session='+await (await import('../lib/auth')).createSession('fixture-manager');
+ const postCatalog=(p:any,key=randomUUID(),c=managerCookie)=>{const req=request('/api/catalog',p,c);req.headers.set('Idempotency-Key',key);return catalog.POST(req);};
  const cupResult=await postCatalog({action:'cup',name:'测试杯 330ml'});assert.equal(cupResult.status,200);const cup=await cupResult.json();
  assert.equal((await postCatalog({action:'cup',name:'测试杯 330ml'})).status,200);assert.equal(await db.collection('catalog_cups').countDocuments(),1);
  assert.equal((await postCatalog({action:'option',field:18,name:'已通知发货'})).status,200);
@@ -54,7 +56,7 @@ try{
  assert.equal((await postCatalog(currentPayload,randomUUID(),'taproom_session='+staffToken)).status,403);
  const materialCountBefore=await db.collection('catalog_research').countDocuments();
  const material=await import('../app/api/catalog/material/route');
- const upload=(filename:string,content:string,c=cookie,origin=base)=>{const body=new FormData();body.set('file',new File([content],filename));return new Request(base+'/api/catalog/material',{method:'POST',headers:{Cookie:c,Origin:origin},body});};
+ const upload=(filename:string,content:string,c=managerCookie,origin=base)=>{const body=new FormData();body.set('file',new File([content],filename));return new Request(base+'/api/catalog/material',{method:'POST',headers:{Cookie:c,Origin:origin},body});};
  assert.equal((await material.POST(upload('order.txt','龙脊*1',''))).status,401);
  assert.equal((await material.POST(upload('order.txt','龙脊*1','taproom_session='+staffToken))).status,403);
  assert.equal((await material.POST(upload('order.txt','龙脊*1',cookie,'http://other.invalid'))).status,403);

@@ -44,6 +44,8 @@ try {
   let state = command(snapshot.state, 'demo', {}, admin, now).state;
   // The positive poster archive fixture confirms complete synthetic facts.
   state = command(state, 'beerSave', {...state.beers.find(beer => beer.id === 'fixed-chat'), abv: '5'}, admin, now).state;
+  // Seed the physical A2 reserve referenced by the restored succession history.
+  state = command(state, 'receive', {beerId:'fixed-chat', slot:'A2', count:1, liters:20, arrived:state.businessDay}, admin, now).state;
   const firstBinding = state.sessions[0];
   state = command(state, 'temporary', {kegId: firstBinding.kegId, sessionId: firstBinding.id, reason: '恢复测试临时下枪'}, admin, now).state;
   state = command(state, 'mount', {kegId: firstBinding.kegId, tap: firstBinding.tap, scannedCode: firstBinding.kegId, connectionConfirmed: true}, admin, now).state;
@@ -200,6 +202,25 @@ try {
     chatId:notifySettings.chatId,settingsVersion:notifySettings.version,uuid:randomUUID(),
     status:'sent',detail:'飞书已确认收件。',dueAt:observationAt
   });
+  const day = '2026-11-11';
+  const order = {
+    tid: 'synthetic-tid', shopId: '1001', paidAt: day + ' 15:30:00', updatedAt: day + ' 15:31:00',
+    status: 'TRADE_SUCCESS', paymentFen: 3200, refundState: null,
+    items: [{oid: '1', title: '合成杯装酒', quantity: 1, paymentFen: 3200}],
+  };
+  await db.collection('youzan_report_days').insertOne({
+    _id: day, shopId: order.shopId, syncedAt: day + 'T17:00:00.000Z', orderCount: 1,
+    paymentFen: order.paymentFen, recentWindow: false, reportEnd: day + ' 23:59:59',
+    window: {start: day + ' 00:00:00', end: day + ' 23:59:59', basis: '北京时间自然日'},
+  });
+  await db.collection('youzan_report_orders').insertOne({_id: day + '/' + order.tid, day, order});
+  await db.collection('youzan_sales_records').insertMany([
+    {_id: 'order/' + order.tid, kind: 'order', order},
+    {_id: 'refund/synthetic-refund', kind: 'refund', refund: {refundId: 'synthetic-refund', tid: order.tid, oid: '1', fen: 500}},
+    {_id: 'window/' + day, kind: 'window', day, start: day + ' 00:00:00', end: day + ' 23:59:59', ordersAt: day + 'T18:00:00Z', refundsAt: day + 'T18:01:00Z'},
+    {_id: 'changes/orders', kind: 'cursor', until: day + ' 23:59:59'},
+    {_id: 'changes/refunds', kind: 'cursor', until: day + ' 23:59:59'},
+  ]);
   const payload = await captureBackup(db, client);
   assert.equal(validateBackup(payload).legacy, false);
   assert.equal(payload.format,'taproom-mongo-backup-v3');assert.equal(payload.collections,undefined);

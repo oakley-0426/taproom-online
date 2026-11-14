@@ -54,7 +54,7 @@ async function row(beerId = 'fixed-normal', who = 'owner') {const page = await c
 async function saveCatalog(overrides: Record<string, unknown> = {}) {
   const current = await row(), beer = (await readStore('owner')).state.beers.find(entry => entry.id === 'fixed-normal')!;
   const body = {id: current.row.id, version: current.row.version, revision: current.page.revision, beerId: beer.id, values: current.row.values, supplierId: '', cupId: '', createBeer: false, details: {brewery: beer.brewery, style: beer.style, origin: beer.origin}, ...overrides};
-  return {response: await catalog.POST(request('/api/catalog', body, 'owner')), body};
+  return {response: await catalog.POST(request('/api/catalog', body, 'developer')), body};
 }
 async function receive(beerId = 'fixed-normal', slot = 'A1', count = 1) {
   const current = await readStore('owner');
@@ -86,7 +86,7 @@ try {
     assert.equal(worksheet.row.values[19], '01号上枪'); assert.equal(worksheet.row.values[20], 'A1'); assert.equal(worksheet.row.values[28], '1'); assert.equal(worksheet.row.values[29], '2'); assert.equal(worksheet.row.values[2], values[2]);
     assert.equal(new Set(worksheet.page.rows.map((entry: any) => entry.id)).size, worksheet.page.rows.length);
     const master = inventory.state.beers.find((entry: any) => entry.id === item.beerId);
-    await json(await store.POST(request('/api/store', {type: 'beerSave', revision: inventory.revision, payload: {...master, imageUrl: master.imageUrl || '', name: '合成联动正常人'}}, 'owner')));
+    await json(await store.POST(request('/api/store', {type: 'beerSave', revision: inventory.revision, payload: {...master, imageUrl: master.imageUrl || '', name: '合成联动正常人'}}, 'developer')));
     assert.equal((await row()).row.values[0], '合成联动正常人');
     const removal = await proposal('1号酒头临时下枪，原因：联动复核'); assert.equal(removal.beerName, '合成联动正常人'); assert.equal(removal.beerId, item.beerId); assert.equal(removal.kegId, item.kegId);
     await json(await execute(removal)); assert.equal((await row()).row.values[19], '未上枪'); assert.equal((await row()).row.values[29], '2'); assert.equal(await db.collection('beers').countDocuments(), 4);

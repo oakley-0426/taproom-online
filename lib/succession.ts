@@ -1,5 +1,5 @@
-import {boardSlotMatch} from './beer-board';
-import {slots,match,dayOf,type Store,type Beer,type Keg,type Slot} from './domain';
+import {hasSelectionHistory} from './board-rotation';
+import {slots,dayOf,type Store,type Beer,type Keg,type Slot} from './domain';
 import {catalogInventoryByBeer} from './catalog-inventory';
 import {catalogLifecycleSources} from './catalog-lifecycle';
 import type {LifecyclePlan} from './lifecycle-types';
@@ -20,9 +20,8 @@ export function checkedPlanInput(input:any,state:Store,plans:SuccessionPlan[],to
  if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(k=>!['action','revision','slotId','version','nextBeerId','expectedOn','liters','preparationDays','ruleConfirmed','supply','confirmed','source'].includes(k))||input.source!==undefined&&input.source!=='board')fail('接续计划格式不正确');
  if(!['save','cancel'].includes(input.action)||input.confirmed!==true||!Number.isSafeInteger(input.revision)||input.revision<0||!Number.isSafeInteger(input.version)||input.version<0)fail('请明确确认并保留版本信息');
  const slot=slots.find(s=>s.id===input.slotId)||fail('销售位不存在');const old=plans.find(p=>p.slotId===slot.id);if((old?.version||0)!==input.version)fail('计划版本已变化，请刷新核对',409);
- if(input.action==='cancel')return {slot,old,boardSelection:false,nextBeerId:slot.fixed||'',expectedOn:'',liters:null,preparationDays:null,supply:null};
+ if(input.action==='cancel')return {slot,old,boardSelection:false,nextBeerId:'',expectedOn:'',liters:null,preparationDays:null,supply:null};
  const beer=state.beers.find(b=>b.id===input.nextBeerId)||fail('请选择已有酒款');const boardSelection=input.source==='board'||(old?.boardSelection===true&&old.nextBeerId===beer.id);
- const matching=boardSelection?boardSlotMatch(beer,slot,state):match(beer,slot);if(!matching.ok)fail('酒款不符合该销售位要求');if(matching.manual&&input.ruleConfirmed!==true)fail('请人工确认该位匹配规则');
  if(input.expectedOn!==''&&!validDay(input.expectedOn))fail('预计接续日期无效');if(input.liters!==null&&(!Number.isFinite(input.liters)||input.liters<=0||input.liters>1000))fail('请填写有效规格或留空');if(input.preparationDays!==null&&(!Number.isSafeInteger(input.preparationDays)||input.preparationDays<0||input.preparationDays>365))fail('准备天数为0至365的整数，未知请留空');
  let supply:SuccessionSupply|null=null;
  if(input.supply!==null){const value=input.supply;if(!value||typeof value!=='object'||Array.isArray(value))fail('供给关联无效');
@@ -47,7 +46,7 @@ export function successionPastTiming(timing:{label:string;basis:string},expected
 export function successionRows(state:Store,plans:SuccessionPlan[],sources:any[]=[],lifecyclePlans:LifecyclePlan[]=[],cups:any[]=[],suppliers:any[]=[],today=dayOf(new Date().toISOString())){
  const inventory=catalogInventoryByBeer(state,sources,today),preparations=catalogLifecycleSources(state,lifecyclePlans,cups,suppliers);
  return slots.map(slot=>{
-  const stored=plans.find(p=>p.slotId===slot.id),nextBeerId=stored?.nextBeerId??slot.fixed??'',plan=stored?(({_id,mutations,...rest})=>rest)(stored):null,nextBeer=state.beers.find(b=>b.id===nextBeerId)||null,session=state.sessions.find(s=>s.slot===slot.id&&!s.end),liveKeg=session&&state.kegs.find(k=>k.id===session.kegId),current=liveKeg&&session?{beer:state.beers.find(b=>b.id===liveKeg.beerId),kegId:liveKeg.id,tap:session.tap,paused:session.paused}:null;
+  const stored=plans.find(p=>p.slotId===slot.id),nextBeerId=stored&&hasSelectionHistory(stored)?stored.nextBeerId:'',plan=stored?(({_id,mutations,...rest})=>({...rest,nextBeerId}))(stored):null,nextBeer=state.beers.find(b=>b.id===nextBeerId)||null,session=state.sessions.find(s=>s.slot===slot.id&&!s.end),liveKeg=session&&state.kegs.find(k=>k.id===session.kegId),current=liveKeg&&session?{beer:state.beers.find(b=>b.id===liveKeg.beerId),kegId:liveKeg.id,tap:session.tap,paused:session.paused}:null;
   const claimed=(key:string)=>plans.find(p=>p.slotId!==slot.id&&p.nextBeerId&&claimKeys(p,state).includes(key))?.slotId||'';
   const kegs=state.kegs.filter(k=>k.beerId===nextBeerId).map(k=>{const claimedBy=claimed('keg:'+k.id),reason=claimedBy?'已保障'+claimedBy:kegEligibility(k,slot,nextBeerId,stored?.liters??null,today);return {id:k.id,liters:k.liters,status:k.status,slot:k.slot,expires:k.expires,remaining:k.remaining,eligible:!reason,reason,claimedBy};});
   const purchases=state.purchases.filter(p=>p.beerId===nextBeerId).map(p=>{const line=inventory[nextBeerId]?.lines.find(l=>l.purchaseId===p.id),units=Array.from({length:Math.max(0,p.count-(line?.canceled||0)-p.receiptIds.length)},(_,i)=>i+p.receiptIds.length+1).filter(unit=>!claimed('purchase:'+p.id+':'+unit)),source=line?.submissionId?sources.find(s=>String(s._id)===line.submissionId):null;return {id:p.id,liters:p.liters,supplierName:p.supplierName,ordered:p.count,shipped:line?.shipped??null,received:p.receiptIds.length,reservedOutside:line?.reservedOutside??null,transitOutstanding:line?.transitOutstanding??null,outstanding:line?.outstanding||0,needsReview:line?.needsReview||false,canceled:line?.canceled||0,units:line?.needsReview?[]:units,submissionId:line?.submissionId,itemId:line?.itemId,shipments:source?(source.shipments||[]).filter((batch:any)=>batch.items.some((i:any)=>i.itemId===line?.itemId)).map((batch:any)=>({id:batch.id,shippedOn:batch.shippedOn,count:batch.items.find((i:any)=>i.itemId===line?.itemId)?.count||0})):[],expectedArrivalLabel:'交期待核实'};});

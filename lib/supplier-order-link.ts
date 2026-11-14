@@ -6,7 +6,7 @@ import {readStore,saveStore} from '../db/store';
 import {applyReviewedPurchaseBeers} from './purchase-document-order-db';
 import {bindConfirmedPurchaseSupply} from './procurement-db';
 import {getDb} from '../scripts/mongo.mjs';
-import {authorizeCommit,audit,requirePermissions,type AuthorizedActor} from './authorization';
+import {authorizeCommit,audit,requirePermissions,type AuthorizedActor,requireOrderPermissions,authorizeOrderCommit} from './authorization';
 import {lifecycleBeerVersion} from './lifecycle';
 import {catalogBeerCandidateAvailable} from './catalog-candidates-db';
 import {supplierReply,SupplierIntakeError} from './supplier-intake';
@@ -14,7 +14,7 @@ const permissions=['supplier.view','supplier.contacts','beer.view','beer.edit','
 const sha=(value:unknown)=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
 /** Explicit identity linking never adopts supplier text or changes stock, money or order snapshots. */
 export async function linkSupplierPreparation(user:AuthorizedActor,input:any,key:string|null){
- requirePermissions(user,permissions);
+ requireOrderPermissions(user,permissions);
  if(!key||!key.trim()||key.length>120||!input||Object.keys(input).some(k=>!['action','id','version','revision','beerId','beerSnapshotHash','confirmed'].includes(k))||input.action!=='link'||input.confirmed!==true||typeof input.id!=='string'||!/^supplier-preparation-[a-f0-9]{64}$/.test(input.id)||!Number.isSafeInteger(input.version)||!Number.isSafeInteger(input.revision)||typeof input.beerId!=='string'||!input.beerId)throw new SupplierIntakeError('请选择并明确确认对应共享酒款');
  const db=await getDb(),task=await db.collection('supplier_preparation_tasks').findOne({_id:input.id as any});
  if(!task)throw new SupplierIntakeError('准备任务不存在',404);
@@ -29,7 +29,7 @@ export async function linkSupplierPreparation(user:AuthorizedActor,input:any,key
  const result={ok:true,message:'本款已关联共享酒款，订单快照、付款及库存保持，可继续准备或实收',purchaseId:purchase.id,beerId:beer.id};
  const saved=await saveStore(snapshot.state,snapshot.revision,async(tx,session)=>{
   if(!await catalogBeerCandidateAvailable(tx,beer.id,session))throw new SupplierIntakeError('关联酒款主档已删除，请保留订单及其他输入并重新选择',409);
-  const fresh=await authorizeCommit(tx,session,user,permissions),source=await tx.collection('supplier_intake_submissions').findOne({_id:task.submissionId,realm:'supplier',supplierId:task.supplierId},{session});
+  const fresh=await authorizeOrderCommit(tx,session,user,permissions),source=await tx.collection('supplier_intake_submissions').findOne({_id:task.submissionId,realm:'supplier',supplierId:task.supplierId},{session});
   const item=source?.items.find((item:any)=>item.purchaseId===purchase.id&&item.id===ref!.itemId);
   if(!source||!item||item.beerId)throw new SupplierIntakeError('订单来源已变化，请重新读取',409);
   const library=ref!.libraryId?await tx.collection('supplier_library').findOne({_id:ref!.libraryId as any,supplierId:task.supplierId},{session}):null;
@@ -48,7 +48,8 @@ export async function linkSupplierPreparation(user:AuthorizedActor,input:any,key
 
 /** Save a recoverable draft master after ordering, before any identity association. */
 export async function createSupplierPreparationBeer(user:AuthorizedActor,input:any,key:string|null){
- requirePermissions(user,permissions);
+ const masterPermissions=permissions;
+ requirePermissions(user,masterPermissions);
  if(!key||!key.trim()||key.length>120||!input||Array.isArray(input)||Object.keys(input).some(k=>!['action','id','version','revision','newBeer','confirmed','linkAfterCreate'].includes(k))||(input.linkAfterCreate!==undefined&&typeof input.linkAfterCreate!=='boolean')||input.action!=='create_beer'||input.confirmed!==true||typeof input.id!=='string'||!/^supplier-preparation-[a-f0-9]{64}$/.test(input.id)||!Number.isSafeInteger(input.version)||!Number.isSafeInteger(input.revision)||!input.newBeer||Array.isArray(input.newBeer)||Object.keys(input.newBeer).some(k=>!['name','brewery'].includes(k))||typeof input.newBeer.name!=='string'||!input.newBeer.name.trim()||input.newBeer.name.length>240||typeof input.newBeer.brewery!=='string'||input.newBeer.brewery.length>120)throw new SupplierIntakeError('请核对新增酒款名称与酒厂；未知酒厂可以留空');
  const db=await getDb(),task=await db.collection('supplier_preparation_tasks').findOne({_id:input.id as any});
  if(!task)throw new SupplierIntakeError('准备任务不存在',404);
@@ -65,7 +66,7 @@ export async function createSupplierPreparationBeer(user:AuthorizedActor,input:a
  try{next=applyReviewedPurchaseBeers(user,snapshot.state,[{id,name,brewery}],new Date().toISOString());if(input.linkAfterCreate){const beer=next.beers.find(value=>value.id===id)!,f=task.fields;next=command(next,'beerSave',{...beer,name,brewery,style:styles.includes(f.style)?f.style:f.style?'其他':'待分类',styleLabel:styles.includes(f.style)?'':f.style||'',origin:['中国','日本','欧洲','美洲','其他','未知'].includes(f.origin)?f.origin:f.origin?'其他':'未知',originLabel:['中国','日本','欧洲','美洲','其他','未知'].includes(f.origin)?'':f.origin||'',abv:f.abv||'',ibu:f.ibu||'',catalog:{...(beer.catalog||{}),'2':f.description||'','5':f.englishName||''}},user,new Date().toISOString(),{beerInformation:'draft'}).state;const linked=next.purchases.find(value=>value.id===purchase.id)!;linked.beerId=id;linked.updatedAt=new Date().toISOString();}}catch(error){throw new SupplierIntakeError(error instanceof Error?error.message:'新增酒款校验失败，请核对输入');}
  const result={ok:true,message:input.linkAfterCreate?'本款已使用供应商来源新增并关联，完整资料待核对；可直接继续准备':'酒款草稿主档已新增并选中，请核对身份后关联原订购；其他资料可继续准备',purchaseId:purchase.id,beerId:id};
  const saved=await saveStore(next,snapshot.revision,async(tx,session)=>{
-  const fresh=await authorizeCommit(tx,session,user,permissions),source=await tx.collection('supplier_intake_submissions').findOne({_id:task.submissionId,realm:'supplier',supplierId:task.supplierId},{session}),item=source?.items.find((item:any)=>item.purchaseId===purchase.id&&item.id===ref.itemId);
+  const fresh=await authorizeCommit(tx,session,user,masterPermissions),source=await tx.collection('supplier_intake_submissions').findOne({_id:task.submissionId,realm:'supplier',supplierId:task.supplierId},{session}),item=source?.items.find((item:any)=>item.purchaseId===purchase.id&&item.id===ref.itemId);
   if(!source||!item||item.beerId)throw new SupplierIntakeError('订单来源已变化，请重新读取核对；本次未新增',409);
   await verifySupplierPreparationAttachments(tx,session,task.supplierId,task.fields);
   if(input.linkAfterCreate){const library=ref.libraryId?await tx.collection('supplier_library').findOne({_id:ref.libraryId as any,supplierId:task.supplierId},{session}):null;if(library&&!supplierSourceIdentityMatches(library,task.fields))throw new SupplierIntakeError('供应商当前资料库的酒款身份、版本或规格已变化，请核对原单与当前来源后再新增；本次未新增主档',409);if(library?.beerId&&snapshot.state.beers.some(beer=>beer.id===library.beerId)&&await catalogBeerCandidateAvailable(tx,library.beerId,session))throw new SupplierIntakeError('本供货资料已有门店主档，请重新读取并复用现有关联',409);if(library)await tx.collection('supplier_library').updateOne({_id:library._id,version:library.version},{$set:{beerId:id},$inc:{version:1}},{session});item.beerId=id;await tx.collection('supplier_intake_submissions').updateOne({_id:source!._id,version:source!.version},{$set:{items:source!.items},$inc:{version:1}},{session});}

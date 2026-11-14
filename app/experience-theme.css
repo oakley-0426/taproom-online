@@ -43,6 +43,7 @@ body .top-actions > a { color: #72674e; }
 
 body .system-sidebar { background: var(--nm-sidebar); border-right: 0; }
 body .system-sidebar .wordmark { display: block; border-bottom: 0; padding-top: 22px; padding-bottom: 17px; }
+body .system-sidebar .wordmark:focus-visible { outline: 3px solid #375d41; outline-offset: -3px; }
 body .system-sidebar .wordmark > span { letter-spacing: 1px; color: var(--nm-muted,#6c6f65); }
 body .system-sidebar .system-navigation-label { color:#aeb8a8; opacity:1; }
 body .system-sidebar .nav-item { min-height: 45px; gap: 11px; margin-bottom: 5px; padding: 11px 13px; border-radius: 10px; font-size: 13px; color: var(--nm-sidebar-ink); }
@@ -150,7 +151,8 @@ body .feedback-widget-trigger .feedback-connection-dot { position: absolute; rig
   body .pagehead { margin-bottom: 22px; }
   body .topbar { min-height: 58px; padding-block: 9px; }
   body .system-sidebar { top: 32px; padding-top: 9px; border-bottom: 1px solid #ffffff1c; max-height: none; }
-  body .system-sidebar .wordmark { display: none; }
+  body .system-sidebar .wordmark { display: grid; place-items: center; width: 84px; min-height: 44px; margin: 0 0 4px; padding: 5px 6px; border-radius: 4px; }
+  body .system-sidebar .wordmark > span { display: none; }
   body .build-identity.env-label { margin: 0 3px 7px; padding: 0; border: 0; font-size: 10px; gap: 4px 8px; }
   body .build-identity.env-label .build-identity-commit { flex: 1 1 auto; }
   body .build-identity.env-label .build-identity-commit summary { text-align: right; font-size: 10px; }

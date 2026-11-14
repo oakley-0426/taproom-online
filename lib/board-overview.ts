@@ -1,5 +1,5 @@
-import {boardRotation,hasSelectionHistory} from './board-rotation';
-import {BEER_BOARDS,beerBoard,boardSlotMatch,type BeerBoardId} from './beer-board';
+import {boardRotation,eligibleForImplicitReserve,hasSelectionHistory,lastSelectionSavedAt} from './board-rotation';
+import {BEER_BOARDS,beerBoard,type BeerBoardId} from './beer-board';
 import {slots,dayOf,reserves,type Beer,type Keg,type Slot,type Store,type MountArrangement} from './domain';
 import {catalogInventoryByBeer,type CatalogInventoryLine} from './catalog-inventory';
 import {isPhysicalStock} from './inventory-display';
@@ -17,7 +17,7 @@ export type BoardBeer=Pick<Beer,'id'|'name'|'brewery'|'style'|'styleLabel'|'orig
 export type BoardCandidate={beer:BoardBeer;available:number;manual:boolean};
 export type BoardPlan={version:number;nextBeerId:string;nextBeerName:string;expectedOn:string;liters:number|null;preparationDays:number|null;selectedAt:string|null;review:string;supplyLinked:boolean};
 export type BoardBinding={id:string;kegId:string;tap:number;slot:string;paused:boolean;mountedAt:string|null;beer:BoardBeer|null;issue:string};
-export type BoardLiveRow={slot:Slot;current:BoardBinding|null;waiting:{beer:BoardBeer;kegId:string}|null;reserve:{beer:BoardBeer;kegId:string}|null;fixedBeer:BoardBeer|null;reserveIds:string[];readySelection:boolean;nextName:string;nextStatus:string;plan:BoardPlan|null;candidates:BoardCandidate[]};
+export type BoardLiveRow={slot:Slot;current:BoardBinding|null;waiting:{beer:BoardBeer;kegId:string}|null;reserve:{beer:BoardBeer;kegId:string}|null;reserveIds:string[];readySelection:boolean;nextName:string;nextStatus:string;plan:BoardPlan|null;candidates:BoardCandidate[]};
 export type BoardStock={beer:BoardBeer;kegs:Pick<Keg,'id'|'liters'|'status'|'expires'|'remaining'|'slot'>[];available:number;selectedBy:string[];selectedAt:string|null;review:string[]};
 export type BoardOrderLine=CatalogInventoryLine&{supplierName:string;liters:number;logistics:string;shipmentLabels:string[]};
 export type BoardOrder={beer:BoardBeer;outstanding:number;reserved:number|null;transit:number|null;needsReview:boolean;lines:BoardOrderLine[]};
@@ -50,14 +50,13 @@ function publicBeer(beer:Beer,images:boolean,stockCount:number):BoardBeer{
 /** A board pick is intent only. Partial kegs still require the original explicit
  * adoption workflow; active, held, expired and claimed stock cannot support it. */
 export function boardAvailableKegs(state:Store,plans:SuccessionPlan[],slot:Slot,beer:Beer,today:string,liters:number|null=null){
- if(!boardSlotMatch(beer,slot,state).ok)return [];
  return state.kegs.filter(keg=>keg.status==='ready'&&(!keg.slot||keg.slot===slot.id)&&!state.sessions.some(session=>!session.end&&session.kegId===keg.id)&&!kegEligibility(keg,slot,beer.id,liters,today)&&!plans.some(plan=>plan.slotId!==slot.id&&plan.nextBeerId&&claimKeys(plan,state).includes('keg:'+keg.id)));
 }
 
 function boardArrangements(state:Store,plans:SuccessionPlan[]):MountArrangement[]{
  return plans.filter(plan=>plan.nextBeerId).map(plan=>({
   ...state.mountArrangements?.find(saved=>saved.slotId===plan.slotId&&saved.version===plan.version),
-  slotId:plan.slotId,nextBeerId:plan.nextBeerId,liters:plan.liters,version:plan.version,boardSelection:plan.boardSelection,explicitSelection:hasSelectionHistory(plan),
+  slotId:plan.slotId,nextBeerId:plan.nextBeerId,liters:plan.liters,version:plan.version,selectedAt:lastSelectionSavedAt(plan),boardSelection:plan.boardSelection,explicitSelection:hasSelectionHistory(plan),
   supplyKind:plan.supply?.kind||null,kegId:plan.supply?.kind==='keg'?plan.supply.kegId:null,
   ...(plan.supply?.kind==='keg'?{adoptPartial:plan.supply.adoptPartial}:{}),
   ...(plan.supply?.kind==='purchase'?{purchaseId:plan.supply.purchaseId,shipmentId:plan.supply.shipmentId}:{})
@@ -82,10 +81,10 @@ export function assertBoardSelection(input:any,state:Store,plans:SuccessionPlan[
  if(input.source!=='board'||input.action==='cancel')return;
  const slot=slots.find(slot=>slot.id===input.slotId),beer=state.beers.find(beer=>beer.id===input.nextBeerId);
  if(input.supply!==null)throw new SuccessionError('酒板预选只保存意向，请在接续准备明确关联供给');
- if(!slot||!beer||beerBoard(beer,state)!==BEER_BOARDS[slot.board]?.id)throw new SuccessionError('下一款须有明确的同板归属');
+ if(!slot||!beer)throw new SuccessionError('销售位或酒款不存在');
  const rotation=boardRotation(state,boardArrangements(state,plans),today);
  const unavailable=unavailableForPick(rotation,plans,slot.id);
- if(!boardAvailableKegs(state,plans,slot,beer,today,input.liters).some(keg=>!unavailable.has(keg.id)))throw new SuccessionError('同板可用实物已变化，原意向保留，请刷新核对库存及占用',409);
+ if(!boardAvailableKegs(state,plans,slot,beer,today,input.liters).some(keg=>!unavailable.has(keg.id)))throw new SuccessionError('可用实物已变化，原意向保留，请刷新核对库存及占用',409);
 }
 
 export function boardOverview(state:Store,plans:SuccessionPlan[],sources:Record<string,any>[]=[],today=dayOf(new Date().toISOString()),options:{canViewPurchases?:boolean;canViewImages?:boolean;preparation?:BoardPreparation}={}):BoardOverview{
@@ -101,14 +100,14 @@ export function boardOverview(state:Store,plans:SuccessionPlan[],sources:Record<
  const statuses=new Map(canViewPurchases
   ? successionRows(state,plans,sources,preparation?.lifecyclePlans,preparation?.cups,preparation?.suppliers,today).map(row=>[row.slot.id,row.status])
   : []);
- const binding=(session:Store['sessions'][number]):BoardBinding=>{const keg=state.kegs.find(row=>row.id===session.kegId),beer=keg&&byId.get(keg.beerId),position=slots.find(row=>row.id===session.slot);return {id:session.id,kegId:session.kegId,tap:session.tap,slot:session.slot,paused:session.paused,mountedAt:session.start||null,beer:beer?displayBeer(beer):null,issue:!keg||!beer?'实物或酒款关联待核对':position&&beerBoard(beer,state)!==BEER_BOARDS[position.board]?.id?'所属酒板待核对，保留原销售位':''};};
+ const binding=(session:Store['sessions'][number]):BoardBinding=>{const keg=state.kegs.find(row=>row.id===session.kegId),beer=keg&&byId.get(keg.beerId);return {id:session.id,kegId:session.kegId,tap:session.tap,slot:session.slot,paused:session.paused,mountedAt:session.start||null,beer:beer?displayBeer(beer):null,issue:!keg||!beer?'实物或酒款关联待核对':''};};
  const selections=plans.filter(plan=>boardPreselectedAt(plan)).map(plan=>({plan,at:boardPreselectedAt(plan)!}));
  const stock:BoardStock[]=[],ordered:BoardOrder[]=[];
  for(const beer of state.beers){
   const kegs=state.kegs.filter(keg=>keg.beerId===beer.id&&isPhysicalStock(keg)&&!state.sessions.some(session=>!session.end&&session.kegId===keg.id)),selected=selections.filter(selection=>selection.plan.nextBeerId===beer.id).sort((a,b)=>a.at.localeCompare(b.at)||a.plan.slotId.localeCompare(b.plan.slotId));
   if(kegs.length){
    const available=kegs.filter(keg=>keg.status==='ready'&&!kegEligibility(keg,slots[0],beer.id,null,today)&&!plans.some(plan=>plan.nextBeerId&&claimKeys(plan,state).includes('keg:'+keg.id))).length;
-   const review=selected.flatMap(({plan})=>{const slot=slots.find(row=>row.id===plan.slotId);return !slot?['原接续销售位待核对']:boardAvailableKegs(state,plans,slot,beer,today,plan.liters).length?plan.reviewReason?[plan.reviewReason]:[]:[plan.slotId+' 已保存意向的库存、规格、归属或占用状态待核对'];});
+   const review=selected.flatMap(({plan})=>{const slot=slots.find(row=>row.id===plan.slotId);return !slot?['原接续销售位待核对']:boardAvailableKegs(state,plans,slot,beer,today,plan.liters).length?plan.reviewReason?[plan.reviewReason]:[]:[plan.slotId+' 已保存意向的库存、规格或占用状态待核对'];});
    stock.push({beer:displayBeer(beer),kegs:kegs.map(({id,liters,status,expires,remaining,slot})=>({id,liters,status,expires,remaining,slot})),available,selectedBy:selected.map(({plan})=>plan.slotId),selectedAt:selected[0]?.at||null,review:[...new Set(review)]});
   }
   if(canViewPurchases){
@@ -122,20 +121,17 @@ export function boardOverview(state:Store,plans:SuccessionPlan[],sources:Record<
  ordered.sort((a,b)=>a.beer.name.localeCompare(b.beer.name,'zh-CN')||a.beer.id.localeCompare(b.beer.id));
  const boardOf=(beer:BoardBeer)=>{const master=byId.get(beer.id);return master?beerBoard(master,state):undefined;};
  const boards=BEER_BOARDS.map(board=>({ ...board,stock:stock.filter(row=>boardOf(row.beer)===board.id),ordered:ordered.filter(row=>boardOf(row.beer)===board.id),live:slots.filter(slot=>slot.board===board.index).map(slot=>{
-  const stored=plans.find(plan=>plan.slotId===slot.id),nextBeer=stored?.nextBeerId?byId.get(stored.nextBeerId):null,current=state.sessions.find(session=>!session.end&&session.slot===slot.id);
-  const fixedBeer=slot.fixed?byId.get(slot.fixed):undefined;
-  const intendedId=stored?.nextBeerId??slot.fixed;
-  const intendedBeer=intendedId?byId.get(intendedId):undefined;
-  const nextName=intendedBeer?.name||(intendedId?'酒款资料待核对':'');
-  const nextStatus=statuses.get(slot.id)??(intendedBeer?'供给权限受限':'待选款');
+  const stored=plans.find(plan=>plan.slotId===slot.id),intendedId=stored&&hasSelectionHistory(stored)?stored.nextBeerId:'',nextBeer=byId.get(intendedId),current=state.sessions.find(session=>!session.end&&session.slot===slot.id);
+  const nextName=nextBeer?.name||(intendedId?'酒款资料待核对':'');
+  const nextStatus=statuses.get(slot.id)??(intendedId?'供给权限受限':'待选款');
   const reserveIds=reserves(state,slot.id,today).map(keg=>keg.id);
   const position=rotation.get(slot.id);
   const unavailable=unavailableForPick(rotation,plans,slot.id);
-  const candidates=state.beers.flatMap(beer=>{const available=boardAvailableKegs(state,plans,slot,beer,today).filter(keg=>!unavailable.has(keg.id)).length;return available?[{beer:displayBeer(beer),available,manual:boardSlotMatch(beer,slot,state).manual}]:[];}).sort((a,b)=>a.beer.name.localeCompare(b.beer.name,'zh-CN')||a.beer.id.localeCompare(b.beer.id));
+  const candidates=state.beers.flatMap(beer=>{const available=boardAvailableKegs(state,plans,slot,beer,today).filter(keg=>!unavailable.has(keg.id)).length;return available?[{beer:displayBeer(beer),available,manual:false}]:[];}).sort((a,b)=>a.beer.name.localeCompare(b.beer.name,'zh-CN')||a.beer.id.localeCompare(b.beer.id));
   const selectedAt=stored?boardPreselectedAt(stored):null;
-  const readySelection=!!(selectedAt&&stored&&nextBeer&&boardAvailableKegs(state,plans,slot,nextBeer,today,stored.liters).length);
-  const review=selectedAt&&!readySelection?'已保存意向待核对：在库、规格、归板或占用状态已变化':stored?.reviewReason||'';
-  return {slot,current:current?binding(current):null,waiting:displayKeg(position?.waiting),reserve:displayKeg(position?.reserve),fixedBeer:fixedBeer?displayBeer(fixedBeer):null,reserveIds,readySelection,nextName,nextStatus,plan:stored?{version:stored.version,nextBeerId:stored.nextBeerId,nextBeerName:nextBeer?.name||(stored.nextBeerId?'酒款资料待核对':''),expectedOn:stored.expectedOn,liters:stored.liters,preparationDays:stored.preparationDays,selectedAt,review,supplyLinked:!!stored.supply}:null,candidates};
+  const readySelection=!!(selectedAt&&stored&&nextBeer&&boardAvailableKegs(state,plans,slot,nextBeer,today,stored.liters).some(keg=>!unavailable.has(keg.id)&&(eligibleForImplicitReserve(keg,lastSelectionSavedAt(stored))||position?.reserve?.id===keg.id)));
+  const review=selectedAt&&!readySelection?'已保存意向待核对：在库、规格或占用状态已变化':stored?.reviewReason||'';
+  return {slot,current:current?binding(current):null,waiting:displayKeg(position?.waiting),reserve:displayKeg(position?.reserve),reserveIds,readySelection,nextName,nextStatus,plan:stored?{version:stored.version,nextBeerId:intendedId,nextBeerName:nextName,expectedOn:stored.expectedOn,liters:stored.liters,preparationDays:stored.preparationDays,selectedAt,review,supplyLinked:!!stored.supply}:null,candidates};
  })}));
  const uncategorizedBeers=state.beers.filter(beer=>!beerBoard(beer,state));
  return {boards,unarranged:state.sessions.filter(session=>!session.end&&!slots.some(slot=>slot.id===session.slot)).map(binding),uncategorized:{count:uncategorizedBeers.length,beers:uncategorizedBeers.map(beer=>displayBeer(beer,false)),stock:stock.filter(row=>!boardOf(row.beer)),ordered:ordered.filter(row=>!boardOf(row.beer))},canViewPurchases};

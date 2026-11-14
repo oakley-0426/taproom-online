@@ -11,7 +11,8 @@ const base='http://127.0.0.1:3000';
 const request=(payload:unknown,cookie='',key=randomUUID(),origin=base)=>new Request(base+'/api/catalog/search/decision',{method:'POST',headers:{Origin:origin,Cookie:cookie,'Content-Type':'application/json','Idempotency-Key':key},body:JSON.stringify(payload)});
 try{
  const setup=await auth.POST(new Request(base+'/api/auth',{method:'POST',headers:{Origin:base,'Content-Type':'application/json'},body:JSON.stringify({action:'setup',username:'match-admin',password:randomUUID()+'A1'})}));assert.equal(setup.status,200);
- const cookie=setup.headers.get('set-cookie')!.split(';')[0],user=(await actor(new Request(base,{headers:{Cookie:cookie}})))!;
+ await db.collection('users').insertOne({_id:'research-manager' as any,username:'research-manager',role:'staff',templateId:'manager'});
+ const cookie='taproom_session='+await createSession('research-manager'),user=(await actor(new Request(base,{headers:{Cookie:cookie}})))!;
  const before=await readStore(user.id),beer=before.state.beers[0],query={name:'中文近似合成酒',hints:{brewery:'合成酒厂',notes:'2024 20 L'}},library=await librarySignature(db);
  const values=Array(30).fill('');values[0]=query.name;
  const sources=[{url:'https://brewery.example/2024',label:'旧版产品页'},{url:'https://brewery.example/2025',label:'新版产品页'}];
@@ -22,7 +23,7 @@ try{
  const payload={draftKey,candidateKey:'candidate:1',version:0,decision:'matched'};
  assert.equal((await api.POST(request(payload))).status,401);
  assert.equal((await api.POST(request(payload,cookie,randomUUID(),'http://foreign.invalid'))).status,403);
- await db.collection('users').insertOne({_id:'match-other' as any,username:'match-other',role:'staff',passwordVersion:0,allow:['catalog.view','catalog.edit']});
+ await db.collection('users').insertOne({_id:'match-other' as any,username:'match-other',role:'staff',templateId:'manager',passwordVersion:0,allow:['catalog.view','catalog.edit']});
  const otherCookie='taproom_session='+await createSession('match-other');
  assert.equal((await api.POST(request(payload,otherCookie))).status,409,'Draft keys are private to the requesting user');
  const operationKey=randomUUID(),saved=await api.POST(request(payload,cookie,operationKey));assert.equal(saved.status,200,await saved.clone().text());

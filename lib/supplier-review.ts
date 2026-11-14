@@ -2,7 +2,7 @@ import {createHash} from 'node:crypto';
 import type {ClientSession,Db} from 'mongodb';
 import {getDb,getClient} from '../scripts/mongo.mjs';
 import {actor,sameOrigin} from './auth';
-import {requirePermissions,authorizeCommit,audit,PermissionError,type AuthorizedActor} from './authorization';
+import {audit,PermissionError,type AuthorizedActor,requireOrderPermissions,authorizeOrderCommit} from './authorization';
 import {readStore,saveStore} from '../db/store';
 import {command,styles} from './domain';
 import {lifecycleBeerVersion} from './lifecycle';
@@ -17,7 +17,7 @@ const required=['supplier.view','supplier.contacts','beer.view','beer.edit','pur
 const selectedAllowed=['beerName','brewery','abv','description','englishName'];
 const sha=(text:string)=>createHash('sha256').update(text).digest('hex');
 const orderLink=(id:string,submissionId:string)=>'/orders?supplierImport='+id+'&supplierSubmission='+submissionId;
-async function reviewer(request:Request){const user=await actor(request);if(!user)throw new SupplierIntakeError('请先登录内部账号',401);requirePermissions(user,required);return user;}
+async function reviewer(request:Request){const user=await actor(request);if(!user)throw new SupplierIntakeError('请先登录内部账号',401);requireOrderPermissions(user,required);return user;}
 function safeFile(file:any){return {id:file._id,name:file.name,type:file.type,size:file.size,kind:file.kind,url:'/api/supplier-submissions/files/'+file._id};}
 function reviewFailure(error:unknown){if(error instanceof PermissionError)return supplierReply({message:error.message},403);if(error instanceof Error&&/版本|变化|重复采纳/.test(error.message))return supplierReply({message:error.message},409);return supplierFailure(error);}
 const validSubmissionId=(id:string)=>/^supplier-submission-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(id);
@@ -97,9 +97,9 @@ export async function reviewSupplierSubmission(request:Request){
   };
   let status:string;
   if(adoptedItems.length){
-   let committed='';const saved=await saveStore(state,snapshot.revision,async(tx,session)=>{const fresh=await authorizeCommit(tx,session,user,required);await validateLocalImageReferences(tx,state.beers.flatMap(beer=>[beer.imageUrl,...Object.values(beer.catalog||{}).filter(v=>typeof v==='string'&&v.startsWith('/api/beer-images/'))]),session);committed=await applyReview(tx,session,fresh);});if(!saved)throw new SupplierIntakeError('主系统版本已变化，请刷新后核对',409);status=committed;
+   let committed='';const saved=await saveStore(state,snapshot.revision,async(tx,session)=>{const fresh=await authorizeOrderCommit(tx,session,user,required);await validateLocalImageReferences(tx,state.beers.flatMap(beer=>[beer.imageUrl,...Object.values(beer.catalog||{}).filter(v=>typeof v==='string'&&v.startsWith('/api/beer-images/'))]),session);committed=await applyReview(tx,session,fresh);});if(!saved)throw new SupplierIntakeError('主系统版本已变化，请刷新后核对',409);status=committed;
   }else{
-   const session=(await getClient()).startSession();try{status=(await session.withTransaction(async()=>{purchaseSourceIds.length=0;const fresh=await authorizeCommit(db,session,user,required);return applyReview(db,session,fresh);},{readConcern:{level:'snapshot'},writeConcern:{w:'majority'}}))!;}finally{await session.endSession();}
+   const session=(await getClient()).startSession();try{status=(await session.withTransaction(async()=>{purchaseSourceIds.length=0;const fresh=await authorizeOrderCommit(db,session,user,required);return applyReview(db,session,fresh);},{readConcern:{level:'snapshot'},writeConcern:{w:'majority'}}))!;}finally{await session.endSession();}
   }
   const ids=[...new Set(purchaseSourceIds)];return supplierReply({ok:true,status,purchaseSourceIds:ids,orderLinks:ids.map(id=>orderLink(id,String(source._id)))});
  }catch(error){return reviewFailure(error);}

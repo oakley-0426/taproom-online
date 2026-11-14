@@ -118,7 +118,7 @@ try{
  });
  await scenario('assign a sales position and mount a received physical keg only after label and connection confirmation',async()=>{
   const s=await store(),keg=s.state.kegs[0];await page.goto(base+'/?keg='+encodeURIComponent(keg.id));await page.getByRole('dialog').getByRole('button',{name:'分配销售位',exact:true}).click();
-  await page.getByRole('dialog').getByRole('combobox',{name:/^备用销售位/}).selectOption('A1');await page.getByLabel('我已核对酒款符合所选销售位要求',{exact:true}).check();await page.getByRole('button',{name:'保存销售位',exact:true}).click();await until(async()=>(await store()).state.kegs[0].slot==='A1','Sales position was not assigned.');
+  await page.getByRole('dialog').getByRole('combobox',{name:/^备用销售位/}).selectOption('A1');await page.getByRole('button',{name:'保存销售位',exact:true}).click();await until(async()=>(await store()).state.kegs[0].slot==='A1','Sales position was not assigned.');
   await page.goto(base+'/?keg='+encodeURIComponent(keg.id));await page.getByRole('button',{name:'核对并上枪',exact:true}).click();assert.equal(await page.getByRole('combobox',{name:/^物理酒头/}).count(),0);
   assert.equal(await page.getByRole('button',{name:'确认上枪',exact:true}).isDisabled(),true);await page.getByRole('dialog').getByText('扫码辅助核对（选填）',{exact:true}).click();await page.getByRole('dialog').getByPlaceholder('K-000001',{exact:true}).fill(keg.id);await page.getByLabel('已核对酒桶与酒板，确认上枪',{exact:true}).check();
   assert.equal((await store()).state.sessions.filter(session=>!session.end).length,0);await page.getByRole('button',{name:'确认上枪',exact:true}).click();await until(async()=>(await store()).state.sessions.some(session=>!session.end&&session.kegId===keg.id),'Physical keg was not mounted.');

@@ -17,8 +17,10 @@ const originalFetch=globalThis.fetch,keys=['POSTER_COPY_ENABLED','POSTER_COPY_MO
 const copies=[{taste:'草本\n干爽',headline:'风吹过杯沿',tagline:'坐会儿再走'},{taste:'草本\n清爽',headline:'今天先清脆',tagline:'来点小不同'},{taste:'麦香\n干爽',headline:'好聊的一杯',tagline:'给朋友留杯'}];
 try{
  const setup=await auth.POST(request('/api/auth',{action:'setup',username:'poster-test',password:randomUUID()+'A1'}));assert.equal(setup.status,200);const cookie=setup.headers.get('set-cookie')!.split(';')[0];
+ await db.collection('users').insertOne({_id:'fixture-manager' as any,username:'fixture-manager',role:'staff',templateId:'manager',passwordVersion:0});
+ const managerCookie='taproom_session='+await (await import('../lib/auth')).createSession('fixture-manager');
  let snapshot=await readStore('admin'),beer=snapshot.state.beers[0];
- const save=await store.POST(request('/api/store',{type:'beerSave',revision:snapshot.revision,payload:{...beer,abv:'5',catalog:{'2':'清爽麦香，草本气息，干爽收口。','26':'轻快的一杯。'}}},cookie));assert.equal(save.status,200);
+ const save=await store.POST(request('/api/store',{type:'beerSave',revision:snapshot.revision,payload:{...beer,abv:'5',catalog:{'2':'清爽麦香，草本气息，干爽收口。','26':'轻快的一杯。'}}},managerCookie));assert.equal(save.status,200);
  snapshot=await readStore('admin');beer=snapshot.state.beers[0];const option=posterBeerOptions([beer],[])[0],input=makeCopyRequest(briefFromBeer(option),template);
  const payload={templateId:template.id,brief:input.brief,requestKey:input.key,previous:[]};
  assert.equal((await copy.POST(request('/api/posters/copy',payload))).status,401);
@@ -50,20 +52,20 @@ try{
  const staleStarted=new Promise<void>(r=>started=r),staleHold=new Promise<void>(r=>release=r);
  globalThis.fetch=async()=>{started();await staleHold;return model();};
  const staleRequest=copy.POST(request('/api/posters/copy',payload,cookie));await staleStarted;
- const factEdit=await store.POST(request('/api/store',{type:'beerSave',revision:after.revision,payload:{id:beer.id,name:beer.name,brewery:beer.brewery,style:beer.style,origin:beer.origin,abv:beer.abv,tags:beer.tags,styleLabel:'',originLabel:'',catalog:{'2':'清爽麦香，草本气息，干爽收口。已确认新资料。','26':'轻快的一杯。'}}},cookie));assert.equal(factEdit.status,200,await factEdit.text());release();assert.equal((await staleRequest).status,409);
- async function labelFile(width:number,height:number,noise=false){const image=noise?sharp(randomBytes(width*height*4),{raw:{width,height,channels:4}}):sharp({create:{width,height,channels:4,background:{r:40,g:120,b:80,alpha:.5}}});const bytes=await image.png().toBuffer();const form=new FormData();form.set('purpose','poster-label');form.set('image',new File([new Uint8Array(bytes)],'酒标.png',{type:'image/png'}));return {bytes,request:new Request(base+'/api/beer-images',{method:'POST',headers:{Origin:base,Cookie:cookie},body:form})};}
+ const factEdit=await store.POST(request('/api/store',{type:'beerSave',revision:after.revision,payload:{id:beer.id,name:beer.name,brewery:beer.brewery,style:beer.style,origin:beer.origin,abv:beer.abv,tags:beer.tags,styleLabel:'',originLabel:'',catalog:{'2':'清爽麦香，草本气息，干爽收口。已确认新资料。','26':'轻快的一杯。'}}},managerCookie));assert.equal(factEdit.status,200,await factEdit.text());release();assert.equal((await staleRequest).status,409);
+ async function labelFile(width:number,height:number,noise=false){const image=noise?sharp(randomBytes(width*height*4),{raw:{width,height,channels:4}}):sharp({create:{width,height,channels:4,background:{r:40,g:120,b:80,alpha:.5}}});const bytes=await image.png().toBuffer();const form=new FormData();form.set('purpose','poster-label');form.set('image',new File([new Uint8Array(bytes)],'酒标.png',{type:'image/png'}));return {bytes,request:new Request(base+'/api/beer-images',{method:'POST',headers:{Origin:base,Cookie:managerCookie},body:form})};}
  const tooSmall=await labelFile(799,800),count=await db.collection('beer_images').countDocuments();assert.equal((await upload.POST(tooSmall.request)).status,400);assert.equal(await db.collection('beer_images').countDocuments(),count);
  const valid=await labelFile(800,800,true);assert(valid.bytes.length>2*1024*1024);const uploaded=await upload.POST(valid.request);assert.equal(uploaded.status,200);const image=await uploaded.json();assert.equal(image.width,800);assert.equal(image.height,800);
  const doc=await db.collection('beer_images').findOne({_id:image.imageUrl.split('/').at(-1) as any});assert.deepEqual(await readBeerImageBytes(db,doc),valid.bytes,'Original image bytes and transparency are preserved');
  const labelBefore=await readStore('admin'),labelPayload={type:'beerLabel',revision:labelBefore.revision,payload:{beerId:beer.id,imageUrl:image.imageUrl}};
  assert.equal((await store.POST(request('/api/store',labelPayload,staffCookie))).status,403);
- const labelKey=randomUUID();assert.equal((await store.POST(request('/api/store',labelPayload,cookie,labelKey))).status,200);assert.equal((await store.POST(request('/api/store',labelPayload,cookie,labelKey))).status,200);
+ const labelKey=randomUUID();assert.equal((await store.POST(request('/api/store',labelPayload,managerCookie,labelKey))).status,200);assert.equal((await store.POST(request('/api/store',labelPayload,managerCookie,labelKey))).status,200);
  const labelAfter=await readStore('admin');assert.equal(labelAfter.state.beers[0].catalog?.['6'],image.imageUrl);assert.equal(labelAfter.state.beers[0].catalog?.['7'],labelBefore.state.beers[0].catalog?.['7']);assert.deepEqual(labelAfter.state.kegs,labelBefore.state.kegs);assert.deepEqual(labelAfter.state.sessions,labelBefore.state.sessions);assert.equal(labelAfter.revision,labelBefore.revision+1);
  // Multiple worksheet rows collapse to the same current master identity.
  // Historical worksheet copies are retained, but never override a blank or
  // changed master. Explicitly save the shared English fact through the core API.
  const sharedMaster=labelAfter.state.beers.find(item=>item.id===beer.id)!;
- const savedMaster=await store.POST(request('/api/store',{type:'beerSave',revision:labelAfter.revision,payload:{...sharedMaster,imageUrl:undefined,catalog:{...sharedMaster.catalog,'5':'First saved source'}}},cookie));assert.equal(savedMaster.status,200,await savedMaster.clone().text());
+ const savedMaster=await store.POST(request('/api/store',{type:'beerSave',revision:labelAfter.revision,payload:{...sharedMaster,imageUrl:undefined,catalog:{...sharedMaster.catalog,'5':'First saved source'}}},managerCookie));assert.equal(savedMaster.status,200,await savedMaster.clone().text());
  const catalog=await import('../app/api/catalog/route');
  const linkedValues=Array(30).fill('');linkedValues[0]=beer.name;linkedValues[5]='First saved source';
  await db.collection('catalog_research').insertMany([{_id:'a-copy-source' as any,id:'a-copy-source',version:1,beerId:beer.id,values:linkedValues},{_id:'z-copy-source' as any,id:'z-copy-source',version:1,beerId:beer.id,values:linkedValues.map((value,index)=>index===5?'Other saved source':value)}]);

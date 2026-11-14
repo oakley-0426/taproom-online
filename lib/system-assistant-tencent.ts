@@ -1,3 +1,4 @@
+import {manualBeerImagePrompt,parseManualBeerImage} from './manual-beer-image';
 import {slots,statusNames,type Keg} from './domain';
 import type {AssistantKegOperation,AssistantWorkOrder} from './system-assistant-lifecycle';
 import {assistantToolDefinitions,parseAssistantIntent,type AssistantIntent} from './system-assistant-tools';
@@ -74,18 +75,27 @@ const purchaseImagePrompt=`你只整理图片中的可见事实，没有执行�
 5. 供应商取供货方或销售公司抬头，不能把客户名称当供应商。单号缺失留空，不把审批编号猜作订购单号。
 6. 不输出、追问或解读销售人员、空结算账户、累计欠款、已收款、财务关系、优惠差额。整单有未分摊优惠仅设hasUnallocatedDiscount=true，仍保留行单价，不能自行按比例分摊。绝不能据此推断已付款或已到货。
 7. 不生成问题、工具、intent、proposal、稳定酒款ID或任何确认字段。未知字段用空字符串、unknown或uncertain，不编造。`;
-export async function recognizeSystemAssistantImage(input:TapImageInput,recognitionOptions:{signal?:AbortSignal}={},options:Options={}):Promise<{text:string;questions:string[];provider:string;reviewSource:'structured_candidate';purchaseDocument:PurchaseDocumentDraft}>{
+async function readStructuredImage(input:TapImageInput, instructions:string, task:string, recognitionOptions:{signal?:AbortSignal}, options:Options){
  const signal=recognitionOptions.signal??new AbortController().signal;signal.throwIfAborted();
  const selected=selectImage(options.env??process.env);if(!selected)throw new SystemAssistantModelError('图片理解尚未显式启用，请使用文字输入');
  const url=await normalizeTencentImageData(input,{signal}),session=createTencentServerSession(options.transport??createTencentHttpTransport());
  const endpoint=selected.region==='ap-singapore'?'https://tokenhub-intl.tencentmaas.com/v1/chat/completions':'https://tokenhub.tencentmaas.com/v1/chat/completions';
  let raw:unknown;
- try{raw=await session.send({service:'tokenhub',url:endpoint,headers:{'Content-Type':'application/json',Authorization:`Bearer ${selected.key}`},body:JSON.stringify({model:selected.model,messages:[{role:'system',content:purchaseImagePrompt},{role:'user',content:[{type:'image_url',image_url:{url}},{type:'text',text:'请逐行读出可辨认的酒款和规格、数量、单价。同名独立行分别保留；混合包装分别标记。缺少单据抬头时用line-items候选，不要清空能读出的商品行。所有结果仅供人工核对。'}]}],stream:false,n:1,tool_choice:'none',...jsonObjectResponseParameters(selected.model),...imageModelParameters(selected.model)})},{signal});}
+ try{raw=await session.send({service:'tokenhub',url:endpoint,headers:{'Content-Type':'application/json',Authorization:`Bearer ${selected.key}`},body:JSON.stringify({model:selected.model,messages:[{role:'system',content:instructions},{role:'user',content:[{type:'image_url',image_url:{url}},{type:'text',text:task}]}],stream:false,n:1,tool_choice:'none',...jsonObjectResponseParameters(selected.model),...imageModelParameters(selected.model)})},{signal});}
  catch(error){signal.throwIfAborted();if(error instanceof TapRecognitionError)throw new SystemAssistantModelError(error.message);throw new SystemAssistantModelError('图片理解暂不可用，请重新选择图片或使用文字输入');}
  signal.throwIfAborted();const root=record(raw);
  if('error'in root||!Array.isArray(root.choices)||root.choices.length!==1)throw invalid();const choice=record(root.choices[0]),message=record(choice.message);
  if(choice.index!==0||choice.finish_reason!=='stop'||message.role!=='assistant'||'tool_calls'in message||'function_call'in message||(message.refusal!==undefined&&message.refusal!==null&&message.refusal!=='')||typeof message.content!=='string'||message.content.length>40000)throw invalid();
- let purchaseDocument:PurchaseDocumentDraft;try{purchaseDocument=parsePurchaseDocumentDraft(JSON.parse(message.content),{resolveExplicitPackaging:true});}catch{throw new SystemAssistantModelError('图片未返回可核对的酒款订购信息，请换清晰图片或手动填写');}
+ return message.content;
+}
+export async function recognizeManualBeerImage(input:TapImageInput, recognitionOptions:{signal?:AbortSignal}={}, options:Options={}){
+ const content=await readStructuredImage(input,manualBeerImagePrompt,'提取图中可辨认的酒款及对应的可见信息。',recognitionOptions,options);
+ try{return parseManualBeerImage(JSON.parse(content));}
+ catch{throw new SystemAssistantModelError('图片未返回可核对的酒款信息，请换清晰图片或手动填写',422);}
+}
+export async function recognizeSystemAssistantImage(input:TapImageInput,recognitionOptions:{signal?:AbortSignal}={},options:Options={}):Promise<{text:string;questions:string[];provider:string;reviewSource:'structured_candidate';purchaseDocument:PurchaseDocumentDraft}>{
+ const content=await readStructuredImage(input,purchaseImagePrompt,'请逐行读出可辨认的酒款和规格、数量、单价。同名独立行分别保留；混合包装分别标记。缺少单据抬头时用line-items候选，不要清空能读出的商品行。所有结果仅供人工核对。',recognitionOptions,options);
+ let purchaseDocument:PurchaseDocumentDraft;try{purchaseDocument=parsePurchaseDocumentDraft(JSON.parse(content),{resolveExplicitPackaging:true});}catch{throw new SystemAssistantModelError('图片未返回可核对的酒款订购信息，请换清晰图片或手动填写');}
  return {text:purchaseDocumentSummary(purchaseDocument),questions:[],provider:'tencent-tokenhub',reviewSource:'structured_candidate',purchaseDocument};
 }
 function record(value:unknown):Record<string,unknown>{

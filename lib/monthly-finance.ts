@@ -1,5 +1,6 @@
 import type { Store, Keg, Session, Event } from './domain';
 import type { MonthlyPeriod } from './monthly-period';
+import { sourceMarkedPaid } from './booking-lines';
 import { purchaseAmountCents } from './procurement';
 
 export type MonthlyShortageDecision = { purchaseId: string; decision: string; cancelCount: number; at: string };
@@ -63,7 +64,7 @@ export function monthlyFinance(state: FinanceStore, period: MonthlyPeriod, decis
   const inPeriod = (ms: number) => ms >= start && ms < cutoff;
   const notes = [
     '采购按登记对应营业日统计，旧记录缺少对应事件时采用本期时间边界。付款及冲回按实际发生时间归月，仅合计订单行分摊；期初付款和旧付款状态仅用于有依据的余额。',
-    '原采购记录按原订单金额与累计实付核算余额。手工预订按未取消、尚未明确结清的桶数乘以标签单价计入期末待付预估；仅付订金的明细保留预估，实付另列。采购金额与库存成本仍用已知进价。',
+    '原采购记录按原订单金额与累计实付核算余额。手工预订按未取消、尚未明确结清的桶数乘以标签单价计入期末待付预估；仅付订金的明细保留预估。季节预订导入时已结清的桶数从待付中扣除，实付按付款记录另列。采购金额与库存成本仍用已知进价。',
     '供货周期和等待时间按上海日期的天数差计算；缺实际到货日时不推算。接回间隔按同款同规格的下一桶首次上枪计算。备用仅含适售的未开桶与余酒待用桶。'
   ];
   if (!period.endVerified) notes.unshift('历史月末边界待核对。待付、库存与备用均为截至可定位时刻的已知小计；月末余额仍待核对。');
@@ -172,7 +173,10 @@ export function monthlyFinance(state: FinanceStore, period: MonthlyPeriod, decis
     if (purchase.booking) {
       const plan = purchase.booking;
       canceled = plan.history.filter(e => e.kind === 'cancel' && dateMs(e.at) < cutoff).reduce((sum,e) => sum + e.quantity, 0);
-      let settled = 0, ambiguous = false;
+      // Seasonal rows marked paid were already settled when imported. The
+      // paid-source guard prevents later payment entries for these rows.
+      let settled = sourceMarkedPaid(plan) ? plan.settled : 0;
+      let ambiguous = false;
       for (const event of plan.history) {
         if (event.kind !== 'payment' || !event.quantity) continue;
         const periods = settlementPeriods.get(paymentKey(event.at,event.by,event.amountCents));

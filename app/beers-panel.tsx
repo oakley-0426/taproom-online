@@ -32,6 +32,13 @@ export default function BeersPanel({userId,initialBeerId,s,admin,busy,act,imageA
  useUnsavedChanges(dirty,busy||uploading,'酒款资料');
  const mayDiscard=()=>!busy&&!uploading&&(!dirty||confirmDiscardChanges('酒款资料'));
  const edit=(beer?:Beer)=>{if(!mayDiscard())return;const next:BeerForm=beer?beerInformationForm(beer):beerInformationForm({...blank,tags:[]});F(next);B(JSON.stringify(next));IE('');E(true);if(beer)window.scrollTo({top:0,behavior:'smooth'});};
+ const masterCard=useRef<HTMLElement>(null);
+ useEffect(()=>{
+  if(initialBeerId&&window.location.hash==='#beer-master'){
+   masterCard.current?.focus({preventScroll:true});
+   masterCard.current?.scrollIntoView({block:'start'});
+  }
+ },[initialBeerId]);
  const shownBeers=s.beers.filter(b=>(!initialBeerId||b.id===initialBeerId)&&`${b.name} ${b.catalog?.['5']||''} ${b.brewery} ${b.breweryEnglishName||''} ${b.style} ${b.styleLabel||''} ${b.originLabel||''} ${beerOperatingRole(b)} ${b.tags.join(' ')}`.toLowerCase().includes(query.toLowerCase()));
  return <section className="beer-library">
   {supplierCatalogAllowed&&<div className="beer-library-source-tabs" role="group" aria-label="酒款资料来源"><Button aria-pressed={source==='store'} variant={source==='store'?'default':'outline'} onClick={()=>{if(mayDiscard())Source('store');}}>门店主档</Button><Button aria-pressed={source==='supplier'} variant={source==='supplier'?'default':'outline'} onClick={()=>{if(mayDiscard()){E(false);Source('supplier');}}}>供应商酒库</Button></div>}{source==='supplier'?<SupplierLibraryBrowser/>:<>
@@ -57,9 +64,9 @@ export default function BeersPanel({userId,initialBeerId,s,admin,busy,act,imageA
    <fieldset disabled={busy||uploading}><legend>门店风味标签（与酒型分开）</legend><div className="supplier-beers">{['果泥','酸','偏酸','偏甜'].map(x=><label key={x}><input type="checkbox" checked={form.tags.includes(x)} onChange={e=>F({...form,tags:e.target.checked?[...form.tags,x]:form.tags.filter(t=>t!==x)})}/>{x}</label>)}</div></fieldset>
    <div className="supplier-actions"><Button disabled={busy||uploading}>保存酒款</Button><Button type="button" variant="outline" disabled={busy||uploading} onClick={()=>{if(mayDiscard())E(false);}}>取消</Button></div>
   </form>}
-  <div className="supplier-grid">{shownBeers.map(b=><article className="supplier-card" key={b.id}>
+  <div className="supplier-grid">{shownBeers.map(b=><article className="supplier-card scroll-mt-16" key={b.id} id={initialBeerId?'beer-master':undefined} tabIndex={initialBeerId?-1:undefined} ref={initialBeerId?masterCard:undefined}>
    <div className="supplier-actions"><div><h2>{b.name}</h2><p>{b.brewery}{b.breweryEnglishName&&<> · {b.breweryEnglishName}</>}</p></div><BeerArtwork beer={b} fallback/></div>
-   <p>{b.styleLabel||b.style} · {b.originLabel||b.origin} · ABV {b.abv?b.abv+'%':'待补充'}</p>{(b.styleLabel||b.originLabel)&&<p className="muted">销售位基础分类：{b.style} · {b.origin}</p>}
+   <p>{b.styleLabel||b.style} · {b.originLabel||b.origin} · ABV {b.abv?b.abv+'%':'待补充'}</p>{(b.styleLabel||b.originLabel)&&<p className="muted">酒款基础分类：{b.style} · {b.origin}</p>}
    <p className="muted">经营角色 · {beerOperatingRole(b)||'未标注'}</p>
    {!!b.tags.length&&<section className="beer-card-section" aria-label="风味标签"><h3>风味</h3><div className="card-tags">{b.tags.map(t=><span key={t}>{t}</span>)}</div></section>}
    {b.catalog?.['6']&&<a className="beer-library-label" href={b.catalog['6']} target="_blank" rel="noopener noreferrer"><img src={b.catalog['6']} alt={b.name+'酒标'} width={64} height={64} style={{objectFit:'contain'}}/><span>查看酒标原图</span></a>}

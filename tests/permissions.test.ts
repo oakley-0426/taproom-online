@@ -1,6 +1,6 @@
 import nodeAssert from 'node:assert/strict';
 let assertionCount=0;const assert:typeof nodeAssert=new Proxy(nodeAssert,{apply(target,thisArg,args){assertionCount++;return Reflect.apply(target,thisArg,args);},get(target,key){const value=Reflect.get(target,key);return typeof value==='function'?(...args:any[])=>{assertionCount++;return Reflect.apply(value,target,args);}:value;}});
-import {builtInTemplates,allPermissions,can,effectivePermissions,requiredCommandPermissions} from '../lib/permissions';
+import {builtInTemplates,allPermissions,canPrepareOrder,can,effectivePermissions,requiredCommandPermissions} from '../lib/permissions';
 import {initial,command} from '../lib/domain';
 import {visibleCatalog,visibleSupplier} from '../lib/visibility';
 import {resolveUser,authorizeCommit,PermissionError} from '../lib/authorization';
@@ -41,5 +41,17 @@ stored.deny=['inventory.receive'];await assert.rejects(()=>authorizeCommit(fakeD
 stored.deny=[];stored.passwordVersion=1;await assert.rejects(()=>authorizeCommit(fakeDb,{} as any,actor,['inventory.receive']),/登录已失效/);
 const legacy=await resolveUser(fakeDb,{_id:'legacy',username:'old',role:'admin'});assert.equal(legacy.templateId,'legacy-admin');assert(can(legacy,'supplier.edit'));assert(!can(legacy,'inventory.assign'));
 const owner=await resolveUser(fakeDb,{_id:'owner',username:'boss',role:'staff'});assert(owner.isOwner);assert(!can(owner,'employee.create'));assert(!can(owner,'supplier.edit'));assert(can(owner,'inventory.assign'));
+const masterWrites=['catalog.edit','beer.edit','beer.image','beer.label','beer.receive-create'] as const;
+for(const [templateId,id] of [['owner','owner'],['staff','staff'],['readonly','viewer'],['legacy-admin','old'],['developer','unverified']]){
+ const subject=await resolveUser(fakeDb,{_id:id,role:'admin',templateId,allow:[...masterWrites,'inventory.receive','beer.view']});
+ for(const permission of masterWrites)assert(!can(subject,permission),templateId+' cannot maintain beer data via a grant');
+ assert(can(subject,'inventory.receive'));assert(can(subject,'beer.view'));assert(canPrepareOrder(subject,'beer.edit'));assert(canPrepareOrder(subject,'catalog.edit'));assert(!canPrepareOrder(subject,'beer.image'));
+}
+const developer=await resolveUser(fakeDb,{_id:'dev',accountType:'developer'});
+for(const p of masterWrites)assert(can(developer,p));
+stored.templateId='manager';stored.passwordVersion=0;stored.deny=['beer.label'];
+const manager=await resolveUser(fakeDb,stored);assert(!can(manager,'beer.label'));assert(can(manager,'catalog.edit'));
+stored.templateId='staff';stored.allow=['catalog.edit'];
+await assert.rejects(()=>authorizeCommit(fakeDb,{} as any,manager,['catalog.edit']),PermissionError);
 console.log('Permission assertion calls: '+assertionCount);
 console.log('PASS: permission matrix, deny precedence, initial-password gate, combined-command atomicity, visibility whitelist, stale password/session, commit-time revocation and split-role compatibility.');

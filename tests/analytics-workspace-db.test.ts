@@ -57,7 +57,7 @@ try{
   await write({action:'rename',version:retained.version,viewId:'view-default',name:'撤权不得保存'},403);assert(permissionRevoked);
  }finally{Collection.prototype.findOne=originalFindOne;}
  assert.deepEqual((await db.collection('users').findOne({_id:'admin' as any}))!.analyticsWorkspace,retained);await db.collection('users').updateOne({_id:'admin' as any},{$set:{deny:[]}});
- const captured=await captureBackup(db,client),backupFile=await writeBackup(captured,directory),verified=await readBackup(backupFile);assert.equal(backupCollections.length,56);await restoreBackup(client,verified,restoreName,process.env.MONGODB_DB);
+ const captured=await captureBackup(db,client),backupFile=await writeBackup(captured,directory),verified=await readBackup(backupFile);assert.equal(backupCollections.length,59);await restoreBackup(client,verified,restoreName,process.env.MONGODB_DB);
  const restored=await client.db(restoreName).collection('users').findOne({_id:'admin' as any}),sourceUser=await db.collection('users').findOne({_id:'admin' as any});assert.deepEqual(restored!.analyticsWorkspace,sourceUser!.analyticsWorkspace);assert.deepEqual(restored!.analyticsWorkspaceMutations,sourceUser!.analyticsWorkspaceMutations);assert.equal(await client.db(restoreName).collection('auth_sessions').countDocuments(),0);
  console.log('PASS: owner-only typed analytics workspace, write-free GET, version race/idempotency, layout persistence, protected business/account versions, revoked commit and exact 51-collection streaming backup/restore in random isolated databases.');
 }finally{await db.dropDatabase();await client.db(restoreName).dropDatabase();await client.close();await rm(directory,{recursive:true,force:true});}

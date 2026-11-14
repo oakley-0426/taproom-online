@@ -52,10 +52,10 @@ async function fixture(){
  await db.collection('store_meta').insertOne({_id:'main' as any,owner:'owner',businessDay:state.businessDay,closedDays:[],nextKeg:1,revision:0});
  assert(await saveStore(state,0));
  tokens={};
- const actors:Record<string,string[]>={owner:[],writer:orderWritePermissions,peer:orderWritePermissions,creator:[...orderWritePermissions,'beer.edit','supplier.edit'],beerCreator:[...orderWritePermissions,'beer.edit'],supplierCreator:[...orderWritePermissions,'supplier.edit'],reader:['purchase.view','beer.view','supplier.view'],modelOnly:['model.call']};
+ const actors:Record<string,string[]>={owner:[],secondCreator:[...orderWritePermissions,'beer.edit','supplier.edit'],writer:orderWritePermissions,peer:orderWritePermissions,creator:[...orderWritePermissions,'beer.edit','supplier.edit'],beerCreator:[...orderWritePermissions,'beer.edit'],supplierCreator:[...orderWritePermissions,'supplier.edit'],reader:['purchase.view','beer.view','supplier.view'],modelOnly:['model.call']};
  for(const permission of orderWritePermissions)actors['missing-'+permission]=orderWritePermissions.filter(item=>item!==permission);
  for(const [id,allow] of Object.entries(actors)){
-  await db.collection('users').insertOne({_id:id as any,username:id,displayName:'Synthetic '+id,role:id==='owner'?'admin':'staff',templateId:'readonly',allow,deny:[],permissionVersion:0,passwordVersion:0,passwordHash:hash});
+  await db.collection('users').insertOne({_id:id as any,username:id,displayName:'Synthetic '+id,role:id==='owner'?'admin':'staff',templateId:['creator','secondCreator','beerCreator'].includes(id)?'manager':'readonly',allow,deny:id==='beerCreator'?['supplier.edit']:[],permissionVersion:0,passwordVersion:0,passwordHash:hash});
   tokens[id]=await createSession(id);
  }
  await db.collection('suppliers').insertMany([
@@ -76,7 +76,7 @@ try{
   assert(status.purchaseOptions.beers.every((beer:any)=>Object.keys(beer).sort().join(',')==='brewery,id,name'));
   assert.deepEqual(status.purchaseOptions.suppliers,[{id:'supplier',name:'合成玖璋供应商'}]);
   assert.equal(status.purchaseOptions.canCreateBeer,false);assert.equal(status.purchaseOptions.canCreateSupplier,false);
-  const ownerStatus=await output(await api.GET(request(undefined,'owner')));assert.equal(ownerStatus.purchaseOptions.canCreateBeer,true);assert.equal(ownerStatus.purchaseOptions.canCreateSupplier,true);
+  const ownerStatus=await output(await api.GET(request(undefined,'owner')));assert.equal(ownerStatus.purchaseOptions.canCreateBeer,false);assert.equal(ownerStatus.purchaseOptions.canCreateSupplier,true);
   assert(!JSON.stringify(status.purchaseOptions).includes('PRIVATE'));
   for(const who of ['reader','modelOnly',...orderWritePermissions.map(permission=>'missing-'+permission)]){
    const limited=await output(await api.GET(request(undefined,who)));assert.equal(limited.purchaseOptions,undefined);
@@ -181,12 +181,12 @@ try{
  });
  await scenario('source identity unifies document keys and actors, rejects a registered row globally and appends separate confirmations to current source links',async()=>{
   const input=await sourceReview(),first={...input,lines:[input.lines[0]]},second={...input,documentKey:'different-page-document-key',lines:[input.lines[1]]};
-  const firstProposal=await preview(first,'creator'),parallel=await preview({...first,documentKey:'another-actor-page-key'},'owner'),staleSecond=await preview(second,'owner');
+  const firstProposal=await preview(first,'creator'),parallel=await preview({...first,documentKey:'another-actor-page-key'},'secondCreator'),staleSecond=await preview(second,'secondCreator');
   assert.equal(firstProposal.command.payload.documentReview.orderId,parallel.command.payload.documentReview.orderId,'the order identity does not depend on actor or page key');
-  const one=await execute(firstProposal,'creator');await output(await api.POST(request(confirmation(parallel),'owner')),409);await output(await api.POST(request({...first,documentKey:'new-page-key'},'owner')),409);
+  const one=await execute(firstProposal,'creator');await output(await api.POST(request(confirmation(parallel),'secondCreator')),409);await output(await api.POST(request({...first,documentKey:'new-page-key'},'secondCreator')),409);
   const unrelated={orderId:'other-formally-linked-order',orderNumber:'既有关联单',purchaseIds:['existing-related-purchase'],versionId:sourceRef.versionId,at:new Date().toISOString(),by:'owner'};
   await db.collection('feishu_approval_sources').updateOne({_id:sourceRef.id as any},{$push:{links:unrelated} as any,$inc:{sourceRevision:1}});
-  const refreshed=await output(await api.POST(request({mode:'refresh_proposal',token:staleSecond.token},'owner'))),two=await execute(refreshed.proposal,'owner');
+  const refreshed=await output(await api.POST(request({mode:'refresh_proposal',token:staleSecond.token},'secondCreator'))),two=await execute(refreshed.proposal,'secondCreator');
   assert.equal(one.result.orderId,two.result.orderId);const source=await db.collection('feishu_approval_sources').findOne({_id:sourceRef.id as any});
   assert(source!.links.some((link:any)=>link.orderId===unrelated.orderId),'latest unrelated links survive');
   const link=source!.links.find((link:any)=>link.orderId===one.result.orderId);assert.deepEqual(link.purchaseIds,[...one.result.purchaseIds,...two.result.purchaseIds]);assert.equal(source!.sourceRevision,4);
@@ -281,7 +281,7 @@ try{
   const exact={...input,lines:[{...input.lines[0],newBeer:{name:beerNames[0],brewery:'合成酒厂'},newSupplier:{name:'合成玖璋供应商'}}]};
   const exactProposal=await preview(exact,'writer');assert.equal(exactProposal.command.payload.documentReview.newBeers.length,0);assert.equal(exactProposal.command.payload.documentReview.newSuppliers.length,0);
   assert.deepEqual(await businessSnapshot(),before);
-  const proposal=await preview(input,'creator');await db.collection('users').updateOne({_id:'creator' as any},{$inc:{permissionVersion:1},$set:{allow:[...orderWritePermissions,'beer.edit']}});
+  const proposal=await preview(input,'creator');await db.collection('users').updateOne({_id:'creator' as any},{$inc:{permissionVersion:1},$set:{deny:['supplier.edit']}});
   await output(await api.POST(request(confirmation(proposal),'creator')),409);assert.deepEqual(await businessSnapshot(),before);
  });
  await scenario('same-name variants and inactive or ambiguous supplier records are never silently merged or reactivated',async()=>{

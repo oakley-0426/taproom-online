@@ -1,13 +1,14 @@
-import type {BoardLiveRow,BoardStock} from './board-overview';
+import type {BoardLiveRow,BoardOverview} from './board-overview';
 
-export function boardPickOptions(row:BoardLiveRow,stock:BoardStock[],today:string){
+export function boardPickOptions(row:BoardLiveRow,view:Pick<BoardOverview,'boards'|'uncategorized'>,today:string){
+ const stock=[...view.boards.flatMap(board=>board.stock),...view.uncategorized.stock];
+ const sameBoard=new Set(view.boards.find(board=>board.index===row.slot.board)?.stock.map(item=>item.beer.id));
  const candidates=new Map(row.candidates.map(value=>[value.beer.id,value]));
  return stock.map(({beer,kegs})=>{
   const candidate=candidates.get(beer.id);
   const reasons=new Set<string>();
   if(!candidate){
-   if(row.slot.fixed && row.slot.fixed!==beer.id)reasons.add('本位仅限固定酒款');
-   else for(const keg of kegs){
+   for(const keg of kegs){
     if(keg.status==='hold')reasons.add('异常待处理');
     else if(keg.status==='partial')reasons.add('余酒待核对');
     else if(keg.expires && keg.expires<today)reasons.add('已过期');
@@ -16,6 +17,9 @@ export function boardPickOptions(row:BoardLiveRow,stock:BoardStock[],today:strin
    }
   }
   const availability=candidate?'可用 '+candidate.available+' 桶':[...reasons].join('、');
-  return {id:beer.id,disabled:!candidate,label:beer.name+' · 在库 '+beer.stockCount+' 桶 · '+availability};
- }).sort((a,b)=>Number(a.disabled)-Number(b.disabled));
+  const saved=beer.id===row.plan?.nextBeerId;
+  const recommended=!!candidate&&sameBoard.has(beer.id);
+  const badge=[saved?'已存备款':'',recommended?'同酒板':''].filter(Boolean).join(' · ')||undefined;
+  return {id:beer.id,disabled:!candidate,rank:saved?0:recommended?1:candidate?2:3,badge,label:beer.name+' · 在库 '+beer.stockCount+' 桶 · '+availability};
+ }).sort((a,b)=>a.rank-b.rank);
 }

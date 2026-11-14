@@ -17,12 +17,12 @@ const {createSession,cookieName}=await import('../lib/auth');
 const {dayOf}=await import('../lib/domain');
 const {defaultAnalyticsWorkspace,defaultAnalyticsAppearance}=await import('../lib/analytics-workspace');
 const {queryWidget,getAnalyticsGroupIdentity}=await import('../lib/analytics-view-engine');
-const db=await getDb(),client=await getClient(),base='http://localhost:3000';let ownerCookie='';
+const db=await getDb(),client=await getClient(),base='http://localhost:3000';let ownerCookie='',managerCookie='';
 const names={oldBeer:'合成根值旧酒名',newBeer:'合成根值新酒名',oldSupplier:'合成根值旧供应商',newSupplier:'合成根值新供应商',concurrentSupplier:'合成根值并发更新供应商',oldWorker:'合成同名旧员工',newWorker:'合成同名新员工'};
 function request(path:string,method='GET',payload?:unknown,cookie=ownerCookie,key=randomUUID()){return new Request(base+path,{method,headers:{Origin:base,Host:'localhost:3000',Cookie:cookie,'Content-Type':'application/json','Idempotency-Key':key},...(payload===undefined?{}:{body:JSON.stringify(payload)})});}
 async function json(response:Response,status=200){assert.equal(response.status,status,await response.clone().text());return response.json();}
 async function state(){return json(await store.GET(request('/api/store')));}
-async function act(type:string,payload:unknown){const snapshot=await state();return json(await store.POST(request('/api/store','POST',{type,payload,revision:snapshot.revision})));}
+async function act(type:string,payload:unknown){const snapshot=await state();return json(await store.POST(request('/api/store','POST',{type,payload,revision:snapshot.revision},type==='beerSave'?managerCookie:ownerCookie)));}
 async function roots():Promise<SystemManagementSnapshot>{return json(await management.GET(request('/api/system-management')));}
 const supplierFields=(name:string)=>({name,contact:'',phone:'',wechat:'',orderCycle:'',orderCutoff:'',logistics:'',notes:'',leadMin:'',leadMax:'',beerIds:[],status:'active',settlementTerms:''});
 async function supplierSave(id:string,name:string,version:number){return json(await suppliers.POST(request('/api/suppliers','POST',{...supplierFields(name),id,version})));}
@@ -30,6 +30,8 @@ async function renameWorker(id:string){const user=await db.collection('users').f
 try{
  await createIndexes(db);
  const setup=await auth.POST(request('/api/auth','POST',{action:'setup',username:'root-binding-owner',password:'Synthetic-RootOwner123'}));await json(setup);ownerCookie=setup.headers.get('Set-Cookie')!.split(';')[0];
+ await db.collection('users').insertOne({_id:'beer-manager' as any,username:'beer-manager',role:'staff',templateId:'manager'});
+ managerCookie=cookieName+'='+await createSession('beer-manager');
  const original=await state(),fixedIds=original.state.beers.map((beer:{id:string})=>beer.id);
  const newBeer=(brewery:string)=>({name:names.oldBeer,brewery,style:'拉格',origin:'中国',abv:'5',tags:[]});
  const beerA=(await act('beerSave',newBeer('合成酒厂甲'))).result.beerId,beerB=(await act('beerSave',newBeer('合成酒厂乙'))).result.beerId;assert.notEqual(beerA,beerB);
@@ -74,7 +76,7 @@ try{
  for(const id of [workerA,workerB])assert.equal(after.accounts.internal.rows.find(row=>row.id===id)?.name,names.newWorker);
  const grouped=queryWidget(after,view,referenceWidget);assert.equal(grouped.groups.length,2);assert.equal(grouped.metric,80.45);assert.deepEqual(grouped.groups.map(group=>group.value).sort((a,b)=>a!-b!),[20,60.45]);assert.notEqual(getAnalyticsGroupIdentity(lineA,'purchases','beerName'),getAnalyticsGroupIdentity(lineB,'purchases','beerName'));
  const supplierWidget={...referenceWidget,groupBy:'supplierName'},supplierGroups=queryWidget(after,view,supplierWidget);assert.equal(supplierGroups.groups.length,2);assert.notEqual(getAnalyticsGroupIdentity(lineA,'purchases','supplierName'),getAnalyticsGroupIdentity(lineB,'purchases','supplierName'));
- const workerWidget={...referenceWidget,source:'accounts' as const,aggregation:'count' as const,valueField:null,groupBy:'name'};assert.equal(queryWidget(after,view,workerWidget).groups.length,3,'Two same-name staff and the owner remain three stable account groups');
+ const workerWidget={...referenceWidget,source:'accounts' as const,aggregation:'count' as const,valueField:null,groupBy:'name'};assert.equal(queryWidget(after,view,workerWidget).groups.length,4,'Two same-name staff, the manager and the owner retain four independent account groups');
  const originalFind=Collection.prototype.find;let interleaved=false;
  try{
   (Collection.prototype as any).find=function(...args:any[]){const cursor=(originalFind as any).apply(this,args);if(this.collectionName==='suppliers'&&args[1]?.session){const originalToArray=cursor.toArray.bind(cursor);cursor.toArray=async()=>{const rows=await originalToArray();if(!interleaved){interleaved=true;await supplierSave(supplierA,names.concurrentSupplier,2);}return rows;};}return cursor;};

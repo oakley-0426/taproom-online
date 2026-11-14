@@ -28,9 +28,9 @@ async function snapshot(){return Object.fromEntries(await Promise.all(['store_me
 async function fixture(){
  for(const collection of await db.collections())await collection.deleteMany({});
  const state=initial('owner');await db.collection('store_meta').insertOne({_id:'main' as any,owner:'owner',businessDay:state.businessDay,closedDays:[],nextKeg:1,revision:0});await db.collection('beers').insertMany(state.beers.map((beer,order)=>({...beer,_id:beer.id as any,order})));
- tokens={};for(const id of ['owner','writer','beerCreator','supplierCreator','creator']){
+ await db.collection('permission_templates').insertOne({_id:'manager' as any,name:'测试店长',permissions:[],version:1});tokens={};for(const id of ['owner','writer','beerCreator','supplierCreator','creator']){
   const allow=[...basePermissions,...(['beerCreator','creator'].includes(id)?['beer.edit']:[]),...(['supplierCreator','creator'].includes(id)?['supplier.edit']:[])];
-  await db.collection('users').insertOne({_id:id as any,username:id,role:id==='owner'?'admin':'staff',templateId:'readonly',allow,deny:[],permissionVersion:0,passwordVersion:0});tokens[id]=await createSession(id);
+  await db.collection('users').insertOne({_id:id as any,username:id,role:id==='owner'?'admin':'staff',templateId:['beerCreator','creator'].includes(id)?'manager':'readonly',allow,deny:[],permissionVersion:0,passwordVersion:0});tokens[id]=await createSession(id);
  }
  await db.collection('suppliers').insertOne({_id:'supplier' as any,name:'合成已有供应商',status:'active',beerIds:['fixed-normal'],version:2,settlementTerms:'monthly'});
 }

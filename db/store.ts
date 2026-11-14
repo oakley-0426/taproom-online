@@ -1,4 +1,4 @@
-import {hasSelectionHistory} from '@/lib/board-rotation';
+import {hasSelectionHistory,lastSelectionSavedAt} from '@/lib/board-rotation';
 import {reconcileSuccession} from '@/lib/succession-store';
 import {isDeepStrictEqual} from 'node:util';
 import {getClient,getDb} from '../scripts/mongo.mjs';
@@ -18,10 +18,10 @@ async function assemble(db:Db,session:ClientSession){
   state[field]=docs.map(({_id,order,active,sessionBeerId,...v}:any)=>{if(field==='sessions')delete v.beerId;return v;});
  }
  // Minimal inventory intent projection. No procurement prices, contacts or plan history are exposed.
- const plans=await db.collection('succession_plans').find({},{session,projection:{slotId:1,nextBeerId:1,boardSelection:1,liters:1,version:1,supply:1,'history.action':1}}).toArray();
+ const plans=await db.collection('succession_plans').find({},{session,projection:{slotId:1,nextBeerId:1,boardSelection:1,liters:1,version:1,supply:1,'history.action':1,'history.at':1,createdAt:1}}).toArray();
  const shipmentPlans=plans.filter(plan=>plan.supply?.kind==='purchase'&&plan.supply.shipmentId);
  const sources=shipmentPlans.length?await db.collection('supplier_intake_submissions').find({realm:'supplier','items.purchaseId':{$in:shipmentPlans.map(plan=>plan.supply.purchaseId)}},{session,projection:{receiptLinks:1}}).toArray():[];
- state.mountArrangements=plans.filter(plan=>plan.nextBeerId).map(plan=>({slotId:plan.slotId,nextBeerId:plan.nextBeerId,liters:plan.liters,version:plan.version,...(plan.boardSelection===true?{boardSelection:true}:{}),explicitSelection:hasSelectionHistory({history:plan.history,nextBeerId:plan.nextBeerId}),supplyKind:plan.supply?.kind||null,kegId:plan.supply?.kind==='keg'?plan.supply.kegId:null,adoptPartial:plan.supply?.kind==='keg'&&plan.supply.adoptPartial===true,...(plan.supply?.kind==='purchase'?{purchaseId:plan.supply.purchaseId,...(plan.supply.shipmentId?{shipmentId:plan.supply.shipmentId,shipmentKegIds:sources.flatMap(source=>(source.receiptLinks||[]).filter((link:any)=>link.purchaseId===plan.supply.purchaseId&&link.shipmentId===plan.supply.shipmentId).flatMap((link:any)=>link.kegIds||[]))}:{})}:{})}));
+ state.mountArrangements=plans.filter(plan=>plan.nextBeerId&&hasSelectionHistory({history:plan.history,nextBeerId:plan.nextBeerId})).map(plan=>({slotId:plan.slotId,nextBeerId:plan.nextBeerId,liters:plan.liters,version:plan.version,selectedAt:lastSelectionSavedAt({history:plan.history,createdAt:plan.createdAt}),...(plan.boardSelection===true?{boardSelection:true}:{}),explicitSelection:hasSelectionHistory({history:plan.history,nextBeerId:plan.nextBeerId}),supplyKind:plan.supply?.kind||null,kegId:plan.supply?.kind==='keg'?plan.supply.kegId:null,adoptPartial:plan.supply?.kind==='keg'&&plan.supply.adoptPartial===true,...(plan.supply?.kind==='purchase'?{purchaseId:plan.supply.purchaseId,...(plan.supply.shipmentId?{shipmentId:plan.supply.shipmentId,shipmentKegIds:sources.flatMap(source=>(source.receiptLinks||[]).filter((link:any)=>link.purchaseId===plan.supply.purchaseId&&link.shipmentId===plan.supply.shipmentId).flatMap((link:any)=>link.kegIds||[]))}:{})}:{})}));
  validate(state as Store);
  return {state:state as Store,revision:meta.revision as number};
 }

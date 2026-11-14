@@ -33,7 +33,7 @@ async function fixture(){
  for(const collection of await db.collections())await collection.deleteMany({});
  const state=initial('admin');state.beers[0].abv='5';await db.collection('store_meta').insertOne({_id:'main' as any,owner:'admin',businessDay:state.businessDay,closedDays:[],nextKeg:1,revision:0});
  state.beers[0].catalog={'11':'既有发布售价保留','10':'旧杯名'};await db.collection('beers').insertMany(state.beers.map((b,order)=>({...b,_id:b.id as any,order})));
- tokens={};for(const id of ['admin','viewer','editor','denied']){await db.collection('users').insertOne({_id:id as any,username:id,role:id==='admin'?'admin':'staff',templateId:'readonly',allow:id==='viewer'?LIFECYCLE_READ_PERMISSIONS:id==='editor'?editorPermissions:[],passwordVersion:0,permissionVersion:0,passwordHash:passwordHash(randomUUID())});tokens[id]=await createSession(id);}
+ await db.collection('permission_templates').insertOne({_id:'manager' as any,name:'测试店长',permissions:[],version:1});tokens={};for(const id of ['admin','viewer','editor','denied']){await db.collection('users').insertOne({_id:id as any,username:id,role:id==='admin'?'admin':'staff',templateId:id==='editor'?'manager':'readonly',allow:id==='viewer'?LIFECYCLE_READ_PERMISSIONS:id==='editor'?editorPermissions:[],passwordVersion:0,permissionVersion:0,passwordHash:passwordHash(randomUUID())});tokens[id]=await createSession(id);}
  await db.collection('catalog_cups').insertMany([{_id:'explicit-cup' as any,id:'explicit-cup',name:'世涛杯'},{_id:'other-cup' as any,id:'other-cup',name:'标准杯'}]);
  await db.collection('suppliers').insertOne({_id:'supplier' as any,name:'合成供应商',status:'active',beerIds:['fixed-normal'],version:1,settlementTerms:'monthly'});
  const actor={id:'admin',name:'合成管理员'};let next=command(state,'purchaseCreate',{beerId:'fixed-normal',supplierId:'supplier',supplierName:'合成供应商',supplierVersion:1,defaultSettlementTerms:'monthly',settlementTerms:'monthly',logistics:'transit',count:2,liters:20,purchasePrice:'1000'},actor,'2026-10-19T00:00:00Z').state;
@@ -120,14 +120,14 @@ try{
  });
  await scenario('explicit preparation cup saves shared stable link and missing cup atomically, catalog round trip invalidates old plan',async()=>{
   const latest=await data(),source=latest.sources[0],before=await readStore('admin');
-  const {body,response}=await savePricing({selectedCupId:'C375',catalogCupId:'preparation-cup-C375',rememberCup:true,createCatalogCup:true,expectedBeerVersion:source.beerVersion});
+  const {body,response}=await savePricing({selectedCupId:'C375',catalogCupId:'preparation-cup-C375',rememberCup:true,createCatalogCup:true,expectedBeerVersion:source.beerVersion},'editor');
   const saved=await output(response),after=await readStore('admin'),beer=after.state.beers.find(b=>b.id===source.beerId)!;
   assert.equal(beer.catalogCupId,'preparation-cup-C375');assert.equal(beer.catalog?.['10'],'特酷杯 375mL');assert.equal(beer.catalog?.['11'],'既有发布售价保留');
   assert.deepEqual(after.state.kegs,before.state.kegs);assert.deepEqual(after.state.purchases,before.state.purchases);assert.equal(await db.collection('catalog_cups').countDocuments({id:beer.catalogCupId}),1);
   const confirmed=await output(await confirm(saved.plan,{expectedBeerVersion:saved.beerVersion}));assert.equal(confirmed.plan.beerConfirmation.snapshot.catalogCupId,beer.catalogCupId);
   const catalog=await import('../app/api/catalog/route'),page=await output(await catalog.GET(request('/api/catalog'))),row=page.rows.find((item:any)=>item.beerId===beer.id);
   assert.equal(row.cupId,beer.catalogCupId);assert.equal(row.values[10],beer.catalog?.['10']);assert.equal(page.lifecycleSources.filter((item:any)=>item.planId).length,1);
-  const values=[...row.values];values[10]='标准杯';await output(await catalog.POST(request('/api/catalog',{id:row.id,version:row.version,revision:page.revision,beerId:beer.id,cupId:'other-cup',values,details:{brewery:beer.brewery,style:beer.style,origin:beer.origin}})));
+  const values=[...row.values];values[10]='标准杯';await output(await catalog.POST(request('/api/catalog',{id:row.id,version:row.version,revision:page.revision,beerId:beer.id,cupId:'other-cup',values,details:{brewery:beer.brewery,style:beer.style,origin:beer.origin}},'editor')));
   const changed=await readStore('admin');assert.equal(changed.state.beers.find(b=>b.id===beer.id)?.catalogCupId,'other-cup');assert.equal((await data()).plans.find((item:any)=>item.id===saved.plan.id).validity.beerCurrent,false);
   assert.deepEqual(changed.state.kegs,before.state.kegs);assert.deepEqual(changed.state.purchases,before.state.purchases);
  });
@@ -136,7 +136,8 @@ try{
   await db.collection('users').updateOne({_id:'editor' as any},{$set:{allow:editorPermissions.filter(p=>p!=='catalog.edit')}});
   await output((await savePricing({selectedCupId:'C375',catalogCupId:'preparation-cup-C375',rememberCup:true,createCatalogCup:true,expectedBeerVersion:source.beerVersion},'editor')).response,403);
   assert.equal(await db.collection('catalog_cups').countDocuments({id:'preparation-cup-C375'}),0);
-  await output((await savePricing({selectedCupId:'C375',catalogCupId:'preparation-cup-C375',rememberCup:true,createCatalogCup:true,expectedBeerVersion:'stale'})).response,409);
+  await db.collection('users').updateOne({_id:'editor' as any},{$set:{allow:editorPermissions}});
+  await output((await savePricing({selectedCupId:'C375',catalogCupId:'preparation-cup-C375',rememberCup:true,createCatalogCup:true,expectedBeerVersion:'stale'},'editor')).response,409);
   assert.equal(await db.collection('catalog_cups').countDocuments({id:'preparation-cup-C375'}),0);assert.equal(await db.collection('lifecycle_plans').countDocuments(),0);
  });
  await scenario('read, edit and transaction reauthorization permissions are enforced',async()=>{

@@ -5,7 +5,9 @@ const auth=await import('../app/api/auth/route'),api=await import('../app/api/ca
 const base='http://127.0.0.1:3000',request=(payload:any,cookie='',key=randomUUID(),origin=base)=>new Request(base+'/api/catalog/review',{method:'POST',headers:{Origin:origin,Cookie:cookie,'Content-Type':'application/json','Idempotency-Key':key},body:JSON.stringify(payload)});
 const evidence=(field:number,value:string,state='needs_review')=>({field,value,state,...(field===3?{url:'https://untappd.com/b/synthetic-fixture/123456',quote:value+' from 500 Ratings',platform:'Untappd',ratingCount:500}:{url:'https://brewery.example/beer',quote:'Source '+value})});
 try{
- const setup=await auth.POST(new Request(base+'/api/auth',{method:'POST',headers:{Origin:base,'Content-Type':'application/json'},body:JSON.stringify({action:'setup',username:'adoption-test',password:randomUUID()+'A1'})}));assert.equal(setup.status,200);const cookie=setup.headers.get('set-cookie')!.split(';')[0],before=await readStore('admin');
+ const setup=await auth.POST(new Request(base+'/api/auth',{method:'POST',headers:{Origin:base,'Content-Type':'application/json'},body:JSON.stringify({action:'setup',username:'adoption-test',password:randomUUID()+'A1'})}));assert.equal(setup.status,200);
+ await db.collection('users').updateOne({_id:'admin' as any},{$set:{accountType:'developer'}});
+ const cookie=setup.headers.get('set-cookie')!.split(';')[0],before=await readStore('admin');
  await db.collection('users').insertOne({_id:'staff-adoption' as any,username:'staff-adoption',role:'staff'});const staff=await createSession('staff-adoption');
  assert.equal((await api.POST(request({}))).status,401);assert.equal((await api.POST(request({},cookie,randomUUID(),'https://foreign.invalid'))).status,403);
  const imageId=randomUUID(),imageUrl='/api/beer-images/'+imageId,review={testedAt:'2026-10-10',identity:'matched',warning:'',evidence:[evidence(1,'6.2'),evidence(3,'3.56'),evidence(2,'Unsafe candidate','rejected')],images:[]};

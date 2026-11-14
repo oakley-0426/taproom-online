@@ -3,7 +3,7 @@ import {reserveProviderWork,ProviderBudgetError} from './provider-budget';
 import {createHmac,randomBytes,randomUUID,timingSafeEqual} from 'node:crypto';
 import {isDeepStrictEqual} from 'node:util';
 import {actor,sameOrigin} from './auth';
-import {requirePermissions,PermissionError,type AuthorizedActor} from './authorization';
+import {requireOrderPermissions,requirePermissions,PermissionError,type AuthorizedActor} from './authorization';
 import {can,requiredCommandPermissions,type Permission} from './permissions';
 import {command,dayOf,type Store} from './domain';
 import {readStore,readStoreWithRelated} from '../db/store';
@@ -16,7 +16,7 @@ import {receiptClarificationMemory,singleReceiptOperationMemory} from './assista
 import {isSystemAssistantModelReason,sanitizeSystemAssistantDiagnostic} from './system-assistant-diagnostics';
 import {systemAssistantBusinessContext,type AssistantBusinessAction,type AssistantBusinessConfirmation} from './system-assistant-business';
 import type {SystemAssistantBusinessContext} from './system-assistant-tencent';
-import {assistantWorkOrders,assistantLifecycleReadPermissions,assistantLifecycleCommandPermissions,type AssistantLifecycleData,type AssistantLifecycleReview,type AssistantPosterPreparation} from './system-assistant-lifecycle';
+import {isAssistantLifecycleTool,assistantWorkOrders,assistantLifecycleReadPermissions,assistantLifecycleCommandPermissions,type AssistantLifecycleData,type AssistantLifecycleReview,type AssistantPosterPreparation} from './system-assistant-lifecycle';
 import {saveLifecycle,saveLifecycleBatch,stageLifecycleAsset,discardLifecycleAssets,type StagedLifecycleAsset} from './lifecycle-db';
 import {getDb} from '../scripts/mongo.mjs';
 import {purchaseOrders} from './purchase-orders';
@@ -46,7 +46,7 @@ const keySymbol=Symbol.for('taproom-operations.system-assistant-signing-key.v1')
 const processKeys=globalThis as unknown as Record<symbol,Buffer>;
 const signingKey=processKeys[keySymbol]??=randomBytes(32);
 const mac=(purpose:string,value:string)=>createHmac('sha256',signingKey).update(purpose+'\0'+value).digest('base64url');
-const binding=(user:AuthorizedActor)=>mac('actor',JSON.stringify([user.id,user.authSessionId||'',user.permissionVersion,user.passwordVersion,user.templateId,[...user.permissions].sort()]));
+const binding=(user:AuthorizedActor)=>mac('actor',JSON.stringify([user.id,user.authSessionId||'',user.permissionVersion,user.passwordVersion,user.templateId,[...user.permissions].sort(),user.orderPreparationGrants||[]]));
 export const sameSystemAssistantActor=(left:AuthorizedActor,right:AuthorizedActor)=>binding(left)===binding(right);
 export const systemAssistantIdempotencyKey=(id:string)=>`system-assistant:${id}`;
 const mutationTypes=new Set<string>(ASSISTANT_STORE_COMMANDS);
@@ -164,9 +164,9 @@ function buildReviewedPurchaseDocumentPreview(snap:Awaited<ReturnType<typeof con
  return {questions:[],proposal:signProposal(details,intent,user)};
 }
 export function buildSystemAssistantPreview(state:Store,revision:number,user:AuthorizedActor,rawIntent:unknown,suppliers:unknown[]=[],now=Date.now(),turns?:string[],lifecycle?:AssistantLifecycleData):SystemAssistantPreview{
- const intent=parseAssistantIntent(rawIntent),resolution=resolveAssistantIntent(intent,{state,permissions:user.permissions,suppliers,now,...(turns?{turns}:{}),...(lifecycle?{lifecycle}:{})} as Parameters<typeof resolveAssistantIntent>[1]);
+ const intent=parseAssistantIntent(rawIntent),resolution=resolveAssistantIntent(intent,{state,permissions:user.permissions,orderPreparationGrants:user.orderPreparationGrants,suppliers,now,...(turns?{turns}:{}),...(lifecycle?{lifecycle}:{})} as Parameters<typeof resolveAssistantIntent>[1]);
  if(resolution.status!=='ready')return {questions:resolution.questions};
- requirePermissions(user,resolution.requiredPermissions as Permission[]);
+ (isAssistantLifecycleTool(intent.tool)?requireOrderPermissions:requirePermissions)(user,resolution.requiredPermissions as Permission[]);
  if(intent.tool==='plan_lifecycle_lines'){
   const raw=resolution.query!.result as {kind:string;lines:any[]};const lines=raw.lines.map(line=>{const {intent:child,resolution:row,...publicLine}=line;if(!child||row?.status!=='ready')return publicLine;const preview=buildSystemAssistantPreview(state,revision,user,child,suppliers,now,turns,{...lifecycle!,selectedPurchaseId:undefined,posterBaseline:undefined});return {...publicLine,...preview};});
   const executable=lines.filter(line=>line.status!=='skipped'),canBatch=executable.length>1&&executable.every(line=>line.status==='ready'&&line.proposal?.command.type==='lifecycle'&&['save-pricing','confirm-beer'].includes(line.proposal.command.payload.action))&&new Set(executable.map(line=>line.proposal.lifecycle.purchaseId)).size===executable.length;
@@ -177,7 +177,7 @@ export function buildSystemAssistantPreview(state:Store,revision:number,user:Aut
  const storeCommand=checkedCommand(resolution),confirmation=resolution.confirmation as Confirmation|undefined;
  const details:ProposalDetails={id:randomUUID(),tool:intent.tool,summary:resolution.summary,impact:resolution.impact,...('target' in resolution?{target:resolution.target}:{}),command:storeCommand,...(resolution.lifecycle?{lifecycle:resolution.lifecycle}:{}),...(resolution.posterPreparation?{posterPreparation:resolution.posterPreparation}:{}),...(confirmation?{confirmation}:{}),...(resolution.receiptReview?{receiptReview:resolution.receiptReview}:{}),...(resolution.actions?{actions:resolution.actions}:{}),...(resolution.confirmations?{confirmations:resolution.confirmations}:{}),revision,expiresAt:Math.min(now+systemAssistantProposalLifetimeMs,Date.parse(dayOf(new Date(now).toISOString())+'T16:00:00.000Z'))};
  if(storeCommand.type==='purchaseOrder'){requirePermissions(user,orderWritePermissions);return {questions:[],proposal:signProposal(details,intent,user)};}
- if(storeCommand.type==='lifecycle'){requirePermissions(user,assistantLifecycleCommandPermissions(storeCommand.payload));const signedIntent={...intent,args:{...intent.args,purchase:resolution.lifecycle!.purchaseId,...(resolution.lifecycle!.planId?{plan:resolution.lifecycle!.planId}:{}),...(resolution.posterPreparation?{template:resolution.posterPreparation.template.id}:{})}};return {questions:[],proposal:signProposal(details,signedIntent,user)};}
+ if(storeCommand.type==='lifecycle'){requireOrderPermissions(user,assistantLifecycleCommandPermissions(storeCommand.payload));const signedIntent={...intent,args:{...intent.args,purchase:resolution.lifecycle!.purchaseId,...(resolution.lifecycle!.planId?{plan:resolution.lifecycle!.planId}:{}),...(resolution.posterPreparation?{template:resolution.posterPreparation.template.id}:{})}};return {questions:[],proposal:signProposal(details,signedIntent,user)};}
  const dry=executableCommand(details,{confirmed:true,...(confirmation?.kind==='purchase_payment_fact'?{actualFactConfirmed:true}:{}),...(storeCommand.type==='assistantBatch'?{confirmations:(details.confirmations||[]).map(item=>({actionId:item.actionId,connectionConfirmed:true}))}:{}),...(confirmation?.kind==='physical_connection'?{connectionConfirmed:true}:{})});
  requirePermissions(user,requiredCommandPermissions(dry.type,dry.payload,state,user));
  try{command(state,dry.type,dry.payload,user,new Date(now).toISOString());}catch(error){return {questions:[error instanceof Error?error.message:'当前状态不允许该操作，请核对后重试']};}
@@ -225,7 +225,7 @@ export async function executeSystemAssistantPoster(request:Request){
   const raw=form.get('payload');if(typeof raw!=='string'||raw.length>900000)throw new SystemAssistantError('签名海报参数无效');const input=JSON.parse(raw);
   if(!input||input.mode!=='execute'||Object.keys(input).some(key=>!['mode','token','confirmed','templateConfirmed'].includes(key)))throw new SystemAssistantError('海报桥接仅接受签名与人工确认');
   const claims=verifySystemAssistantProposal(input.token,user);if(claims.proposal.command.type!=='lifecycle'||claims.proposal.command.payload.action!=='archive-poster')throw new SystemAssistantError('海报桥接只接受海报归档签名');
-  executableCommand(claims.proposal,input);requirePermissions(user,assistantLifecycleCommandPermissions(claims.proposal.command.payload));
+  executableCommand(claims.proposal,input);requireOrderPermissions(user,assistantLifecycleCommandPermissions(claims.proposal.command.payload));
   for(const kind of ['png','psd'] as const){const file=form.get(kind);if(file!==null){if(!(file instanceof File))throw new SystemAssistantError('海报文件格式无效');staged.push(await stageLifecycleAsset(await getDb(),kind,file));}}
   return response(await executeLifecycleProposal(request,user,input,Date.now(),staged));
  }catch(error){if(staged.length)await discardLifecycleAssets(staged);return errorResponse(error);}
@@ -254,20 +254,24 @@ async function context(user:AuthorizedActor,source?:ReviewedPurchaseDocumentSour
  const imports=allowed?(await db.collection('purchase_import_sources').find({registered:{$ne:null}},{session}).project({_id:1,name:1,registered:1}).toArray()).filter((item:any)=>Array.isArray(item.registered?.purchaseIds)).map((item:any)=>({id:String(item._id),name:item.name,registration:{purchaseIds:item.registered.purchaseIds}})):[];
  return {suppliers,lifecycle:{plans,cups,imports} as AssistantLifecycleData,source:source?await readReviewedPurchaseSource(db,session,source):undefined};
 });}
-function scopedContext(snap:Awaited<ReturnType<typeof context>>,user:AuthorizedActor){return {state:snap.state,permissions:user.permissions,suppliers:snap.related.suppliers,lifecycle:snap.related.lifecycle};}
+function scopedContext(snap:Awaited<ReturnType<typeof context>>,user:AuthorizedActor){return {state:snap.state,permissions:user.permissions,orderPreparationGrants:user.orderPreparationGrants,suppliers:snap.related.suppliers,lifecycle:snap.related.lifecycle};}
 function assistantCompleted(snap:Awaited<ReturnType<typeof context>>,user:AuthorizedActor,proposal:ProposalDetails){const key=systemAssistantIdempotencyKey(proposal.id);return snap.state.processed.find(item=>item.key===(proposal.command.type==='purchaseOrder'?`${user.id}:purchase-order:${key}`:proposal.command.type.startsWith('lifecycle')?`${user.id}:lifecycle:${key}`:`${user.id}:${key}`));}
+function checkProposalPermissions(proposal:ProposalDetails,state:Store,user:AuthorizedActor){
+ const check=['lifecycle','lifecycleBatch'].includes(proposal.command.type)?requireOrderPermissions:requirePermissions;
+ check(user,proposalPermissions(proposal,state,user));
+}
 function proposalPermissions(proposal:ProposalDetails,state:Store,user:AuthorizedActor){return proposal.command.type==='purchaseOrder'?proposal.command.payload.documentReview?reviewedPurchasePermissions(proposal.command.payload as ReviewedPurchaseOrderPayload):orderWritePermissions:proposal.command.type==='lifecycleBatch'?[...new Set((proposal.command.payload.items as {payload:Record<string,unknown>}[]).flatMap(item=>assistantLifecycleCommandPermissions(item.payload)))]:proposal.command.type==='lifecycle'?assistantLifecycleCommandPermissions(proposal.command.payload):requiredCommandPermissions(proposal.command.type,proposal.command.payload,state,user);}
 function lifecycleResponse(saved:any){const plan=saved.plan;return {revision:saved.revision,lifecyclePlan:plan,result:{message:saved.reused?'本次操作先前已完成，已取得原回执':plan.poster?'海报及可恢复版本已归档':plan.beerConfirmation?'同ID酒款资料已确认':'定价与杯型方案已保存',planId:plan.id,purchaseId:plan.purchaseId,beerId:plan.beerId,version:plan.version,...(plan.poster?{archiveId:plan.poster.archiveId,exportVersion:plan.poster.exportVersion}:{}),reused:saved.reused===true}};}
 function lifecycleBatchResponse(saved:any,proposal:ProposalDetails){return {revision:saved.revision,lifecyclePlans:saved.plans,result:{message:saved.reused?'整批准备先前已完成，已取得原回执':`已原子保存${saved.plans.length}款准备记录`,reused:saved.reused===true,lines:saved.plans.map((plan:any,index:number)=>({index,purchaseId:plan.purchaseId,beerId:plan.beerId,planId:plan.id,version:plan.version})),actions:(proposal.actions||[]).map((action,index)=>{const plan=saved.plans[index];return {id:action.id,index:action.index,tool:action.tool,summary:action.summary,target:{purchaseId:plan.purchaseId,beerId:plan.beerId,planId:plan.id,version:plan.version},message:plan.beerConfirmation?'同ID酒款资料已确认':'定价与杯型方案已保存'};})}};}
 function purchaseOrderResponse(saved:any,proposal:ProposalDetails){return {...saved,result:{...saved.result,actions:(proposal.actions||[]).map((action,index)=>({id:action.id,index:action.index,tool:action.tool,summary:action.summary,target:{...action.target,purchaseId:saved.result.purchaseIds[index]},message:'此款订购明细已保存，尚未增加实物库存；付款单独记录'}))}};}
 async function executeLifecycleProposal(request:Request,user:AuthorizedActor,input:Record<string,unknown>,now:number,staged:StagedLifecycleAsset[]=[]){
  const claims=verifySystemAssistantProposal(input.token,user,now),requested=executableCommand(claims.proposal,input);if(!requested.type.startsWith('lifecycle'))throw new SystemAssistantError('此桥接只接受生命周期签名',400);
- const snap=await context(user);requirePermissions(user,proposalPermissions(claims.proposal,snap.state,user));
+ const snap=await context(user);checkProposalPermissions(claims.proposal,snap.state,user);
  if(requested.type==='lifecycleBatch'){
   const items=requested.payload.items as {intent:AssistantIntent;payload:Record<string,unknown>}[];
   if(!assistantCompleted(snap,user,claims.proposal)){
    if(snap.revision!==claims.proposal.revision)throw new SystemAssistantError('整批预览版本已变化，请重新核对每款',409);
-   for(const item of items){const resolved=resolveAssistantIntent(item.intent,scopedContext(snap,user));if(resolved.status!=='ready'||!resolved.command||resolved.command.type!=='lifecycle'||!isDeepStrictEqual(resolved.command.payload,item.payload))throw new SystemAssistantError('某款工单或参数已变化，整批未执行',409);requirePermissions(user,resolved.requiredPermissions);}
+   for(const item of items){const resolved=resolveAssistantIntent(item.intent,scopedContext(snap,user));if(resolved.status!=='ready'||!resolved.command||resolved.command.type!=='lifecycle'||!isDeepStrictEqual(resolved.command.payload,item.payload))throw new SystemAssistantError('某款工单或参数已变化，整批未执行',409);requireOrderPermissions(user,resolved.requiredPermissions);}
   }
   await currentActor(request,user);request.signal.throwIfAborted();const saved=await saveLifecycleBatch(user,items.map(item=>item.payload),claims.proposal.revision,systemAssistantIdempotencyKey(claims.proposal.id));return {me:await committedActor(request,user),...lifecycleBatchResponse(saved,claims.proposal)};
  }
@@ -288,13 +292,13 @@ export function createSystemAssistantHandlers(dependencies:SystemAssistantDepend
  const audio=()=>dependencies.audio?dependencies.audio():createTapTencentRuntime().audio;
  const imageAvailable=async()=>dependencies.image?!!dependencies.image():(await model()).systemAssistantMediaStatus().image;
  return {
-  async GET(request:Request){try{const user=await currentActor(request);matchAccount(request,user);const status=await modelStatus();const media={audio:!!audio(),image:await imageAvailable()};const snap=await context(user);const fresh=await currentActor(request,user),workOrders=assistantWorkOrders(scopedContext(snap,fresh));return response({me:fresh,revision:snap.revision,workOrders,orderGroups:workOrders.length?purchaseOrders(snap.state,{imports:snap.related.lifecycle.imports}):[],capabilities:{text:can(fresh,'model.call')&&status.configured,audio:can(fresh,'model.call')&&media.audio,image:can(fresh,'model.call')&&media.image,model:status},...(orderWritePermissions.every(permission=>can(fresh,permission))?{purchaseOptions:{businessDay:snap.state.businessDay,closedDays:snap.state.closedDays,canCorrect:can(fresh,'history.write'),beers:snap.state.beers.map(beer=>({id:beer.id,name:beer.name,brewery:beer.brewery})),suppliers:snap.related.suppliers.filter(item=>item.status==='active').map(item=>({id:String(item._id??item.id),name:item.name})),canCreateBeer:can(fresh,'beer.edit'),canCreateSupplier:can(fresh,'supplier.edit')}}:{}),tools:assistantToolDefinitions(fresh.permissions)});}catch(error){return errorResponse(error);}},
+  async GET(request:Request){try{const user=await currentActor(request);matchAccount(request,user);const status=await modelStatus();const media={audio:!!audio(),image:await imageAvailable()};const snap=await context(user);const fresh=await currentActor(request,user),workOrders=assistantWorkOrders(scopedContext(snap,fresh));return response({me:fresh,revision:snap.revision,workOrders,orderGroups:workOrders.length?purchaseOrders(snap.state,{imports:snap.related.lifecycle.imports}):[],capabilities:{text:can(fresh,'model.call')&&status.configured,audio:can(fresh,'model.call')&&media.audio,image:can(fresh,'model.call')&&media.image,model:status},...(orderWritePermissions.every(permission=>can(fresh,permission))?{purchaseOptions:{businessDay:snap.state.businessDay,closedDays:snap.state.closedDays,canCorrect:can(fresh,'history.write'),beers:snap.state.beers.map(beer=>({id:beer.id,name:beer.name,brewery:beer.brewery})),suppliers:snap.related.suppliers.filter(item=>item.status==='active').map(item=>({id:String(item._id??item.id),name:item.name})),canCreateBeer:can(fresh,'beer.edit'),canCreateSupplier:can(fresh,'supplier.edit')}}:{}),tools:assistantToolDefinitions(fresh.permissions,fresh.orderPreparationGrants)});}catch(error){return errorResponse(error);}},
   async POST(request:Request){try{
    const user=await currentActor(request);matchAccount(request,user,true);if(!sameOrigin(request))return response({message:'来源不匹配'},403);
    const input=await readInput(request),media=request.headers.get('X-System-Assistant-Media');
    if(input.mode==='execution_status'){
     if(Object.keys(input).some(key=>!['mode','token'].includes(key)))throw new SystemAssistantError('回执查询只接受原签名');
-    const claims=verifySystemAssistantProposal(input.token,user,now(),true),snap=await context(user);requirePermissions(user,proposalPermissions(claims.proposal,snap.state,user));
+    const claims=verifySystemAssistantProposal(input.token,user,now(),true),snap=await context(user);checkProposalPermissions(claims.proposal,snap.state,user);
     const found=assistantCompleted(snap,user,claims.proposal),fresh=await currentActor(request,user);return response(found?{status:'completed',safeToRetry:false,me:fresh,...(claims.proposal.command.type==='lifecycleBatch'?lifecycleBatchResponse(found.result,claims.proposal):claims.proposal.command.type==='lifecycle'?lifecycleResponse(found.result):claims.proposal.command.type==='purchaseOrder'?purchaseOrderResponse({revision:snap.revision,result:found.result,reused:true},claims.proposal):{revision:snap.revision,result:found.result})}:{status:'not_recorded',safeToRetry:false,me:fresh,revision:snap.revision,message:'尚未查到回执，不能据此判断在途事务未执行；原签名和对象保留。'});
    }
    if(input.mode==='poster_patch'||input.mode==='refresh_proposal'){
@@ -344,7 +348,7 @@ export function createSystemAssistantHandlers(dependencies:SystemAssistantDepend
     const snap=await context(user),purchaseId=typeof input.purchaseId==='string'?input.purchaseId:undefined;
     if(purchaseId&&!snap.state.purchases.some(purchase=>purchase.id===purchaseId))throw new SystemAssistantError('采购单不存在，请核对采购列表',404);
     const turns=['关联采购单收货'],selection:ReceiptSelection|undefined=purchaseId?{turn:0,source:'purchase',purchaseId}:undefined;
-    const prepared=scopedReceipt(prepareAssistantReceipt({tool:'prepare_receipt',args:{}},undefined,{state:snap.state,permissions:user.permissions,suppliers:snap.related.suppliers},{turns,selection}),'purchase-only');
+    const prepared=scopedReceipt(prepareAssistantReceipt({tool:'prepare_receipt',args:{}},undefined,{state:snap.state,permissions:user.permissions,orderPreparationGrants:user.orderPreparationGrants,suppliers:snap.related.suppliers},{turns,selection}),'purchase-only');
     const fresh=await currentActor(request,user);requirePermissions(fresh,['purchase.view','purchase.receive','inventory.receive']);request.signal.throwIfAborted();
     const conversation=conversationResult(fresh,snap.revision,turns,prepared.draft,prepared.questions,prepared.summary,prepared.choices,undefined,now(),prepared.receipt,selection,'purchase-only');
     return response({me:fresh,revision:snap.revision,provider:'server-confirmation',questions:prepared.questions,conversation});
@@ -361,7 +365,7 @@ export function createSystemAssistantHandlers(dependencies:SystemAssistantDepend
     const text=[...(selected?['已选择候选对象']:[]),...(supplied.count!==undefined?[`本次实际收到${supplied.count}桶`]:[]),...(supplied.liters!==undefined?[`每桶容量${supplied.liters}升`]:[])].filter(Boolean).join('，'),turns=[...prior.turns,text];checkConversationTurns(turns);
     // Signed object selection is separate from evidence: labels/names/text never become quantity or date facts.
     const selection=selected?{...selected.selection,turn:turns.length-1}:prior.selection;
-    const prepared=scopedReceipt(prepareAssistantReceipt({tool:'prepare_receipt',args:{}},prior.draft,{state:snap.state,permissions:user.permissions,suppliers:snap.related.suppliers},{turns,selection}),prior.receiptScope);
+    const prepared=scopedReceipt(prepareAssistantReceipt({tool:'prepare_receipt',args:{}},prior.draft,{state:snap.state,permissions:user.permissions,orderPreparationGrants:user.orderPreparationGrants,suppliers:snap.related.suppliers},{turns,selection}),prior.receiptScope);
     const preview=prepared.intent?buildSystemAssistantPreview(snap.state,snap.revision,user,prepared.intent,snap.related.suppliers,now()):{questions:prepared.questions};
     const fresh=await currentActor(request,user);request.signal.throwIfAborted();
     const conversation=conversationResult(fresh,snap.revision,turns,prepared.draft,preview.questions,prepared.summary,prepared.choices,prior,now(),prepared.receipt,selection);
@@ -377,7 +381,7 @@ export function createSystemAssistantHandlers(dependencies:SystemAssistantDepend
     const previousProposal=input.proposalToken!==undefined?verifySystemAssistantProposal(input.proposalToken,user,now()).proposal:undefined;
     const lifecycleContext={...initialContext.related.lifecycle,...(typeof input.purchaseId==='string'?{selectedPurchaseId:input.purchaseId}:{}),...(previousProposal?.posterPreparation?{posterBaseline:previousProposal.posterPreparation}:{})};
     const status=await modelStatus();if(!status.configured)throw new SystemAssistantError(status.message||'系统助手模型尚未配置或授权，请使用原业务页面',503);
-    const tools=assistantToolDefinitions(user.permissions);if(!tools.length)throw new PermissionError('当前账号没有可由助手处理的业务权限');
+    const tools=assistantToolDefinitions(user.permissions,user.orderPreparationGrants);if(!tools.length)throw new PermissionError('当前账号没有可由助手处理的业务权限');
     requirePermissions(await currentActor(request,user),['model.call']);request.signal.throwIfAborted();const release=await reserveRecognition(user.id,request.headers.get('X-System-Assistant-Request-Id'),now(),request);
     try{
      const providerStarted=performance.now();emitObservation(user,{module:'assistant',type:'request',action:'model_recognize'},request);
@@ -397,7 +401,7 @@ export function createSystemAssistantHandlers(dependencies:SystemAssistantDepend
       const newTask=/(?:另办|改办|换个任务|换一个任务|切换到|切换至|切回|新任务|新的需求|新需求)/.test(input.text);
       const newTarget=!!prior&&newTask&&(rawTool==='receive_stock'||args.source==='direct'||!!args.purchase&&args.purchase!==(prior.selection?.purchaseId||prior.draft?.purchase)||!!args.beer&&!!prior.draft?.beer&&args.beer!==prior.draft.beer);
       if(newTarget){prior=undefined;turns=[input.text];}
-      const prepared=scopedReceipt(prepareAssistantReceipt(recognized.intent,prior?.draft,{state:snap.state,permissions:fresh.permissions,suppliers:snap.related.suppliers,lifecycle:lifecycleContext} as Parameters<typeof prepareAssistantReceipt>[2],{turns,selection:prior?.selection}),prior?.receiptScope);
+      const prepared=scopedReceipt(prepareAssistantReceipt(recognized.intent,prior?.draft,{state:snap.state,permissions:fresh.permissions,orderPreparationGrants:fresh.orderPreparationGrants,suppliers:snap.related.suppliers,lifecycle:lifecycleContext} as Parameters<typeof prepareAssistantReceipt>[2],{turns,selection:prior?.selection}),prior?.receiptScope);
       draft=prepared.draft;summary=prepared.summary;choices=prepared.choices;receipt=prepared.receipt;
       // A draft is never executable. Only the receipt helper's complete strict intent may preview.
       preview=prepared.intent?buildSystemAssistantPreview(snap.state,snap.revision,fresh,prepared.intent,snap.related.suppliers,now()):{questions:prepared.questions};
@@ -428,7 +432,7 @@ export function createSystemAssistantHandlers(dependencies:SystemAssistantDepend
     if(Object.keys(input).some(key=>!['mode','token','confirmed','scannedCode','connectionConfirmed','confirmations','templateConfirmed','actualFactConfirmed'].includes(key)))throw new SystemAssistantError('执行请求不能修改预览内容');
     const lifecycleClaims=verifySystemAssistantProposal(input.token,user,now());if(lifecycleClaims.proposal.command.type.startsWith('lifecycle'))return response(await executeLifecycleProposal(request,user,input,now()));
     if(lifecycleClaims.proposal.command.type==='purchaseOrder'){
-     const snap=await context(user),requested=executableCommand(lifecycleClaims.proposal,input);requirePermissions(user,proposalPermissions(lifecycleClaims.proposal,snap.state,user));
+     const snap=await context(user),requested=executableCommand(lifecycleClaims.proposal,input);checkProposalPermissions(lifecycleClaims.proposal,snap.state,user);
      if(lifecycleClaims.intent.tool==='review_purchase_document'){
       await currentActor(request,user);request.signal.throwIfAborted();const saved=await createReviewedPurchaseOrder(user,lifecycleClaims.intent.args,requested.payload as ReviewedPurchaseOrderPayload,lifecycleClaims.proposal.revision,systemAssistantIdempotencyKey(lifecycleClaims.proposal.id));return response({me:await committedActor(request,user),...purchaseOrderResponse(saved,lifecycleClaims.proposal)});
      }
@@ -440,7 +444,7 @@ export function createSystemAssistantHandlers(dependencies:SystemAssistantDepend
     const completed=snap.state.processed.some(item=>item.key===`${user.id}:${key}`);
     if(!completed){
      if(snap.revision!==claims.proposal.revision)throw new SystemAssistantError('业务状态已变化，请重新生成预览',409);
-     const resolution=resolveAssistantIntent(parseAssistantIntent(claims.intent),{state:snap.state,permissions:user.permissions,suppliers:snap.related.suppliers,now:now()} as Parameters<typeof resolveAssistantIntent>[1]);
+     const resolution=resolveAssistantIntent(parseAssistantIntent(claims.intent),{state:snap.state,permissions:user.permissions,orderPreparationGrants:user.orderPreparationGrants,suppliers:snap.related.suppliers,now:now()} as Parameters<typeof resolveAssistantIntent>[1]);
      if(resolution.status!=='ready'||!resolution.command||!isDeepStrictEqual(checkedCommand(resolution),claims.proposal.command)||!isDeepStrictEqual(resolution.confirmation,claims.proposal.confirmation)||!isDeepStrictEqual(resolution.confirmations,claims.proposal.confirmations)||!isDeepStrictEqual(resolution.actions,claims.proposal.actions))throw new SystemAssistantError('操作对象或资料已变化，请重新生成预览',409);
      requirePermissions(user,resolution.requiredPermissions as Permission[]);
     }

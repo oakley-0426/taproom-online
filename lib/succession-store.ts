@@ -1,6 +1,6 @@
 import type {Db,ClientSession} from 'mongodb';
 import type {Store} from './domain';
-import {slots} from './domain';
+import {hasSelectionHistory} from './board-rotation';
 import {claimKeys,resolvedKegId,SuccessionError,type SuccessionPlan} from './succession';
 /** Every stock writer runs this under the shared revision fence. The original
  * state writer and its authorization callback commit or roll back together. */
@@ -9,7 +9,7 @@ export async function reconcileSuccession(db:Db,session:ClientSession,state:Stor
  const used=new Map<string,string>();for(const plan of plans.filter(p=>p.nextBeerId))for(const key of claimKeys(plan,state)){const other=used.get(key);if(other&&other!==plan.slotId)throw new SuccessionError('接续保障存在重复分配，请先核对原计划',409);used.set(key,plan.slotId);}
  for(const plan of plans){if(!plan.nextBeerId)continue;const target=resolvedKegId(plan,state),keg=state.kegs.find(k=>k.id===target),before=oldKegs.find(k=>k.id===target);if(keg&&before&&keg.slot!==before.slot&&keg.slot!==plan.slotId)throw new SuccessionError('该实物已保障'+plan.slotId+'，请先在接续计划明确释放再转分配',409);}
  for(const binding of state.sessions.filter(row=>!oldSessions.some(old=>old.id===row.id)||!!row.slot&&oldSessions.some(old=>old.id===row.id&&!old.slot&&!old.end))){
-  const keg=state.kegs.find(k=>k.id===binding.kegId),plan=plans.find(p=>p.slotId===binding.slot&&p.nextBeerId);if(!keg||!plan)continue;
+  const keg=state.kegs.find(k=>k.id===binding.kegId),plan=plans.find(p=>p.slotId===binding.slot&&p.nextBeerId&&hasSelectionHistory(p));if(!keg||!plan)continue;
   // A successor already moved into the vacant position at sell-out. Later edits
   // to its backup belong to the following keg, even when both beers are alike.
   const priorAtSlot=state.sessions.slice(0,state.sessions.indexOf(binding)).findLast(row=>row.slot===binding.slot);
@@ -33,7 +33,7 @@ export async function reconcileSuccession(db:Db,session:ClientSession,state:Stor
   const matches=keg.beerId===plan.nextBeerId&&(plan.liters===null||keg.liters===plan.liters)&&supplyMatches;
   const at=event.recordedAt,snapshot={nextBeerId:plan.nextBeerId,expectedOn:plan.expectedOn,liters:plan.liters,preparationDays:plan.preparationDays,supply:plan.supply};
   const history={action:matches?'mounted':'unexpected_mount',at,by:event.actorId||'',sessionId:binding.id,kegId:keg.id,before:snapshot};
-  if(matches){delete plan.boardSelection;plan.nextBeerId=slots.find(s=>s.id===plan.slotId)?.fixed||'';plan.supply=null;plan.expectedOn='';plan.preparationDays=null;plan.reviewReason='';}
+  if(matches){delete plan.boardSelection;plan.nextBeerId='';plan.supply=null;plan.expectedOn='';plan.preparationDays=null;plan.reviewReason='';}
   else plan.reviewReason='实际改上其他酒款、规格或实物，原接续计划保留待核对';
   plan.version++;plan.updatedAt=at;plan.updatedBy=event.actorId||'';plan.history.push(history);
   await db.collection<SuccessionPlan>('succession_plans').replaceOne({_id:plan._id},plan,{session});

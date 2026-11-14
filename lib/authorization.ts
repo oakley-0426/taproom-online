@@ -1,8 +1,8 @@
 import type {ClientSession,Db} from 'mongodb';
 import {randomUUID} from 'node:crypto';
 import {observeAuthorizedCommit} from './operations-observation-server';
-import {builtInTemplates,effectivePermissions,can,hasAdministratorAccess,type Permission} from './permissions';
-export type AuthorizedActor={authSessionId?:string;avatarVersion?:number;id:string;name:string;username:string;role:string;templateId:string;permissions:Permission[];permissionVersion:number;passwordVersion:number;mustChangePassword:boolean;isOwner:boolean;isDeveloper?:boolean;feedbackSupportLead?:boolean};
+import {builtInTemplates,effectivePermissions,beerMaintenancePermissions,canPrepareOrder,type OrderPreparationGrant,can,hasAdministratorAccess,type Permission} from './permissions';
+export type AuthorizedActor={orderPreparationGrants?:readonly OrderPreparationGrant[];authSessionId?:string;avatarVersion?:number;id:string;name:string;username:string;role:string;templateId:string;permissions:Permission[];permissionVersion:number;passwordVersion:number;mustChangePassword:boolean;isOwner:boolean;isDeveloper?:boolean;feedbackSupportLead?:boolean};
 export class PermissionError extends Error {status=403;constructor(message='权限不足或已被撤销'){super(message);}}
 export async function resolveUser(db:Db,user:any,session?:ClientSession):Promise<AuthorizedActor>{
  const meta=await db.collection('store_meta').findOne({_id:'main' as any},{session});const isOwner=String(user._id)===meta?.owner;
@@ -10,9 +10,19 @@ export async function resolveUser(db:Db,user:any,session?:ClientSession):Promise
  const templateId=isDeveloper?'developer':isOwner?(user.role==='admin'?'owner':'legacy-owner'):user.templateId||(user.role==='admin'?'legacy-admin':'legacy-staff');
  const template=await db.collection('permission_templates').findOne({_id:templateId as any},{session});
  const base=isDeveloper?builtInTemplates.developer.permissions:isOwner?builtInTemplates[templateId].permissions:['owner','legacy-owner','developer'].includes(templateId)?[]:template?.permissions||builtInTemplates[templateId]?.permissions||[];
- return {id:String(user._id),...(user.avatar?.version ? {avatarVersion:user.avatar.version} : {}),name:user.displayName||user.username,username:user.username,role:isOwner||isDeveloper?'admin':'staff',templateId,isOwner,isDeveloper,feedbackSupportLead:user.feedbackSupportLead===true,permissions:isDeveloper?[...builtInTemplates.developer.permissions]:effectivePermissions(base,user.allow||[],user.deny||[]),permissionVersion:user.permissionVersion||0,passwordVersion:user.passwordVersion||0,mustChangePassword:user.mustChangePassword===true};
+ const grants=isDeveloper?[...builtInTemplates.developer.permissions]:effectivePermissions(base,user.allow||[],user.deny||[]);
+ const orderPreparationGrants=grants.filter((p):p is OrderPreparationGrant=>p==='beer.edit'||p==='catalog.edit');
+ return {orderPreparationGrants,id:String(user._id),...(user.avatar?.version ? {avatarVersion:user.avatar.version} : {}),name:user.displayName||user.username,username:user.username,role:isOwner||isDeveloper?'admin':'staff',templateId,isOwner,isDeveloper,feedbackSupportLead:user.feedbackSupportLead===true,permissions:grants.filter(p=>isDeveloper||templateId==='manager'||!beerMaintenancePermissions.includes(p)),permissionVersion:user.permissionVersion||0,passwordVersion:user.passwordVersion||0,mustChangePassword:user.mustChangePassword===true};
 }
 export function requirePermissions(user:AuthorizedActor|null,permissions:readonly Permission[]){if(!user||permissions.some(p=>!can(user,p)))throw new PermissionError(user?.mustChangePassword?'请先修改初始密码':'权限不足或已被撤销');}
+export function requireOrderPermissions(user:AuthorizedActor|null,permissions:readonly Permission[]){
+ if(!user||permissions.some(p=>!canPrepareOrder(user,p)))throw new PermissionError();
+}
+export async function authorizeOrderCommit(db:Db,session:ClientSession,user:AuthorizedActor,permissions:readonly Permission[]){
+ const fresh=await authorizeCommit(db,session,user,[]);
+ requireOrderPermissions(fresh,permissions);
+ return fresh;
+}
 /** Transactional authorization fence. All permission/template writers contend on these documents. */
 export async function authorizeCommit(db:Db,session:ClientSession,user:AuthorizedActor,permissions:readonly Permission[]){
  if(user.authSessionId){const active=await db.collection('auth_sessions').findOne({_id:user.authSessionId as any,userId:user.id,expiresAt:{$gt:new Date()}},{session});if(!active)throw new PermissionError('登录已失效，请重新登录');await db.collection('auth_sessions').updateOne({_id:active._id},{$inc:{authorizationFence:1}},{session});}

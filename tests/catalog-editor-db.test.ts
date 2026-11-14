@@ -11,6 +11,7 @@ const base='http://127.0.0.1:3000';
 const request=(payload:any,cookie='',key=randomUUID(),origin=base)=>new Request(base+'/api/catalog',{method:'POST',headers:{Origin:origin,Cookie:cookie,'Content-Type':'application/json','Idempotency-Key':key},body:JSON.stringify(payload)});
 try{
  const setup=await auth.POST(new Request(base+'/api/auth',{method:'POST',headers:{Origin:base,'Content-Type':'application/json'},body:JSON.stringify({action:'setup',username:'editor-test',password:randomUUID()+'A1'})}));assert.equal(setup.status,200);
+ await db.collection('users').updateOne({_id:'admin' as any},{$set:{accountType:'developer'}});
  const cookie=setup.headers.get('set-cookie')!.split(';')[0],option={action:'classification',kind:'origin',name:'德国',base:'欧洲'};
  assert.equal((await api.POST(request(option))).status,401);
  assert.equal((await api.POST(request(option,cookie,randomUUID(),'http://foreign.invalid'))).status,403);

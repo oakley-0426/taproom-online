@@ -41,9 +41,9 @@ window.fetch=async(url,options={})=>{
   if(api.fileReads===1)return Response.json({message:'Synthetic file library read failure'},{status:503});
   return Response.json({files:[{id:'test-file',name:'合成资料.txt',createdAt:'2026-10-22',size:10,textStatus:'ready'}],more:false});
  }
- if(url==='/api/suppliers'){
+ if(url==='/api/suppliers?view=order-options'){
   api.supplierReads=(api.supplierReads||0)+1;
-  if(api.failSupplier&&api.supplierReads===1)return Response.json({message:'Synthetic supplier read failure'},{status:503});
+  if(api.failSupplier&&api.supplierReads===1)return new Response(null,{status:502});
   return Response.json({suppliers:[{_id:'supplier',name:'合成供应商',status:'active',version:api.supplierVersion||1,settlementTerms:'monthly'}]});
  }
  if(url==='/api/procurement/orders'){
@@ -105,7 +105,7 @@ try{
   await page.getByRole('link',{name:'合成资料.txt',exact:true}).waitFor();assert.equal(await page.getByRole('alert').count(),0);
  });
  await scenario('supplier read retry preserves the open order draft',async()=>{
-  await openOrder({failSupplier:true});await page.getByRole('button',{name:'重新读取供应商',exact:true}).waitFor();assert(await page.getByRole('button',{name:'逐款核对后继续',exact:true}).isDisabled());
+  await openOrder({failSupplier:true});await page.getByRole('alert').filter({hasText:'供应商列表暂时无法读取，请重试。'}).waitFor();assert(await page.getByRole('button',{name:'逐款核对后继续',exact:true}).isDisabled());
   await page.getByRole('button',{name:'重新读取供应商',exact:true}).click();await page.getByLabel('供应商',{exact:true}).click();await page.getByRole('option',{name:'合成供应商'}).click();
   assert.equal(await page.getByLabel('订购单号 / 内部识别名',{exact:true}).inputValue(),'合成恢复订购单');assert(await page.getByRole('button',{name:'逐款核对后继续',exact:true}).isEnabled());
  });

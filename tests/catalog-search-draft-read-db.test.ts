@@ -25,7 +25,8 @@ const snapshot=async()=>{
 const body=async(response:Response,status=200)=>{assert.equal(response.status,status,await response.clone().text());assert.equal(response.headers.get('cache-control'),'no-store');return response.json();};
 try{
  const setup=await auth.POST(new Request(base+'/api/auth',{method:'POST',headers:{Origin:base,'Content-Type':'application/json'},body:JSON.stringify({action:'setup',username:'synthetic-draft-reader',password:randomUUID()+'A1'})}));assert.equal(setup.status,200);
- const cookie=setup.headers.get('set-cookie')!.split(';')[0],user=(await actor(new Request(base,{headers:{Cookie:cookie}})))!;
+ await db.collection('users').insertOne({_id:'research-manager' as any,username:'research-manager',role:'staff',templateId:'manager'});
+ const cookie='taproom_session='+await createSession('research-manager'),user=(await actor(new Request(base,{headers:{Cookie:cookie}})))!;
  const beer=await db.collection('beers').findOne({}),library=await librarySignature(db),name='Synthetic Alpine Windows Up IPA 20L';
  const values=Array(30).fill('');values[0]=name;values[5]='Windows Up IPA';
  const evidence=[{field:'beerEnglishName',value:'Windows Up IPA',url:'https://brewery.example/windows-up',quote:'Synthetic Alpine Windows Up IPA 20L'},{field:'breweryEnglishName',value:'Synthetic Alpine',url:'https://brewery.example/windows-up',quote:'Synthetic Alpine Windows Up IPA 20L'}];
@@ -62,7 +63,7 @@ try{
  assert.equal(await db.collection('catalog_search_drafts').countDocuments({_id:old._id}),1,'GET does not remove expired records');
  assert.deepEqual(await snapshot(),before,'Successful and rejected reads write no row, audit, session, index or draft');
 
- await db.collection('users').insertOne({_id:'foreign-reader' as any,username:'synthetic-foreign-reader',role:'staff',templateId:'staff',passwordVersion:0,allow:['catalog.view','catalog.edit','files.read']});
+ await db.collection('users').insertOne({_id:'foreign-reader' as any,username:'synthetic-foreign-reader',role:'staff',templateId:'manager',passwordVersion:0,deny:['search.web']});
  const foreignCookie=cookieName+'='+await createSession('foreign-reader');
  await body(await api.GET(request({id:selected._id},foreignCookie)),409);
  assert.deepEqual((await body(await api.GET(request({name},foreignCookie)))).drafts,[],'A same-name draft cannot expose another user or a different permission scope');

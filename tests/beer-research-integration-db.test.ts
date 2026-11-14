@@ -19,11 +19,14 @@ const {researchMatchScope}=await import('../lib/catalog-match-db');
 const {librarySignature}=await import('../lib/catalog-library');
 const {readScopedSavedSearch}=await import('../lib/catalog-saved-search-db');
 const {readBeerImageBytes}=await import('../lib/beer-image-db');
+const {cookieName:managerCookieName,createSession:createManagerSession,passwordHash:managerPasswordHash}=await import('../lib/auth');
 const base='http://127.0.0.1:3000';let cookie='';
 const originalFetch=globalThis.fetch;
 const request=(path:string,payload?:unknown,key=randomUUID())=>new Request(base+path,{method:payload===undefined?'GET':'POST',headers:{Origin:base,Cookie:cookie,'Content-Type':'application/json','Idempotency-Key':key},...(payload===undefined?{}:{body:JSON.stringify(payload)})});
 try{
- const setup=await auth.POST(request('/api/auth',{action:'setup',username:'synthetic-research-admin',password:randomUUID()+'A1'}));assert.equal(setup.status,200);cookie=setup.headers.get('set-cookie')!.split(';')[0];
+ const setup=await auth.POST(request('/api/auth',{action:'setup',username:'synthetic-research-admin',password:randomUUID()+'A1'}));assert.equal(setup.status,200);
+ await db.collection('users').insertOne({_id:'catalog-manager' as any,username:'catalog-manager',role:'staff',templateId:'manager',passwordHash:managerPasswordHash(randomUUID()),passwordVersion:0});
+cookie=managerCookieName+'='+await createManagerSession('catalog-manager');
  const user=(await actor(request('/api/store')))!;
  const initial=await readStore(user.id),beer=initial.state.beers[0];
  const payload={type:'beerSave',revision:initial.revision,payload:preparationBeerSave(beer,{...preparationBeerForm(beer),abv:'5.2',ibu:'70'})},operation=randomUUID();

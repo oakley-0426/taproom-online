@@ -9,6 +9,7 @@ const {readStore}=await import('../db/store'),{createSession}=await import('../l
 const base='http://127.0.0.1:3000';
 try{
  const setup=await auth.POST(new Request(base+'/api/auth',{method:'POST',headers:{Origin:base,'Content-Type':'application/json'},body:JSON.stringify({action:'setup',username:'synthetic-inventory',password:randomUUID()+'A1'})}));assert.equal(setup.status,200);
+ await db.collection('users').updateOne({_id:'admin' as any},{$set:{accountType:'developer'}});
  const cookie=setup.headers.get('set-cookie')!.split(';')[0];await readStore('admin');
  const snapshot=await db.collection('store_meta').findOne({_id:'main' as any}),beerId='fixed-normal',p={_id:'synthetic-purchase-a',id:'synthetic-purchase-a',beerId,supplierId:'synthetic-supplier',supplierName:'合成供货方',supplierVersion:1,defaultSettlementTerms:'',settlementTerms:'',paymentStatus:'unpaid',logistics:'transit',futures:false,liters:20,count:5,purchasePrice:'100',produced:'',expires:'',arrived:'',batch:'',notes:'',receiptIds:['synthetic-keg'],createdAt:'2026-10-30T00:00:00.000Z',createdBy:'admin',updatedAt:'2026-10-30T00:00:00.000Z',receivedAt:'2026-10-30T00:00:00.000Z'};
  await db.collection('purchases').insertOne(p as any);

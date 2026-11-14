@@ -4,10 +4,13 @@ import sharp from 'sharp';
 process.env.MONGODB_DB='taproom_v099_research_image_'+randomUUID().replaceAll('-','');
 const {getDb,getClient,createIndexes}=await import('../scripts/mongo.mjs'),db=await getDb(),client=await getClient();
 const auth=await import('../app/api/auth/route'),api=await import('../app/api/catalog/review/route'),{readStore}=await import('../db/store');
+const {cookieName:managerCookieName,createSession:createManagerSession,passwordHash:managerPasswordHash}=await import('../lib/auth');
 const base='http://127.0.0.1:3000',request=(payload:unknown,cookie='',key=randomUUID())=>new Request(base+'/api/catalog/review',{method:'POST',headers:{Origin:base,Cookie:cookie,'Content-Type':'application/json','Idempotency-Key':key},body:JSON.stringify(payload)});
 async function json(response:Response,status=200){assert.equal(response.status,status,await response.clone().text());return response.json();}
 try{
- await createIndexes(db);const setup=await auth.POST(new Request(base+'/api/auth',{method:'POST',headers:{Origin:base,'Content-Type':'application/json'},body:JSON.stringify({action:'setup',username:'synthetic-image-owner',password:randomUUID()+'A1'})}));await json(setup);const cookie=setup.headers.get('set-cookie')!.split(';')[0];
+ await createIndexes(db);const setup=await auth.POST(new Request(base+'/api/auth',{method:'POST',headers:{Origin:base,'Content-Type':'application/json'},body:JSON.stringify({action:'setup',username:'synthetic-image-owner',password:randomUUID()+'A1'})}));await json(setup);
+ await db.collection('users').insertOne({_id:'catalog-manager' as any,username:'catalog-manager',role:'staff',templateId:'manager',passwordHash:managerPasswordHash(randomUUID()),passwordVersion:0});
+const cookie=managerCookieName+'='+await createManagerSession('catalog-manager');
  const id=randomUUID(),url='/api/beer-images/'+id,png=await sharp({create:{width:900,height:900,channels:3,background:'#334422'}}).png().toBuffer();
  const vision={status:'reviewed',model:'synthetic',at:'synthetic',identity:'mismatch',kind:'product-packaging',reason:'年份与本款资料存在差异'},image={field:7,url,sourceUrl:'https://brewery.example/product-2025',label:'历史包装，版本待确认',kind:'product-photo',status:'needs_review',width:900,height:900,size:png.length,manualConfirmation:true,vision};
  await db.collection('catalog_research').insertOne({_id:'pending-version' as any,version:0,values:['合成酒',...Array(29).fill('')],review:{testedAt:'synthetic',identity:'ambiguous',warning:'版本存在差异',evidence:[],images:[image]}});

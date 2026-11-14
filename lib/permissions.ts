@@ -12,6 +12,10 @@ export const permissionLabels = {
 } as const;
 export type Permission = keyof typeof permissionLabels;
 export const readonlyGrantablePermissions:readonly Permission[]=['inventory.view','beer.view','supplier.view','supplier.contacts','purchase.view','catalog.view','report.view','files.read','model.call'];
+export const beerMaintenancePermissions:readonly Permission[]=['catalog.edit','beer.edit','beer.image','beer.label','beer.receive-create'];
+export function roleAllowsPermission(templateId:string, permission:Permission){
+ return templateId==='developer'||templateId==='manager'||!beerMaintenancePermissions.includes(permission);
+}
 export const allPermissions = Object.keys(permissionLabels) as Permission[];
 const staff:Permission[]=['inventory.view','inventory.print','tap.mount','tap.finish','tap.pause','tap.temporary','tap.abnormal','count.participate','beer.view'];
 const management=allPermissions.filter(p=>p.startsWith('employee.')||p==='template.edit');
@@ -26,10 +30,15 @@ export const builtInTemplates:Record<string,{name:string;permissions:Permission[
  'legacy-staff':{name:'兼容旧店员',protected:true,permissions:[...staff,'inventory.receive','beer.receive-create','beer.image','count.end','report.view','supplier.view','supplier.contacts','catalog.view','files.read','model.call']},
  'legacy-admin':{name:'兼容旧管理员（非所有者）',protected:true,permissions:[...staff,'inventory.receive','beer.receive-create','beer.image','count.end','report.view','supplier.view','supplier.contacts','catalog.view','files.read','model.call','supplier.edit','files.write','employee.view','employee.create','employee.reset']}
 };
-export type PermissionSubject={permissions:readonly string[];mustChangePassword?:boolean;isOwner?:boolean;isDeveloper?:boolean};
+export type OrderPreparationGrant='beer.edit'|'catalog.edit';
+export type PermissionSubject={orderPreparationGrants?:readonly OrderPreparationGrant[];permissions:readonly string[];mustChangePassword?:boolean;isOwner?:boolean;isDeveloper?:boolean};
 /** Account classification is authoritative; old grants/support flags never grant developer access. */
 export const isDeveloper=(user:PermissionSubject|null|undefined)=>!!user&&user.isDeveloper===true&&!user.mustChangePassword;
 export const hasAdministratorAccess=(user:PermissionSubject|null|undefined)=>!!user&&!user.mustChangePassword&&(user.isOwner===true||user.isDeveloper===true);
+/** Legacy preparation grants apply only to the order's own snapshot or poster. */
+export function canPrepareOrder(user:PermissionSubject|null|undefined,permission:Permission){
+ return can(user,permission)||!!user&&!user.mustChangePassword&&(permission==='beer.edit'||permission==='catalog.edit')&&user.orderPreparationGrants?.includes(permission)===true;
+}
 export function can(user:PermissionSubject|null|undefined,permission:Permission){return !!user&&!user.mustChangePassword&&user.permissions.includes(permission);}
 export function effectivePermissions(base:readonly string[],allow:readonly string[]=[],deny:readonly string[]=[]):Permission[]{const grant=new Set([...base,...allow]),blocked=new Set(deny);return allPermissions.filter(p=>grant.has(p)&&!blocked.has(p));}
 export function permissionList(value:unknown):Permission[]{if(!Array.isArray(value)||value.some(p=>typeof p!=='string'||!Object.hasOwn(permissionLabels,p)))throw Error('权限列表无效');return [...new Set(value)] as Permission[];}
@@ -46,7 +55,7 @@ export function requiredCommandPermissions(type:string,p:any,s:{closedDays:strin
   if(!p||!Array.isArray(p.commands)||!p.commands.length||p.commands.length>24||p.commands.some((item:any)=>!item||!['receive','purchaseReceive','assign','mount','finish'].includes(item.type)||!item.payload||typeof item.payload!=='object'||Array.isArray(item.payload)))throw Error('助手批次动作无效');
   return [...new Set<Permission>((p.commands as {type:string;payload:Record<string,unknown>}[]).flatMap(item=>requiredCommandPermissions(item.type,item.payload,s,user)))];
  }
- const mapping:Record<string,Permission[]>={receive:['inventory.receive'],print:['inventory.print'],assign:['inventory.assign'],kegEdit:['inventory.dates'],mount:['tap.mount'],boardReserveMount:['tap.mount'],finish:['tap.finish'],pause:['tap.pause'],resume:['tap.pause'],temporary:['tap.temporary'],abnormal:['tap.abnormal'],inventoryHold:['exception.hold'],dispose:[p.destination==='returned'?'exception.return':'exception.discard'],countStart:['count.participate'],countScan:['count.participate'],countEnd:['count.end'],close:[p.regenerate?'report.update':'day.close'],open:['day.open'],reopen:['day.open'],beerSave:['beer.edit'],beerImage:['beer.image'],beerLabel:['beer.label'],demo:['demo.load']};
+ const mapping:Record<string,Permission[]>={receive:['inventory.receive'],print:['inventory.print'],assign:['inventory.assign'],kegEdit:['inventory.dates'],mount:['tap.mount'],boardReserveMount:['tap.mount'],finish:['tap.finish'],pause:['tap.pause'],resume:['tap.pause'],temporary:['tap.temporary'],abnormal:['tap.abnormal'],inventoryHold:['exception.hold'],dispose:[p.destination==='returned'?'exception.return':'exception.discard'],countStart:['count.participate'],countScan:['count.participate'],countEnd:['count.end'],close:[p.regenerate?'report.update':'day.close'],open:['day.open'],reopen:['day.open'],beerSave:['beer.edit'],beerProfileUpdate:['beer.view','beer.edit'],beerImage:['beer.image'],beerLabel:['beer.label'],demo:['demo.load']};
  const procurement:Record<string,Permission[]>={purchaseCreate:['purchase.view','purchase.edit','supplier.view','beer.view'],purchaseUpdate:['purchase.view','purchase.edit','supplier.view','beer.view'],purchasePayment:['purchase.view','purchase.pay'],purchasePaymentRecord:['purchase.view','purchase.pay'],purchaseReceive:['purchase.view','purchase.receive','inventory.receive']};
  const needed=mapping[type]||procurement[type];if(!needed)throw Error('不支持的操作');const result=[...needed];
  if(['purchaseCreate','purchaseUpdate'].includes(type)){if(p.newBeer)result.push('beer.edit');if(p.newSupplier)result.push('supplier.edit');}

@@ -10,7 +10,9 @@ const request=(payload:any,key=randomUUID())=>new Request(base+'/api/catalog',{m
 const get=async()=>{const response=await api.GET(new Request(base+'/api/catalog',{headers:{Cookie:cookie}}));assert.equal(response.status,200,await response.clone().text());return response.json();};
 const post=async(payload:any,status=200,key=randomUUID())=>{const response=await api.POST(request(payload,key));assert.equal(response.status,status,await response.clone().text());return response.json();};
 try{
- const setup=await auth.POST(new Request(base+'/api/auth',{method:'POST',headers:{Origin:base,'Content-Type':'application/json'},body:JSON.stringify({action:'setup',username:'r007-fields',password:'Synthetic-'+randomUUID()+'A1'})}));assert.equal(setup.status,200);cookie=setup.headers.get('set-cookie')!.split(';')[0];
+ const setup=await auth.POST(new Request(base+'/api/auth',{method:'POST',headers:{Origin:base,'Content-Type':'application/json'},body:JSON.stringify({action:'setup',username:'r007-fields',password:'Synthetic-'+randomUUID()+'A1'})}));assert.equal(setup.status,200);
+ await db.collection('users').updateOne({_id:'admin' as any},{$set:{accountType:'developer'}});
+ cookie=setup.headers.get('set-cookie')!.split(';')[0];
  const first=await get(),values=Array(30).fill('');values[0]='R007合成共享酒款';values[1]='5.0';values[4]='日本';values[16]='历史仓储文字';values[18]='历史物流文字';values[23]='历史填写人';values[24]='历史父记录';
  const input={id:randomUUID(),version:0,revision:first.revision,values,beerId:'',supplierId:'',cupId:'',quantity:'',createBeer:true,details:{brewery:'R007合成酒厂',breweryEnglishName:'R007 Synthetic Brewery',style:'酸啤',origin:'日本',tags:['果泥','酸','偏酸','偏甜'],ibu:'0',board:'special'}},key=randomUUID();
  const created=await post(input,200,key);const duplicate=await post(input,200,key);assert.equal(duplicate.revision,created.revision);
@@ -29,7 +31,7 @@ try{
  const {preparationBeerForm,preparationBeerSave}=await import('../lib/preparation-beer'),storeApi=await import('../app/api/store/route');
  const preparationSnapshot=await readStore('admin'),preparationMaster=preparationSnapshot.state.beers.find(beer=>beer.id===created.beerId)!;
  const prep=await storeApi.POST(new Request(base+'/api/store',{method:'POST',headers:{Origin:base,Cookie:cookie,'Content-Type':'application/json','Idempotency-Key':randomUUID()},body:JSON.stringify({type:'beerSave',revision:preparationSnapshot.revision,payload:preparationBeerSave(preparationMaster,{...preparationBeerForm(preparationMaster),board:'crisp'})})}));assert.equal(prep.status,200,await prep.clone().text());
- page=await get();row=page.rows.find((r:any)=>r.id===input.id);assert.equal(row.board,'crisp');assert.equal(catalogExportRows([row])[1][catalogExportRows([row])[0].indexOf('所属酒板')],'清爽与拉格');
+ page=await get();row=page.rows.find((r:any)=>r.id===input.id);assert.equal(row.board,'crisp');assert.equal(catalogExportRows([row])[1][catalogExportRows([row])[0].indexOf('所属酒板')],'B板');
  const final=(await readStore('admin')).state;assert.equal(final.beers.length,5);assert.equal(final.kegs.length,0);assert.equal(final.purchases.length,0);assert.equal(final.sessions.length,0);
  console.log('PASS R007 catalog shared metadata same-ID save/reread/export, IBU zero/precision/clear, four tags, legacy omission, old audit/logistics/price conflict retention, idempotency, revision/version failures and no inventory creation.');
 }finally{await db.dropDatabase();await (await getClient()).close();}

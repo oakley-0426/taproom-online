@@ -36,7 +36,9 @@ collections.feishu_approval_versions=[firstFeishuVersion,latestFeishuVersion];
 const backup = {format: 'taproom-mongo-backup-v1', at: new Date(), database: 'backup_source', collections};
 assert(backupCollections.includes('succession_plans'));assert(backupCollections.includes('supplier_direct_logistics'));
  assert(backupCollections.includes('supplier_purchase_demands'));
- assert.equal(backupCollections.length,56);
+ assert.equal(backupCollections.length,59);
+ assert.deepEqual(backupCollections.slice(-3), ['youzan_report_days','youzan_report_orders','youzan_sales_records']);
+ for (const name of ['youzan_sync_locks','youzan_sync_schedule']) assert(backupExcludedCollections.includes(name));
  for(const name of ['daily_report_settings','daily_report_deliveries'])assert(backupCollections.includes(name));
  assert(backupCollections.includes('operations_observation_events'));assert(backupCollections.includes('operations_observation_settings'));
 assert.equal(new Set(backupCollections).size,backupCollections.length);
@@ -107,7 +109,7 @@ invalid(p => { p.collections.feishu_approval_versions[1].files=[feishuFile('larg
 const explicitOrder=clone(backup);explicitOrder.collections.purchases[0].orderRef={id:'external-order-42',number:'人工确认订单42',lineId:'first'};Object.assign(explicitOrder.collections.feishu_approval_sources[0].links[0],{orderId:'external-order-42',orderNumber:'人工确认订单42'});validateBackup(explicitOrder);
 const imageLegacyOrder=clone(backup);imageLegacyOrder.collections.purchase_import_sources[0].registered={sourceId:purchaseImportSha,by:'admin',at:feishuAt,fingerprint:'a'.repeat(64),purchaseIds:[purchase.id]};Object.assign(imageLegacyOrder.collections.feishu_approval_sources[0].links[0],{orderId:'order-legacy:'+purchase.id,orderNumber:'图片补录 · synthetic-order.png'});validateBackup(imageLegacyOrder);
 const crossedVersion=clone(backup),otherSource={...clone(collections.feishu_approval_sources[0]),instanceId:'other-instance',links:[]};otherSource._id=hash(JSON.stringify([otherSource.tenantKey,otherSource.approvalCode,otherSource.instanceId]));const otherVersion={...clone(firstFeishuVersion),sourceId:otherSource._id};otherVersion._id=hash(otherVersion.sourceId+':'+otherVersion.fingerprint);otherSource.latestVersionId=otherVersion._id;crossedVersion.collections.feishu_approval_sources.push(otherSource);crossedVersion.collections.feishu_approval_versions.push(otherVersion);crossedVersion.collections.feishu_approval_sources[0].links[0].versionId=otherVersion._id;assert.throws(()=>validateBackup(crossedVersion),/飞书审批订购或历史版本关联/);
-const prior36=clone(backup);for(const name of backupCollections.slice(36))delete prior36.collections[name];assert.deepEqual(validateBackup(prior36).missing,['feishu_approval_sources','feishu_approval_versions','preparation_drafts','preparation_sync_status','supplier_accounts','supplier_intake_submissions','supplier_intake_files','supplier_library','supplier_preparation_tasks','supplier_settlements','supplier_purchase_demands','succession_plans','supplier_direct_logistics','operations_observation_events','operations_observation_settings','booking_payment_invoices','booking_payment_files','booking_payment_proofs','daily_report_settings','daily_report_deliveries']);
+const prior36=clone(backup);for(const name of backupCollections.slice(36))delete prior36.collections[name];assert.deepEqual(validateBackup(prior36).missing,['feishu_approval_sources','feishu_approval_versions','preparation_drafts','preparation_sync_status','supplier_accounts','supplier_intake_submissions','supplier_intake_files','supplier_library','supplier_preparation_tasks','supplier_settlements','supplier_purchase_demands','succession_plans','supplier_direct_logistics','operations_observation_events','operations_observation_settings','booking_payment_invoices','booking_payment_files','booking_payment_proofs','daily_report_settings','daily_report_deliveries','youzan_report_days','youzan_report_orders','youzan_sales_records']);
 for (const target of ['backup_source', 'CURRENT', 'taproom_internal', 'admin', 'LOCAL', 'config', '', 'a.b', 'a/b', 'a'.repeat(64)]) assert.throws(() => validateTarget(target, 'backup_source', 'current'));
 validateTarget('taproom_restore_20261013', 'backup_source', 'current');
 
@@ -166,7 +168,7 @@ try{
  assert.deepEqual(Buffer.from(records.find(record=>record.collection==='feishu_approval_versions'&&record.document._id===latestFeishuVersion._id).document.files.find(file=>file.id==='pdf').dataBase64,'base64'),pdfBytes);
  assert.equal(decoded.summary.counts.employee_feedback,1);assert.equal(decoded.summary.counts.employee_feedback_attachments,1);
  assert.deepEqual(Buffer.from(records.find(record=>record.collection==='employee_feedback_attachments').document.data.buffer),feedbackBytes);
- for(const oldCount of [23,25,29,30,31,36,38,40,43,49,51,54]){
+ for(const oldCount of [23,25,29,30,31,36,38,40,43,49,51,54,56,58]){
   const previousCollections=backupCollections.slice(0,oldCount),removed=backupCollections.slice(oldCount);
   const older=records.filter(record=>!removed.includes(record.collection)).map(record=>clone(record));older[0].collections=previousCollections;
   const oldManifest=older.pop().manifest;for(const name of removed)delete oldManifest.counts[name];
@@ -189,5 +191,5 @@ try{
  const badSource=clone(backup).collections;badSource.catalog_files=[{_id:'published-missing',fileId:new BSON.ObjectId(),size:1}];
  const badDb={databaseName:'stream_bad',collection:name=>({find:()=>({sort:()=>({async *[Symbol.asyncIterator](){yield* badSource[name];}})})})};await assert.rejects(()=>captureBackup(badDb,client),/原文件|资料库/);
  console.log('PASS: v3 record streaming without cursor arrays, exact binary chunks, SHA/count/truncation checks, offline CLI, published-only GridFS filtering, missing published originals and unknown uncovered collections rejected.');
- console.log(`PASS: current ${backupCollections.length}-collection backup coverage, Feishu immutable history/image/PDF bytes and source/order/version references; historical 23/25/29/30/31/36/38/40/43-collection v3 files remain readable with explicit missing collections.`);
+ console.log(`PASS: current ${backupCollections.length}-collection backup coverage, Feishu immutable history/image/PDF bytes and source/order/version references; historical 23/25/29/30/31/36/38/40/43/49/51/54/56/58-collection v3 files remain readable with explicit missing collections.`);
 }finally{await rm(streamingDirectory,{recursive:true,force:true});}

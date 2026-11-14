@@ -4,8 +4,10 @@ import {checkedPlanInput,successionRows,kegEligibility,claimKeys,type Succession
 const at='2026-10-30T08:00:00.000Z',today='2026-10-30',admin={id:'admin',name:'合成管理员'};
 let state=initial('admin',at);const hazy:Beer={id:'hazy',name:'合成浑浊',brewery:'合成酒厂',style:'浑浊IPA',origin:'欧洲',abv:'6',tags:[]};state.beers.push(hazy,{...hazy,id:'sour',style:'酸啤',tags:[]});
 const input=(slotId='C3',nextBeerId='hazy')=>({action:'save',revision:0,version:0,slotId,nextBeerId,expectedOn:'',liters:null,preparationDays:null,supply:null,confirmed:true,ruleConfirmed:true});
-assert.equal(successionRows(state,[]).length,20);assert.equal(successionRows(state,[]).filter(r=>r.nextBeer).length,4);assert.equal(checkedPlanInput(input(),state,[],today,true).nextBeerId,'hazy');assert.equal(state.kegs.length,0);
-assert.throws(()=>checkedPlanInput(input('A1'),state,[],today,true),/不符合/);assert.throws(()=>checkedPlanInput(input('D2','sour'),state,[],today,true),/不符合/);assert.throws(()=>checkedPlanInput({...input('A4'),ruleConfirmed:false},state,[],today,true),/人工确认/);
+assert.equal(successionRows(state,[]).length,20);assert.equal(successionRows(state,[]).filter(r=>r.nextBeer).length,0);assert.equal(checkedPlanInput(input(),state,[],today,true).nextBeerId,'hazy');assert.equal(state.kegs.length,0);
+for(const slot of slots)for(const beer of state.beers){
+ assert.equal(checkedPlanInput({...input(slot.id,beer.id),ruleConfirmed:false},state,[],today,true).nextBeerId,beer.id);
+}
 state=command(state,'receive',{beerId:'hazy',count:3,liters:20,produced:'2026-01-01',expires:'2027-01-01',arrived:today},admin,at).state;const k=state.kegs[0],slot=slots.find(s=>s.id==='C3')!;
 assert.equal(kegEligibility(k,slot,'hazy',20,today),'');assert.equal(kegEligibility({...k,expires:''},slot,'hazy',20,today),'');assert.match(kegEligibility({...k,expires:'2026-01-01'},slot,'hazy',20,today),/过期/);assert.match(kegEligibility({...k,status:'hold'},slot,'hazy',20,today),/状态/);assert.match(kegEligibility({...k,status:'partial'},slot,'hazy',20,today),/余酒/);assert.equal(kegEligibility({...k,status:'partial',remaining:'未知'},slot,'hazy',20,today,true),'');
 const plan:SuccessionPlan={_id:'C3',id:'succession-test',slotId:'C3',version:1,nextBeerId:'hazy',expectedOn:'',liters:20,preparationDays:null,supply:{kind:'keg',kegId:k.id,adoptPartial:false,reason:''},reviewReason:'',createdAt:at,createdBy:'admin',updatedAt:at,updatedBy:'admin',history:[],mutations:[]};

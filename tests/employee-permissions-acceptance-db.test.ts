@@ -122,11 +122,37 @@ try {
     let before = await businessSnapshot();
     await expectStatus(await catalog.POST(req('/api/catalog', 'POST', body, token)), 403);
     assert.deepEqual(await businessSnapshot(), before);
-    await expectStatus(await grant('editor', ['catalog.edit', 'catalog.view', 'beer.edit']), 200);
+    await expectStatus(await grant('editor', ['catalog.edit', 'catalog.view', 'beer.edit']), 403);
+    await expectStatus(await grant('editor', [], ['supplier.edit'], 'manager'), 200);
     await db.collection('suppliers').insertOne({_id: 'supplier' as any, name: 'Supplier', status: 'active', beerIds: [], version: 1});
     before = await businessSnapshot();
     await expectStatus(await catalog.POST(req('/api/catalog', 'POST', {...body, supplierId: 'supplier'}, token)), 403);
     assert.deepEqual(await businessSnapshot(), before);
+  });
+  await scenario('Only managers and verified developers maintain shared beer and worksheet data', async () => {
+    const writes:Permission[]=['beer.edit','beer.image','beer.label','catalog.edit','beer.receive-create'];
+    const staff=await user('worker',[...writes,'catalog.view','beer.view','inventory.receive'],'staff');
+    const viewer=await user('viewer',[...writes,'catalog.view'],'readonly');
+    const manager=await user('manager',[],'manager');
+    const developer=await user('developer',[],'developer',{accountType:'developer'});
+    const patchOption=(name:string,token:string)=>catalog.POST(req('/api/catalog','POST',{action:'classification',kind:'brewery',name},token));
+    const before=await businessSnapshot();
+    for(const token of [staff,viewer,ownerToken]){
+      const read=await catalog.GET(req('/api/catalog','GET',undefined,token));await expectStatus(read,200);
+      assert.equal((await read.json()).admin,false);
+      await expectStatus(await patchOption('Forbidden',token),403);
+      for(const type of ['beerSave','beerLabel','beerImage'])
+        await expectStatus(await store.POST(req('/api/store','POST',{type,revision:0,payload:{}},token)),403);
+    }
+    assert.deepEqual(await businessSnapshot(),before);
+    for(const [name,token] of [['Manager',manager],['Developer',developer]]){
+      const read=await catalog.GET(req('/api/catalog','GET',undefined,token));await expectStatus(read,200);
+      assert.equal((await read.json()).admin,true);
+      await expectStatus(await patchOption(name,token),200);
+    }
+    await expectStatus(await patch({action:'template',templateId:'staff',version:0,permissions:writes}),403);
+    const {state}=await readStore('boss');
+    await expectStatus(await store.POST(req('/api/store','POST',{type:'receive',revision:0,payload:receipt(state.businessDay)},staff)),200);
   });
   await scenario('Server projection: catalog, supplier and inventory responses exclude seeded sensitive data', async () => {
     const token = await user('viewer', ['catalog.view', 'supplier.view', 'report.view']);

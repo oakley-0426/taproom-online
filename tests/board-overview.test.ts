@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {command,current,initial} from '../lib/domain';
+import {dailyBoardText,presentDailyReport} from '../lib/daily-board-report';
 import {checkedPlanInput,type SuccessionPlan} from '../lib/succession';
 import {boardPickOptions} from '../lib/board-pick-options';
 import {assertBoardSelection,boardOverview} from '../lib/board-overview';
@@ -23,21 +24,20 @@ const boards=boardOverview(state,[first],[source],day,{canViewPurchases:true});
 assert.deepEqual(boards.boards.map(board=>board.live.length),[5,5,5,5]);
 const resident=boards.boards[0];
 assert.equal(resident.live[0].current?.paused,true);
-assert.equal(resident.live[0].fixedBeer?.id,fixed);
+assert.equal(resident.live[0].current?.beer?.id,fixed);
 assert.deepEqual(resident.live[0].reserveIds,['K-000002','K-000003']);
 assert.equal(resident.live[0].readySelection,true,'An explicit selection is backed by eligible stock');
 assert.equal(boardOverview(state,[],[],day).boards[0].live[0].readySelection,false,'A fixed default is not a saved selection');
 assert.equal(resident.live[0].nextName,'正常人');
 assert.equal(resident.live[0].nextStatus,'待准备');
-assert.equal(resident.live[1].nextName,'聊天记录');
-assert.equal(resident.live[1].nextStatus,'待订货');
-assert.equal(resident.live[3].fixedBeer,null);
+assert.equal(resident.live[1].nextName,'');
+assert.equal(resident.live[1].nextStatus,'待选款');
 assert.equal(resident.live[3].nextName,'');
 assert.equal(resident.live[3].nextStatus,'待选款');
 const withArtwork=structuredClone(state);
 withArtwork.beers[0].imageUrl='/private/label';
-assert.equal(boardOverview(withArtwork,[],[],day).boards[0].live[0].fixedBeer?.imageUrl,undefined);
-assert.equal(boardOverview(withArtwork,[],[],day,{canViewImages:true}).boards[0].live[0].fixedBeer?.imageUrl,'/private/label');
+assert.equal(boardOverview(withArtwork,[],[],day).boards[0].live[0].current?.beer?.imageUrl,undefined);
+assert.equal(boardOverview(withArtwork,[],[],day,{canViewImages:true}).boards[0].live[0].current?.beer?.imageUrl,'/private/label');
 assert.deepEqual(resident.stock[0].kegs.map(keg=>keg.id),['K-000002','K-000003','K-000004']);
 assert.equal(resident.stock[0].selectedAt,at);
 assert.deepEqual(resident.stock[0].selectedBy,['A1']);
@@ -47,8 +47,8 @@ assert.equal(resident.ordered[0].reserved,1);
 assert.equal(resident.ordered[0].lines[0].purchaseId,purchase.id);
 assert.deepEqual(boardOverview(state,[first],[source],day).boards[0].ordered,[]);
 assertBoardSelection(input,state,[],day);
-assert.throws(()=>assertBoardSelection({...input,slotId:'C5'},state,[],day),/同板/);
-assert.throws(()=>checkedPlanInput({...input,slotId:'A4'},state,[],day,true),/人工/);
+assert.doesNotThrow(()=>assertBoardSelection({...input,slotId:'C5'},state,[],day));
+assert.equal(checkedPlanInput({...input,slotId:'A4'},state,[],day,true).nextBeerId,fixed);
 const lost=structuredClone(state);
 lost.kegs.filter(keg=>keg.status==='ready').forEach(keg=>{keg.expires='2026-11-01';});
 assert.throws(()=>assertBoardSelection(input,lost,[],day),/实物/);
@@ -97,6 +97,19 @@ for(const board of snapshot.boards) {
  assert.ok(report.text.includes('【'+board.name+'】'));
  for(const line of [...board.consumption,...board.purchasing])assert.ok(report.text.includes(line));
 }
+// An older report may mention the same beer in an actual sale and in a former slot label.
+const legacy=structuredClone(snapshot);
+legacy.boards[0].name='常驻与传统';
+legacy.boards[0].purchasing=['A1 正常人：缺1桶备用，待核对在库、接续与未收订单'];
+const narrative='现场记录：A1 正常人';
+const archived={...report,boardSnapshot:legacy,text:narrative+'\n'+dailyBoardText(legacy).join('\n')};
+const presented=presentDailyReport(archived);
+assert.equal(presented.boardSnapshot.boards[0].name,'A板');
+assert.deepEqual(presented.boardSnapshot.boards[0].purchasing,['A1：缺1桶备用，待核对在库、接续与未收订单']);
+assert.deepEqual(presented.boardSnapshot.boards[0].consumption,legacy.boards[0].consumption);
+assert.ok(presented.text.startsWith(narrative));
+assert.ok(presented.text.includes('正常人 · K-000001'));
+assert.equal(archived.boardSnapshot.boards[0].name,'常驻与传统');
 run('close',{regenerate:true,reason:'补充核查'});
 assert.deepEqual(state.reports[0],report);
 assert.match(state.reports[1].text,/补充核查/);
@@ -175,7 +188,7 @@ console.log('PASS board permissions, 20 slots, concurrent stock and orders, part
 {
  let store=initial(actor.id,at);
  function change(action:string,payload:Record<string,unknown>){store=command(store,action,payload,actor,at).state;}
- function receiveBoardBeer(name:string,board:'special'|'resident'){
+ function receiveBoardBeer(name:string,board:'special'|'resident'|''){
   change('beerSave',{name,brewery:'Fixture',style:'金色艾尔',origin:'中国',abv:'5',tags:[],board});
   const id=store.beers.at(-1)!.id;
   change('receive',{beerId:id,count:1,liters:20,arrived:day,expires:'2027-01-01'});
@@ -184,17 +197,68 @@ console.log('PASS board permissions, 20 slots, concurrent stock and orders, part
  const available=receiveBoardBeer('D 板金色艾尔','special');
  const closed=receiveBoardBeer('D 板到期批次','special');
  const other=receiveBoardBeer('A 板库存','resident');
+ const unclassified=receiveBoardBeer('待归板库存','');
  store.kegs.find(k=>k.beerId===closed)!.expires='2026-10-01';
- const board=boardOverview(store,[],[],day).boards[3],d1=board.live[0];
- const options=boardPickOptions(d1,board.stock,day);
- assert.deepEqual(options.map(item=>item.id),[available,closed]);
- assert.equal(options[0].disabled,false);
- assert.match(options[0].label,/在库 1 桶/);
- assert.equal(options[1].disabled,true);
- assert.match(options[1].label,/已过期/);
- assert(!options.some(item=>item.id===other));
+ const view=boardOverview(store,[],[],day),d1=view.boards[3].live[0];
+ const options=boardPickOptions(d1,view,day);
+ assert.deepEqual(options.filter(item=>item.badge).map(item=>item.id),[available]);
+ assert.equal(options[0].id,available);
+ assert.ok(options.findIndex(item=>item.id===closed)>options.findIndex(item=>item.id===other));
+ assert.equal(options.find(item=>item.id===unclassified)?.disabled,false);
+ const aOptions=boardPickOptions(view.boards[0].live[3],view,day);
+ assert.equal(aOptions[0].id,other);
+ assert.deepEqual(aOptions.filter(item=>item.badge).map(item=>item.id),[other]);
+ assert.equal(options.find(item=>item.id===available)?.disabled,false);
+ assert.equal(options.find(item=>item.id===other)?.disabled,false);
+ assert.match(options.find(item=>item.id===available)!.label,/在库 1 桶/);
+ assert.equal(options.find(item=>item.id===closed)?.disabled,true);
+ assert.match(options.find(item=>item.id===closed)!.label,/已过期/);
+ const withSaved=(nextBeerId:string)=>boardPickOptions({...d1,plan:{version:1,nextBeerId,nextBeerName:'',expectedOn:'',liters:null,preparationDays:null,selectedAt:at,review:'',supplyLinked:false}},view,day);
+ assert.deepEqual(withSaved(other).slice(0,2).map(({id,badge})=>[id,badge]),[[other,'已存备款'],[available,'同酒板']]);
+ assert.deepEqual(withSaved(available).filter(item=>item.id===available).map(item=>item.badge),['已存备款 · 同酒板']);
+ assert.equal(withSaved(closed)[0].id,closed);
+ assert.equal(withSaved(closed)[0].disabled,true);
  const pick={...input,slotId:'D1',nextBeerId:available};
  assertBoardSelection(pick,store,[],day);
  assert.equal(checkedPlanInput(pick,store,[],day,true).boardSelection,true);
- assert.throws(()=>checkedPlanInput({...pick,source:undefined},store,[],day,true),/销售位/);
+ assert.equal(checkedPlanInput({...pick,source:undefined},store,[],day,true).nextBeerId,available);
+}
+
+{
+ const s=initial(actor.id,at);
+ const unknown={...s.beers[0],id:'across-boards',name:'未填归属',board:'' as const,style:'待分类',origin:'未知',tags:[]};
+ s.beers.push(unknown);
+ const stock=command(s,'receive',{beerId:unknown.id,count:1,liters:20},actor,at).state;
+ const overview=boardOverview(stock,[],[],day);
+ assert.equal(overview.uncategorized.stock[0].beer.id,unknown.id);
+ for(const row of overview.boards.flatMap(group=>group.live)){
+  assert.equal(row.reserve,null);
+  assert.equal(row.nextName,'');
+  assert(row.candidates.some(candidate=>candidate.beer.id===unknown.id));
+  assertBoardSelection({...input,slotId:row.slot.id,nextBeerId:unknown.id},stock,[],day);
+ }
+ const plans=[plan('B3',unknown.id,at)];
+ const placed=boardOverview(stock,plans,[],day).boards.flatMap(board=>board.live);
+ assert.deepEqual(placed.filter(row=>row.reserve).map(row=>row.slot.id),['B3']);
+ assert.throws(()=>assertBoardSelection({...input,slotId:'C4',nextBeerId:unknown.id},stock,plans,day),/占用/);
+}
+
+{
+ const stocked=command(initial(actor.id,at),'receive',{beerId:fixed,count:2,liters:20,arrived:day},actor,at).state;
+ stocked.kegs[0].slot='A1';
+ const imported=command(stocked,'mount',{kegId:stocked.kegs[0].id,tap:1,connectionConfirmed:true},actor,at).state;
+ const opening=imported.kegs.find(k=>k.status==='ready')!;
+ Object.assign(opening,{slot:'',openingInventory:true,openingInventoryAt:'2026-11-13T08:00:00Z'});
+ const live=(saved:SuccessionPlan[])=>boardOverview(imported,saved,[],day).boards[0].live[0];
+ assert.equal(live([]).reserve,null);
+ assert.ok(live([]).candidates.some(row=>row.beer.id===opening.beerId));
+ const old=plan('A1',opening.beerId,'2026-11-12T05:00:00Z');
+ assert.equal(live([old]).reserve,null);
+ assert.equal(live([old]).readySelection,false);
+ const next=plan('A1',opening.beerId,'2026-11-13T09:00:00Z');
+ assert.equal(live([next]).reserve?.kegId,opening.id);
+ const supply={...old,supply:{kind:'keg' as const,kegId:opening.id,adoptPartial:false,reason:''}};
+ assert.equal(live([supply]).reserve?.kegId,opening.id);
+ opening.slot='A1';
+ assert.equal(live([]).reserve?.kegId,opening.id);
 }

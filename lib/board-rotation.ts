@@ -1,4 +1,3 @@
-import {boardSlotMatch} from './beer-board';
 import {isAvailableReserve,slots,type Keg,type MountArrangement,type Slot,type Store} from './domain';
 
 type RotationPosition={waiting?:Keg;reserve?:Keg};
@@ -8,8 +7,19 @@ export function hasSelectionHistory(plan:{history?:{action:string}[];nextBeerId:
  return last?last.action==='save':!!plan.nextBeerId;
 }
 
+// Opening stock is available in the picker immediately. A prior plan or
+// a same-beer fallback must not assign these newly inventoried kegs by itself.
+export function eligibleForImplicitReserve(keg:Keg,selectedAt?:string|null){
+ if(!keg.openingInventory||keg.slot)return true;
+ return !!selectedAt&&!!keg.openingInventoryAt&&Date.parse(selectedAt)>Date.parse(keg.openingInventoryAt);
+}
+export function lastSelectionSavedAt(plan:{history?:{action:string;at?:string}[];createdAt?:string}){
+ const last=plan.history?.findLast(entry=>['save','cancel','mounted'].includes(entry.action));
+ return last?(last.action==='save'?last.at:null):plan.createdAt;
+}
+
 /** One physical keg can occupy only one place on the board. Explicit supply
- * and assignments take precedence over unassigned stock on a fixed position. */
+ * and assignments take precedence over unassigned replacement stock. */
 export function boardRotation(state:Store,plans:MountArrangement[],today:string){
  const positions=new Map<string,RotationPosition>(slots.map(slot=>[slot.id,{}]));
  const used=new Set(state.sessions.filter(session=>!session.end).map(session=>session.kegId));
@@ -18,7 +28,7 @@ export function boardRotation(state:Store,plans:MountArrangement[],today:string)
  const beers=new Map(state.beers.map(beer=>[beer.id,beer]));
  const eligible=(keg:Keg,slot:Slot)=>{
   const beer=beers.get(keg.beerId);
-  return !!beer&&(!keg.slot||keg.slot===slot.id)&&boardSlotMatch(beer,slot,state).ok;
+  return !!beer&&(!keg.slot||keg.slot===slot.id);
  };
  const belongsToSupply=(keg:Keg,plan:MountArrangement)=>plan.supplyKind==='keg'
   ? plan.kegId===keg.id
@@ -59,7 +69,7 @@ export function boardRotation(state:Store,plans:MountArrangement[],today:string)
   if(plan.supplyKind)reserve(slot,keg=>belongsToSupply(keg,plan)&&keg.beerId===plan.nextBeerId&&(plan.liters===null||keg.liters===plan.liters),plan.adoptPartial);
  }
  for(const {slot,plan} of planned){
-  if(!plan.supplyKind)reserve(slot,keg=>keg.beerId===plan.nextBeerId&&(plan.liters===null||keg.liters===plan.liters));
+  if(!plan.supplyKind)reserve(slot,keg=>eligibleForImplicitReserve(keg,plan.selectedAt)&&keg.beerId===plan.nextBeerId&&(plan.liters===null||keg.liters===plan.liters));
  }
  // If a different backup bypassed the waiting keg, keep that actual waiting
  // keg as the next backup unless a later choice already filled the right side.
@@ -69,14 +79,13 @@ export function boardRotation(state:Store,plans:MountArrangement[],today:string)
  }
  for(const slot of slots){
   const sale=departed.get(slot.id),outgoing=sale&&state.kegs.find(keg=>keg.id===sale.kegId);
-  if(outgoing)reserve(slot,keg=>keg.id!==outgoing.id&&keg.beerId===outgoing.beerId);
+  if(outgoing)reserve(slot,keg=>eligibleForImplicitReserve(keg)&&keg.id!==outgoing.id&&keg.beerId===outgoing.beerId);
  }
  for(const slot of slots)reserve(slot,keg=>keg.slot===slot.id);
  for(const slot of slots){
   const live=state.sessions.find(s=>!s.end&&s.slot===slot.id);
   const current=live&&state.kegs.find(keg=>keg.id===live.kegId);
-  if(current)reserve(slot,keg=>keg.beerId===current.beerId);
+  if(current)reserve(slot,keg=>eligibleForImplicitReserve(keg)&&keg.beerId===current.beerId);
  }
- for(const slot of slots)if(slot.fixed)reserve(slot,keg=>keg.beerId===slot.fixed);
  return positions;
 }

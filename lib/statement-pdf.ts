@@ -1,6 +1,6 @@
 import {readFile} from 'node:fs/promises';
 import path from 'node:path';
-import {inflateSync} from 'node:zlib';
+import {openTypeFromWoff} from './woff-font';
 import {PDFDocument,rgb,type PDFPage} from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
 export type StatementPdfInput={title:string;supplierName:string;month:string;number:string;version:number;status:string;exportedAt?:string;confirmedBy?:string;confirmedAt?:string;logo?:Uint8Array;rows:{order:string;date:string;beer:string;quantity:string;unit:string;amount:string;logistics?:string}[];totals:{label:string;value:string}[];notes?:string[]};
@@ -40,11 +40,7 @@ export async function statementPdf(input:StatementPdfInput){
   return parsed;
  }});
  doc.setTitle(input.title+' '+input.supplierName+' '+input.month);doc.setAuthor('Naughty Monkey');
- const woff=await readFile(path.join(process.cwd(),'public/posters/fonts/adobe-heiti.woff'));
- if(woff.toString('ascii',0,4)!=='wOFF')throw Error('账单字体格式不正确');
- // Reconstruct the original OpenType container from the WOFF table directory.
- const count=woff.readUInt16BE(12),bytes=Buffer.alloc(woff.readUInt32BE(16));woff.copy(bytes,0,4,8);bytes.writeUInt16BE(count,4);const power=2**Math.floor(Math.log2(count));bytes.writeUInt16BE(power*16,6);bytes.writeUInt16BE(Math.log2(power),8);bytes.writeUInt16BE(count*16-power*16,10);let offset=12+count*16;
- for(let i=0;i<count;i++){const at=44+i*20,entry=12+i*16,source=woff.readUInt32BE(at+4),compressed=woff.readUInt32BE(at+8),length=woff.readUInt32BE(at+12),stored=woff.subarray(source,source+compressed),table=compressed===length?stored:inflateSync(stored);if(table.length!==length)throw Error('账单字体表不完整');woff.copy(bytes,entry,at,at+4);bytes.writeUInt32BE(woff.readUInt32BE(at+16),entry+4);bytes.writeUInt32BE(offset,entry+8);bytes.writeUInt32BE(length,entry+12);table.copy(bytes,offset);offset=(offset+length+3)&~3;}
+ const bytes=await openTypeFromWoff(path.join(process.cwd(),'public/posters/fonts/adobe-heiti.woff'));
  const font=await doc.embedFont(bytes,{subset:true}),logo=await doc.embedPng(input.logo||await readFile(path.join(process.cwd(),'public/brand/statement-logo.png')));
  const ink=rgb(.14,.2,.17),muted=rgb(.39,.43,.4),green=rgb(.25,.38,.28),line=rgb(.83,.86,.82),pages:PDFPage[]=[];
  let page!:PDFPage,y=0;

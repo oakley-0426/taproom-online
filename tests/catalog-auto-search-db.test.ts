@@ -13,7 +13,9 @@ const request=(payload:any,cookie='',key=randomUUID(),path='/api/catalog/search'
 try{
  for(const k of envKeys)delete process.env[k];
  process.env.BEER_SEARCH_PROVIDER='searchpro';process.env.TENCENT_SEARCHPRO_API_KEY='test-search';process.env.TENCENT_TOKENHUB_API_KEY='test-model';
- const setup=await auth.POST(request({action:'setup',username:'auto-test',password:randomUUID()+'A1'},'',randomUUID(),'/api/auth'));assert.equal(setup.status,200);const cookie=setup.headers.get('set-cookie')!.split(';')[0];
+ const setup=await auth.POST(request({action:'setup',username:'auto-test',password:randomUUID()+'A1'},'',randomUUID(),'/api/auth'));assert.equal(setup.status,200);
+ await db.collection('users').updateOne({_id:'admin' as any},{$set:{accountType:'developer'}});
+ const cookie=setup.headers.get('set-cookie')!.split(';')[0];
  const before=await readStore('admin'),page='https://halfwaycrooks.beer/beer/test-draft/',image='https://cdn.halfwaycrooks.beer/test-draft.png',name='Test Draft';
  const sharp=(await import('sharp')).default,bytes=await sharp({create:{width:900,height:900,channels:3,background:'white'}}).png().toBuffer();
  const queries:string[]=[],models:any[]=[];
