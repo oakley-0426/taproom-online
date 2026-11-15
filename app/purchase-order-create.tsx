@@ -11,12 +11,13 @@ import PurchaseCorrectionFields,{purchaseCorrectionIssue,correctionPayload,type 
 import {confirmDiscardChanges,useUnsavedChanges} from './use-unsaved-changes';
 import ArrivalField from './preorder-arrival-field';
 import PreorderBeerImage from './preorder-beer-image';
+import type {ManualBeerImageRow} from '@/lib/manual-beer-image';
 import './lifecycle.css';
 import './preorder.css';
 import './purchase-order-create.css';
 
 type Supplier={_id:string;name:string;version:number;status:string;settlementTerms?:string};
-type Line=PurchaseMasterDraft&{id:string;liters:string;count:string;purchasePrice:string;labelPrice:string;expectedArrival:string};
+type Line=PurchaseMasterDraft&{id:string;liters:string;count:string;purchasePrice:string;labelPrice:string;expectedArrival:string;recognizedBeer?:{name:string;brewery:string}};
 type Draft={number:string;orderDate:string;orderNote:string;commonDate:string;header:PurchaseMasterDraft;lines:Line[];correction:PurchaseCorrectionDraft};
 type Submission={key:string;json:string};
 const makeLine=():Line=>({id:crypto.randomUUID(),beerId:'',supplierId:'',liters:'',count:'1',purchasePrice:'',labelPrice:'',expectedArrival:''});
@@ -63,6 +64,18 @@ export default function PurchaseOrderCreate({state,revision,me,onSaved,disabled=
  function close(){try{sessionStorage.removeItem(storageKey);}catch{}frozen.current=null;setUnknown(false);setDraft(null);setReview(false);setError('');}
  function patch(value:Partial<Draft>){setDraft(old=>old&&({...old,...value}));setReview(false);setError('');}
  function patchLine(id:string,value:Partial<Line>){if(draft)patch({lines:draft.lines.map(row=>row.id===id?{...row,...value}:row)});}
+ function fillImageLines(id:string,rows:ManualBeerImageRow[]):string|undefined{
+   if(!draft||locked)return '当前明细不可修改，请返回编辑后重试。';
+   const index=draft.lines.findIndex(row=>row.id===id);
+   if(index<0)return '当前明细已移除，请重新选择图片。';
+   if(draft.lines.length+rows.length-1>20)return `图片识别出 ${rows.length} 款，展开后超过单张订购单的 20 条明细上限。请先移除空白明细，或拆分图片。`;
+   const lines=rows.map((candidate,i):Line=>{
+     const original=i===0?draft.lines[index]:makeLine();
+     const {name,brewery,liters,count,labelPrice,purchasePrice}=candidate;
+     return {...original,liters,count,labelPrice,purchasePrice,beerId:'',newBeer:can(me,'beer.edit')?{name,brewery}:undefined,recognizedBeer:{name,brewery}};
+   });
+   patch({lines:[...draft.lines.slice(0,index),...lines,...draft.lines.slice(index+1)]});
+ }
  function payload(value:Draft){
    const {header,orderDate,orderNote,commonDate,correction}=value;
    const supplier=header.newSupplier?{_id:'',version:0,settlementTerms:''}:suppliers.find(item=>item._id===header.supplierId);
@@ -96,8 +109,9 @@ export default function PurchaseOrderCreate({state,revision,me,onSaved,disabled=
      <label className="preorder-note">备注<Input maxLength={500} value={draft.orderNote} onChange={e=>patch({orderNote:e.target.value})}/></label>
    </div>
    <div className="lifecycle-builder-lines">{draft.lines.map((row,index)=><article key={row.id}><header><b>明细 {index+1}</b><Button type="button" variant="ghost" aria-label={'移除明细 '+(index+1)} disabled={locked||draft.lines.length===1} onClick={()=>patch({lines:draft.lines.filter(r=>r.id!==row.id)})}><Trash2 size={15}/></Button></header>
-     {!locked&&<PreorderBeerImage beers={state.beers} canCreate={can(me,'beer.edit')} canRecognize={can(me,'model.call')} onApply={value=>patchLine(row.id,value)}/>}
+     {!locked&&<PreorderBeerImage canRecognize={can(me,'model.call')} onRecognized={rows=>fillImageLines(row.id,rows)}/>}
      <div className="preorder-line-fields">
+     {row.recognizedBeer&&!row.newBeer&&!row.beerId&&<p className="preorder-recognized-name">识别酒款：{[row.recognizedBeer.brewery,row.recognizedBeer.name].filter(Boolean).join(' · ')}。请选择对应的已有酒款。</p>}
      <PurchaseMasterFields fields="beer" value={row} beers={state.beers} suppliers={suppliers} canCreateBeer={can(me,'beer.edit')} canCreateSupplier={false} labelPrefix={'明细 '+(index+1)+' '} disabled={locked} onChange={value=>patchLine(row.id,value)}/>
      {([['liters','每桶容量（L）','容量'],['count','订购桶数','桶数'],['labelPrice','标签单价（元/桶）','标签价'],['purchasePrice','折后采购单价（元/桶，选填）','进货价']] as const).map(([key,label,short])=><label key={key}>{label}<Input type="number" min={key==='count'?1:0} step={key==='count'?1:'any'} aria-label={'明细 '+(index+1)+' '+short} value={row[key]} onChange={e=>patchLine(row.id,{[key]:e.target.value})}/></label>)}
      </div>
