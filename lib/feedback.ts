@@ -7,7 +7,8 @@ export type FeedbackGuidance = {
   source: null | {path: string; anchor: string; commit: string; excerpt: string; sha256: string};
 };
 
-// Reviewed against the actual guide at the confirmed development baseline.
+// Reviewed source in taproom-operations; immutable snapshot and provenance:
+// docs/reference/system-user-guide.e8a0daa.md and feedback-guide.json.
 export const FEEDBACK_GUIDE_COMMIT = 'e8a0daa708dc9c2b69fc49edda97136494ccb340';
 export const FEEDBACK_PAGES = ['/', '/system-management', 'system-management', '/preparation', 'preparation', '/catalog', '/posters', '/feedback', '/tap-control', '/orders', '/procurement', '/pricing', 'orders', 'procurement', 'pricing', 'taps', 'boards', 'stock', 'count', 'reports', 'suppliers', 'beers', 'catalog', 'posters', 'feedback', 'account', 'team', 'tap-control'] as const;
 export function feedbackPage(value: string) {

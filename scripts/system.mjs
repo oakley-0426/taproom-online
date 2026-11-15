@@ -16,8 +16,7 @@ const volume = `taproom-system-data-${identity}`;
 const database = `taproom_system_development_${identity}`;
 const replicaSet = 'taproom-system-development', mongoPort = 27038, appPort = 3030;
 const image = 'mongo:8.0';
-const feedbackHistory = 'e8a0daa708dc9c2b69fc49edda97136494ccb340:docs/system-user-guide.md';
-const dependency = '7cb5ddcd1619298ef39d5ce41648c3895334bbaa';
+import {verifyReviewedGuide} from './reviewed-guide.mjs';
 const labelKey = 'dev.taproom.system', ownerKey = 'dev.taproom.system.owner';
 const labels = {[labelKey]: '1', [ownerKey]: identity};
 const uri = `mongodb://127.0.0.1:${mongoPort}/?replicaSet=${replicaSet}`;
@@ -61,7 +60,7 @@ async function noEnvironmentFiles() {
 async function sourceCheck() {
   await noEnvironmentFiles();
   for (const name of ['package.json', 'package-lock.json', 'Makefile', 'scripts/mongo.mjs', 'app/api/store/route.ts']) {
-    if (!await exists(path.resolve(root, name))) fail('缺少完整系统源码，请在包含完整 Git 历史的开发检出中运行 scripts/system.mjs。');
+    if (!await exists(path.resolve(root, name))) fail('缺少完整系统源码，请在完整的开发检出中运行 scripts/system.mjs。');
   }
 }
 async function exists(file) {try {await fs.lstat(file); return true;} catch (error) {if (error.code === 'ENOENT') return false; throw error;}}
@@ -234,13 +233,7 @@ async function validationPlan() {
   return compilePlan(makefile, JSON.parse(packageText).scripts);
 }
 async function historyCheck() {
-  try {
-    const actual = (await run('git', ['rev-parse', 'HEAD'], {capture: true})).output;
-    await run('git', ['cat-file', '-e', `${dependency}^{commit}`], {capture: true});
-    await run('git', ['merge-base', '--is-ancestor', dependency, actual], {capture: true});
-    const historyType = (await run('git', ['cat-file', '-t', feedbackHistory], {capture: true})).output;
-    if (historyType !== 'blob') fail('反馈历史使用说明不是文件对象。');
-  } catch {fail('完整开发回归需要 Git、前置 7cb5ddc 及反馈单测读取的 e8a0daa 使用说明历史对象；请使用完整历史检出，不替换测试断言。');}
+  await verifyReviewedGuide();
 }
 export function compilePlan(makefile, scripts) {
   const basic = targetScripts(makefile, 'test'), databaseTests = targetScripts(makefile, 'test-db');
