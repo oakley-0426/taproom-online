@@ -7,6 +7,10 @@ on:
     branches: [main]
   workflow_dispatch:
 
+defaults:
+  run:
+    shell: bash
+
 permissions:
   contents: read
 
@@ -38,7 +42,7 @@ jobs:
       - name: Install isolated MongoDB runtime
         if: matrix.check == 'database'
         run: |
-          curl --fail --silent --show-error https://www.mongodb.org/static/pgp/server-8.0.asc | gpg --dearmor > /tmp/mongodb-server-8.0.gpg
+          curl --fail --location --silent --show-error https://pgp.mongodb.com/server-8.0.asc | gpg --dearmor > /tmp/mongodb-server-8.0.gpg
           sudo install -m 644 /tmp/mongodb-server-8.0.gpg /usr/share/keyrings/mongodb-server-8.0.gpg
           echo "deb [arch=amd64 signed-by=/usr/share/keyrings/mongodb-server-8.0.gpg] https://repo.mongodb.org/apt/ubuntu noble/mongodb-org/8.0 multiverse" | sudo tee /etc/apt/sources.list.d/mongodb-org-8.0.list
           sudo apt-get update -qq
