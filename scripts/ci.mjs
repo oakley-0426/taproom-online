@@ -86,6 +86,8 @@ async function startMongo(state, output, env, signal) {
   const port = await availablePort(), dbpath = path.join(state, 'mongo');
   await fs.mkdir(dbpath);
   const uri = 'mongodb://127.0.0.1:' + port + '/?replicaSet=taproom-ci';
+  // A previous run must never satisfy this run's port-binding readiness check.
+  await fs.rm(path.join(output, 'mongod.log'), {force: true});
   const log = createWriteStream(path.join(output, 'mongod-startup.log'));
   const child = spawn('mongod', ['--dbpath', dbpath, '--bind_ip', '127.0.0.1', '--port', String(port),
     '--replSet', 'taproom-ci', '--wiredTigerCacheSizeGB', '0.25', '--oplogSize', '64',
