@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {execFileSync} from 'node:child_process';
+import {verifyReviewedGuide} from '../scripts/reviewed-guide.mjs';
 import {createHash} from 'node:crypto';
 import sharp from 'sharp';
 import {automaticGuidance, manualGuidance, feedbackPage, assertFeedbackText, FEEDBACK_GUIDE_COMMIT} from '../lib/feedback';
@@ -7,7 +7,8 @@ import {normalizeFeedbackScreenshot, FEEDBACK_SCREENSHOT_LIMIT} from '../lib/fee
 import {createWecomFeedbackAdapter} from '../lib/feedback-notification-adapter';
 import {builtInTemplates} from '../lib/permissions';
 
-const guide = execFileSync('git', ['show', `${FEEDBACK_GUIDE_COMMIT}:docs/system-user-guide.md`], {encoding: 'utf8'});
+const {guide, source} = await verifyReviewedGuide();
+assert.equal(source.commit, FEEDBACK_GUIDE_COMMIT);
 for (const symptom of ['保存超时', '保存时提示版本冲突', '浏览器草稿未保存', '会话过期，无法登录']) {
   const result = automaticGuidance('员工操作', symptom, '/');
   assert(result.matched, symptom);

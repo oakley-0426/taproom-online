@@ -2,6 +2,8 @@
 
 后续开发以 [taproom-online 的 main 分支](https://github.com/oakley-0426/taproom-online/tree/main) 为基准。新功能从最新的 `main` 创建 `codex/` 分支，在服务器测试环境开发和验收。详见[项目协作规则](AGENTS.md)。
 
+自动检查入口、隔离范围和失败报告见 [CI 说明](docs/continuous-integration.md)。
+
 ## 历史版本与运行记录
 
 本轮使用记录开发候选与服务器测试交付见 [使用记录交付](docs/operations-observation-development-2026-11-09.md)，开关、覆盖、备份兼容及实际发布状态分别记录。

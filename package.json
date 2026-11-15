@@ -24,7 +24,7 @@
     "system:stop": "node scripts/system.mjs stop",
     "system:health": "node scripts/system.mjs health",
     "test:local-trial": "node --test tests/local-trial.test.mjs && node tests/application-service-policy.test.mjs",
-    "test:system-cli": "node tests/system-cli.test.mjs",
+    "test:system-cli": "node tests/system-cli.test.mjs && node tests/reviewed-guide.test.mjs && node --test tests/ci.test.mjs",
     "test:build-info": "node --import tsx tests/build-info.test.tsx && node --import tsx tests/runtime-identity.test.ts && node --import tsx tests/production-demo-build.test.tsx",
     "test:data-health": "node --import tsx tests/data-health.test.ts",
     "test:data-health-db": "node --env-file=.env.local --import tsx tests/data-health-db.test.ts",
@@ -188,7 +188,11 @@
     "test:poster-ui-feedback": "node --import tsx tests/poster-feedback-requirements.test.ts && node --import tsx tests/poster-ui-media-payment.test.ts && node --import tsx tests/poster-ui-assistant-intake.test.ts",
     "test:poster-ui-feedback-db": "node --env-file=.env.local --import tsx tests/image-satisfaction-db.test.ts && node --env-file=.env.local --import tsx tests/image-satisfaction-retry-db.test.ts && node --env-file=.env.local --import tsx tests/payment-proof-recognition-db.test.ts",
     "test:operations-observation": "node --import tsx tests/operations-observation.test.ts && node --import tsx tests/operations-observation-client.test.ts && node --import tsx tests/operations-observation-insights.test.ts && node --import tsx tests/operations-observation-server.test.ts",
-    "test:operations-observation-db": "node --env-file=.env.local --import tsx tests/operations-observation-db.test.ts && node --env-file=.env.local --import tsx tests/operations-observation-business-db.test.ts"
+    "test:operations-observation-db": "node --env-file=.env.local --import tsx tests/operations-observation-db.test.ts && node --env-file=.env.local --import tsx tests/operations-observation-business-db.test.ts",
+    "ci:basic": "node scripts/ci.mjs basic",
+    "ci:typecheck": "node scripts/ci.mjs typecheck",
+    "ci:build": "node scripts/ci.mjs build",
+    "ci:database": "node scripts/ci.mjs database"
   },
   "dependencies": {
     "@pdf-lib/fontkit": "^1.1.1",

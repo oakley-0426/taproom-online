@@ -15,3 +15,7 @@ next-env.d.ts
 # Local test artifacts and operational feedback
 outputs/
 内测反馈.csv
+
+# Generated Python cache from material regression
+__pycache__/
+*.pyc
