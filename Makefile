@@ -32,6 +32,7 @@ deps:
 	@bash scripts/run-npm.sh --ci
 
 test:
+	@bash scripts/run-npm.sh test:store-performance
 	@bash scripts/run-npm.sh test:youzan
 	@bash scripts/run-npm.sh test:monthly-report
 	@bash scripts/run-npm.sh test:boards
@@ -100,6 +101,7 @@ test:
 	@bash scripts/run-npm.sh test:client-linkage
 
 test-db:
+	@bash scripts/run-npm.sh test:store-performance-db
 	@bash scripts/run-npm.sh test:youzan-db
 	@bash scripts/run-npm.sh test:daily-report-delivery-db
 	@bash scripts/run-npm.sh test:monthly-report-db

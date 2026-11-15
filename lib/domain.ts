@@ -130,6 +130,7 @@ function date(v:any,label:string){if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}$/
 export function validate(s:Store){
  const uniqueIds=(rows:{id:string}[],label:string)=>{const ids=new Set<string>();for(const row of rows){if(typeof row.id!=='string'||!row.id.trim()||ids.has(row.id))fail(`${label}编号缺失或重复`);ids.add(row.id);}return ids;};
  const beerIds=uniqueIds(s.beers,'酒款'),kegIds=uniqueIds(s.kegs,'酒桶');uniqueIds(s.sessions,'绑定');
+ const kegById=new Map(s.kegs.map(keg=>[keg.id,keg]));
  for(const beer of s.beers)optionalBeerBoard(beer.board);
  if(s.purchases){const purchaseIds=uniqueIds(s.purchases,'采购'),received=new Set<string>();for(const purchase of s.purchases){
   purchaseOrderReference(purchase.orderRef);
@@ -146,7 +147,7 @@ export function validate(s:Store){
   purchasePaymentProgress(purchase);
   const progress=purchaseReceiptProgress(purchase);
   if(progress.received>progress.ordered||(progress.remaining===0&&progress.received>0)!==(purchase.logistics==='arrived')||(progress.received===0?purchase.receivedAt!==null:!purchase.receivedAt))fail('采购收货状态不一致');
-  for(const id of purchase.receiptIds){const item=s.kegs.find(k=>k.id===id);if(received.has(id)||!item||item.purchaseId!==purchase.id||item.beerId!==purchase.beerId||item.liters!==purchase.liters)fail('采购收货酒桶缺失、重复或引用不一致');received.add(id);}
+  for(const id of purchase.receiptIds){const item=kegById.get(id);if(received.has(id)||!item||item.purchaseId!==purchase.id||item.beerId!==purchase.beerId||item.liters!==purchase.liters)fail('采购收货酒桶缺失、重复或引用不一致');received.add(id);}
  }
  const orderLines=new Set<string>(),orderHeads=new Map<string,string>();for(const item of s.purchases){if(!item.orderRef)continue;const key=JSON.stringify([item.orderRef.id,item.orderRef.lineId]);if(orderLines.has(key)||orderHeads.has(item.orderRef.id)&&orderHeads.get(item.orderRef.id)!==item.orderRef.number)fail('订购单头或明细编号冲突');orderLines.add(key);orderHeads.set(item.orderRef.id,item.orderRef.number);}
  for(const item of s.kegs)if(item.purchaseId&&(!purchaseIds.has(item.purchaseId)||!received.has(item.id)))fail('酒桶采购引用不一致，请管理员核查');}
@@ -159,7 +160,7 @@ export function validate(s:Store){
  const slotIds=new Set(slots.map(x=>x.id));
  for(const k of s.kegs){if(!beerIds.has(k.beerId))fail('酒桶关联酒款不存在，请管理员核查');if(k.slot!==''&&!slotIds.has(k.slot))fail('酒桶销售位无效，请管理员核查');}
  for(const x of s.sessions){if(!kegIds.has(x.kegId))fail('绑定关联酒桶不存在，请管理员核查');if((x.slot!==''&&!slotIds.has(x.slot))||!Number.isInteger(x.tap)||x.tap<1||x.tap>20)fail('绑定酒头或销售位无效，请管理员核查');}
- const taps=new Set(),kegs=new Set(),beers=new Set(),positions=new Set();for(const x of s.sessions.filter(x=>!x.end)){const k=s.kegs.find(k=>k.id===x.kegId);if(!k||k.status!=='active'||k.slot!==x.slot)fail('绑定数据不一致');for(const [set,value] of [[taps,x.tap],[kegs,k.id],[beers,k.beerId],[positions,x.slot]] as [Set<any>,any][]){if(set===positions&&value==='')continue;if(set.has(value))fail('酒头、销售位或同款酒重复绑定');set.add(value);}}for(const k of s.kegs)if(k.status==='active'&&!kegs.has(k.id))fail('在售桶缺少绑定');
+ const taps=new Set(),kegs=new Set(),beers=new Set(),positions=new Set();for(const x of s.sessions.filter(x=>!x.end)){const k=kegById.get(x.kegId);if(!k||k.status!=='active'||k.slot!==x.slot)fail('绑定数据不一致');for(const [set,value] of [[taps,x.tap],[kegs,k.id],[beers,k.beerId],[positions,x.slot]] as [Set<any>,any][]){if(set===positions&&value==='')continue;if(set.has(value))fail('酒头、销售位或同款酒重复绑定');set.add(value);}}for(const k of s.kegs)if(k.status==='active'&&!kegs.has(k.id))fail('在售桶缺少绑定');
  if(s.nextKeg!==undefined){const largest=s.kegs.reduce((max,k)=>{const number=/^K-(\d+)$/.exec(k.id);return Math.max(max,number?Number(number[1]):0);},0);if(!Number.isSafeInteger(s.nextKeg)||s.nextKeg<1||s.nextKeg<=largest)fail('桶号序列无效或会重复使用已有编号，请管理员核查');}
 }
 export function command(original:Store,type:string,p:any,actor:{id:string;name:string;permissions?:Permission[];mustChangePassword?:boolean},now=new Date().toISOString(),options:{bookingPayment?:boolean;beerInformation?:'draft';supplierOrder?:boolean;parentCommand?:'boardReserveMount';inheritedTapSource?:Session['tapSource']}={}):{state:Store;result:any}{

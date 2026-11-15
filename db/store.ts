@@ -3,18 +3,21 @@ import {reconcileSuccession} from '@/lib/succession-store';
 import {isDeepStrictEqual} from 'node:util';
 import {getClient,getDb} from '../scripts/mongo.mjs';
 import {initial,validate,type Store} from '@/lib/domain';
-import type {Db,ClientSession} from 'mongodb';
+import type {Db,ClientSession,AnyBulkWriteOperation,Document} from 'mongodb';
 import {installFixedSuppliers} from '@/lib/fixed-suppliers-db';
 const mapping={beers:'beers',kegs:'kegs',sessions:'tap_sessions',events:'keg_events',reports:'daily_reports',counts:'stocktakes',processed:'idempotency_requests',purchases:'purchases'} as const;
 function validateIdentity(doc:any,field:keyof typeof mapping){const id=field==='processed'?doc.key:doc.id;if(typeof id!=='string'||!id.trim()||doc._id!==id)throw Error(`业务编号与文档编号不一致：${mapping[field]}，请管理员核查`);}
-async function assemble(db:Db,session:ClientSession){
+async function assemble(db:Db,session:ClientSession,includeReplayResults=true){
  const meta=await db.collection('store_meta').findOne({_id:'main' as any},{session});if(!meta)throw Error('请先设置管理员');
  if(!Number.isSafeInteger(meta.revision)||meta.revision<0||!Number.isSafeInteger(meta.nextKeg)||meta.nextKeg<1)throw Error('门店版本或桶号序列无效，请管理员核查');
  const state:any={owner:meta.owner,businessDay:meta.businessDay,closedDays:meta.closedDays,nextKeg:meta.nextKeg};
+ let kegBeerIds=new Map<string,string>();
  for(const [field,collection] of Object.entries(mapping)){
-  const docs=await db.collection(collection).find({},{session}).sort({order:1}).toArray();
+  const projection=field==='processed'&&!includeReplayResults?{_id:1,key:1,hash:1,order:1}:undefined;
+  const docs=await db.collection(collection).find({},{session,...(projection?{projection}:{})}).sort({order:1}).toArray();
   for(const doc of docs)validateIdentity(doc,field as keyof typeof mapping);
-  if(field==='sessions')for(const doc of docs){const beerId=state.kegs.find((k:any)=>k.id===doc.kegId)?.beerId;if(doc.active!==!doc.end||doc.beerId!==beerId||doc.sessionBeerId!==beerId)throw Error('绑定派生状态或酒款引用不一致，请管理员核查');}
+  if(field==='kegs')kegBeerIds=new Map(docs.map(doc=>[doc.id,doc.beerId]));
+  if(field==='sessions')for(const doc of docs){const beerId=kegBeerIds.get(doc.kegId);if(doc.active!==!doc.end||doc.beerId!==beerId||doc.sessionBeerId!==beerId)throw Error('绑定派生状态或酒款引用不一致，请管理员核查');}
   state[field]=docs.map(({_id,order,active,sessionBeerId,...v}:any)=>{if(field==='sessions')delete v.beerId;return v;});
  }
  // Minimal inventory intent projection. No procurement prices, contacts or plan history are exposed.
@@ -26,8 +29,17 @@ async function assemble(db:Db,session:ClientSession){
  return {state:state as Store,revision:meta.revision as number};
 }
 type StoreSnapshot={state:Store;revision:number};
-async function readSnapshot<T>(reader:(db:Db,session:ClientSession,snapshot:StoreSnapshot)=>Promise<T>):Promise<T>{const client=await getClient(),db=await getDb(),session=client.startSession();try{return (await session.withTransaction(async()=>reader(db,session,await assemble(db,session)),{readConcern:{level:'snapshot'}}))!;}finally{await session.endSession();}}
+async function readSnapshot<T>(reader:(db:Db,session:ClientSession,snapshot:StoreSnapshot)=>Promise<T>,includeReplayResults=true):Promise<T>{const client=await getClient(),db=await getDb(),session=client.startSession();try{return (await session.withTransaction(async()=>reader(db,session,await assemble(db,session,includeReplayResults)),{readConcern:{level:'snapshot'}}))!;}finally{await session.endSession();}}
 export async function readStore(_user:string):Promise<StoreSnapshot>{return readSnapshot(async(_db,_session,snapshot)=>snapshot);}
+/** Display reads retain all integrity checks, but do not fetch replay bodies.
+ * Omitting processed from the returned shape also makes a copied display
+ * snapshot fail saveStore's completeness guard rather than erase replay data. */
+export async function readStoreForDisplay(_user:string):Promise<{state:Omit<Store,'processed'>;revision:number}>{
+ return readSnapshot(async(_db,_session,snapshot)=>{
+  const {processed,...state}=snapshot.state;
+  return {state,revision:snapshot.revision};
+ },false);
+}
 // Related projections must use this session sequentially so that master data,
 // row versions and reference collections all describe the same database moment.
 export async function readStoreWithRelated<T>(_user:string,related:(db:Db,session:ClientSession,snapshot:StoreSnapshot)=>Promise<T>):Promise<StoreSnapshot&{related:T}>{return readSnapshot(async(db,session,snapshot)=>({...snapshot,related:await related(db,session,snapshot)}));}
@@ -48,16 +60,31 @@ export async function saveStore(state:Store,revision:number,related?:(db:Db,sess
  // revision fence, before this transaction writes its own edited state.
  if(beforeWrite)await beforeWrite(db,session);
  const previousSessions=await db.collection('tap_sessions').find({},{session}).toArray(),previousKegs=await db.collection('kegs').find({},{session}).toArray();
+ const kegBeerIds=new Map(state.kegs.map(keg=>[keg.id,keg.beerId]));
  for(const [field,collection] of Object.entries(mapping)){
-  const rows=state[field as keyof typeof mapping] as any[],old=await db.collection(collection).find({},{session}).toArray(),byId=new Map(old.map((v:any)=>[String(v._id),v]));
+  const rows=state[field as keyof typeof mapping] as any[],old=field==='sessions'?previousSessions:field==='kegs'?previousKegs:await db.collection(collection).find({},{session}).toArray(),byId=new Map(old.map((v:any)=>[String(v._id),v]));
   const ids=new Set(rows.map(item=>field==='processed'?item.key:item.id));
   for(const doc of old){validateIdentity(doc,field as keyof typeof mapping);if(!ids.has(doc._id))throw Error(`不允许删除已有业务记录：${collection}，请管理员核查`);}
   // End old active bindings before new bindings are written, preserving unique indexes within the transaction.
-  const ordered=field==='sessions'?[...rows.filter(v=>v.end),...rows.filter(v=>!v.end)]:rows;
-  for(const item of ordered){const order=rows.indexOf(item),id=field==='processed'?item.key:item.id;const doc:any={...item,_id:id,order};
-   if(field==='sessions'){doc.active=!item.end;doc.beerId=state.kegs.find(k=>k.id===item.kegId)!.beerId;doc.sessionBeerId=doc.beerId;}
-   const prev=byId.get(id);if(!isDeepStrictEqual(prev,doc))await db.collection(collection).replaceOne({_id:id as any},doc,{upsert:true,session});
+  const indexed=rows.map((item,order)=>({item,order}));
+  const ordered=field==='sessions'?[...indexed.filter(({item})=>item.end),...indexed.filter(({item})=>!item.end)]:indexed;
+  let writes:AnyBulkWriteOperation<Document>[]=[];
+  const flush=async()=>{
+   if(!writes.length)return;
+   // Ordered batches keep ended bindings ahead of replacement bindings, and
+   // every batch stays inside this transaction (including permission/audit).
+   await db.collection(collection).bulkWrite(writes,{ordered:true,session});
+   writes=[];
+  };
+  for(const {item,order} of ordered){const id=field==='processed'?item.key:item.id;const doc:any={...item,_id:id,order};
+   if(field==='sessions'){doc.active=!item.end;doc.beerId=kegBeerIds.get(item.kegId)!;doc.sessionBeerId=doc.beerId;}
+   const prev=byId.get(id);
+   if(!isDeepStrictEqual(prev,doc)){
+    writes.push({replaceOne:{filter:{_id:id as any},replacement:doc,upsert:true}});
+    if(writes.length===500)await flush();
+   }
   }
+  await flush();
  }
  if(related)await related(db,session);
  await reconcileSuccession(db,session,state,previousSessions,previousKegs);

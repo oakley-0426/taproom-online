@@ -188,7 +188,9 @@
     "test:poster-ui-feedback": "node --import tsx tests/poster-feedback-requirements.test.ts && node --import tsx tests/poster-ui-media-payment.test.ts && node --import tsx tests/poster-ui-assistant-intake.test.ts",
     "test:poster-ui-feedback-db": "node --env-file=.env.local --import tsx tests/image-satisfaction-db.test.ts && node --env-file=.env.local --import tsx tests/image-satisfaction-retry-db.test.ts && node --env-file=.env.local --import tsx tests/payment-proof-recognition-db.test.ts",
     "test:operations-observation": "node --import tsx tests/operations-observation.test.ts && node --import tsx tests/operations-observation-client.test.ts && node --import tsx tests/operations-observation-insights.test.ts && node --import tsx tests/operations-observation-server.test.ts",
-    "test:operations-observation-db": "node --env-file=.env.local --import tsx tests/operations-observation-db.test.ts && node --env-file=.env.local --import tsx tests/operations-observation-business-db.test.ts"
+    "test:operations-observation-db": "node --env-file=.env.local --import tsx tests/operations-observation-db.test.ts && node --env-file=.env.local --import tsx tests/operations-observation-business-db.test.ts",
+    "test:store-performance": "node --import tsx tests/store-validation-performance.test.ts",
+    "test:store-performance-db": "node --env-file=.env.local --import tsx tests/store-performance-db.test.ts"
   },
   "dependencies": {
     "@pdf-lib/fontkit": "^1.1.1",
