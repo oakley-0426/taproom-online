@@ -25,7 +25,7 @@ export async function readBoardOverview(request:Request){
    if(!canReadPurchases||!purchaseIds.length)return {plans,sources};
    const savedPlans=await db.collection<LifecyclePlan>('lifecycle_plans').find({purchaseId:{$in:purchaseIds}},{session,projection:{
     id:1,version:1,updatedAt:1,purchaseId:1,beerId:1,purchaseVersion:1,supplierVersion:1,pricingVersion:1,cup:1,'pricing.storePrice':1,
-    'beerConfirmation.snapshotHash':1,'poster.beerSnapshotHash':1,'poster.pricingVersion':1,'poster.assets':1,
+    'beerConfirmation.snapshotHash':1,'beerConfirmation.sourceHash':1,'poster.beerSnapshotHash':1,'poster.pricingVersion':1,'poster.assets':1,
    }}).toArray();
    // Incomplete historical preparation records cannot establish a ready status.
    const lifecyclePlans=savedPlans.filter(plan=>plan.cup&&plan.pricing&&(!plan.poster||plan.poster.assets));
@@ -38,7 +38,8 @@ export async function readBoardOverview(request:Request){
   });
   const fresh=await actor(request);if(!fresh||fresh.authSessionId!==user.authSessionId)return reply({message:'登录已变化，请重新核对'},401);requirePermissions(fresh,reads);
   const canViewPurchases=canReadPurchases&&can(fresh,'purchase.view')&&can(fresh,'supplier.view'),today=dayOf(new Date().toISOString());
-  return reply({...boardOverview(snapshot.state,snapshot.related.plans,snapshot.related.sources,today,{preparation:snapshot.related.preparation,canViewPurchases,canViewImages:can(fresh,'beer.view')}),revision:snapshot.revision,today,userId:fresh.id,canEdit:can(fresh,'inventory.assign'),
+  const fullAssign=can(fresh,'inventory.assign'),scopedPicks=!fullAssign&&can(fresh,'board.operate');
+  return reply({...boardOverview(snapshot.state,snapshot.related.plans,snapshot.related.sources,today,{preparation:snapshot.related.preparation,canViewPurchases,canViewImages:can(fresh,'beer.view'),scopedPicks}),revision:snapshot.revision,today,userId:fresh.id,canEdit:fullAssign||scopedPicks,
    canMount:can(fresh,'tap.mount'),canFinish:can(fresh,'tap.finish'),canManageTap:can(fresh,'tap.pause')||can(fresh,'tap.finish')||can(fresh,'tap.temporary')||can(fresh,'tap.abnormal'),canOpenCatalog:can(fresh,'catalog.view'),canOpenPreparation:['purchase.view','beer.view','catalog.view','supplier.view'].every(permission=>can(fresh,permission as any))});
  }catch(error){return reply({message:error instanceof PermissionError?error.message:'酒板读取暂未完成，请重试'},error instanceof PermissionError?403:503);}
 }

@@ -82,14 +82,15 @@ test('同桶重复供应区间不重复计算，区间冲突与无营业日不�
 });
 
 
-test('订单首末时刻只能缩小待核对范围，单个潜在桶也不据此认定归桶', () => {
+test('整单范围由同一桶完整供应才自动归桶', () => {
   const spans=[span('A','old',-8*H,-6*H),span('A','today',H,3*H),span('A','next',25*H,27*H)];
   const kegs=[keg('old','A',-6*H),keg('today','A',3*H),keg('next','A',27*H)];
   let r=analyzeYouzanSales(input([line('A','x',H,2,330,{day:null,atMs:null,earliestMs:-7*H,latestMs:-6.5*H})],spans,kegs));
   assert.equal(r.totals.cups,0);assert.equal(r.settlements[0].cups,0);assert.equal(r.issues.length,0);
   r=analyzeYouzanSales(input([line('A','x',H,2,330,{atMs:null,earliestMs:H,latestMs:2*H})],spans,kegs));
+  assert.equal(r.totals.cups,2);assert.equal(r.settlements[0].cups,2);assert.equal(r.issues.length,0);
+  r=analyzeYouzanSales(input([line('A','gap',H,2,330,{atMs:null,earliestMs:H-1,latestMs:2*H})],spans,kegs));
   assert.equal(r.totals.cups,2);assert.equal(r.settlements[0].cups,null);
-  assert.equal(r.settlements[0].knownCups,0);assert.deepEqual(r.issues[0].kegIds,['today']);
 });
 
 
@@ -115,7 +116,19 @@ test('单款待核对项目指向具体商品规格和原订单行', () => {
   const row = line('A','line-2',H,2,0,{cupMl:null, productKey:'a-spec', atMs:null});
   const report = analyzeYouzanSales(input([row],[span('A','1',0,6*H)],[keg('1','A',6*H)]));
   assert.deepEqual(report.issues.map(i=>[i.review,i.beerId,i.productKey,i.orderId,i.lineId]), [
-    ['evidence','A','a-spec','table-7','line-2'],
+    ['source','A','a-spec','table-7','line-2'],
     ['product','A','a-spec','table-7','line-2'],
   ]);
+});
+
+
+test('自动识别只采用酒款唯一匹配和明确的单杯规格', async () => {
+  const {saleCupSpec,uniqueBeerMatch}=await import('../lib/youzan-product-match');
+  const beer={id:'beer-one',name:'立吞 紫苏桃子 酸艾尔'};
+  assert.equal(uniqueBeerMatch([beer],'立吞  紫苏桃子 酸艾尔')?.id,beer.id);
+  assert.equal(uniqueBeerMatch([beer,{id:'beer-two',name:beer.name}],beer.name),null);
+  for(const [sku,ml] of [['特酷杯（375）',375],['直筒高脚杯355',355],['收腰拉格杯 440 毫升',440]] as const)
+    assert.equal(saleCupSpec(sku)?.cupMl,ml,sku);
+  for(const sku of ['375mL','罐装 375mL','特酷杯 / 罐装','440mL×4'])
+    assert.equal(saleCupSpec(sku),null,sku);
 });

@@ -9,11 +9,11 @@ import WorkspaceHeading from './workspace-heading';
 import SessionGate,{sessionReadError,type SessionGateState} from './session-gate';
 import OperationsObservationProvider from './operations-observation-provider';
 
-type Identity=PermissionSubject&{id:string;name:string;role?:string;isOwner?:boolean;isDeveloper?:boolean;feedbackSupportLead?:boolean};
+export type SystemPageIdentity=PermissionSubject&{id:string;name:string;role?:string;isOwner?:boolean;isDeveloper?:boolean;feedbackSupportLead?:boolean};
 
 /** Standalone account/team forms share navigation and the existing account session. */
-export default function SystemPageFrame({page,title,description,children}:{title:string;description?:string;page:'board-overview'|'account'|'team'|'succession'|'preparation'|'suppliers'|'system-management'|'developer-feedback'|'monthly-report';children:ReactNode}) {
-  const [user,setUser]=useState<Identity|null>(null),[sessionGate,setSessionGate]=useState<SessionGateState>('checking'),[error,setError]=useState(''),[ended,setEnded]=useState(false);
+export default function SystemPageFrame({page,title,description,children,renderAuthenticated}:{title:string;description?:string;page:'board-overview'|'account'|'team'|'succession'|'preparation'|'suppliers'|'system-management'|'developer-feedback'|'counter-orders'|'monthly-report';children?:ReactNode;renderAuthenticated?:(user:SystemPageIdentity)=>ReactNode}) {
+  const [user,setUser]=useState<SystemPageIdentity|null>(null),[sessionGate,setSessionGate]=useState<SessionGateState>('checking'),[error,setError]=useState(''),[ended,setEnded]=useState(false);
   const request=useRef<AbortController|null>(null),sequence=useRef(0),stopped=useRef(false),identityId=useRef<string|null>(null);
   const refresh=useCallback(async()=>{
     if(stopped.current) return;
@@ -36,7 +36,7 @@ export default function SystemPageFrame({page,title,description,children}:{title
       setUser(data.user);setError('');
     } catch(cause) {
       if(!controller.signal.aborted&&ticket===sequence.current){
-        if(page==='monthly-report')setUser(null);
+        if(page==='monthly-report'||page==='counter-orders')setUser(null);
         setError(sessionReadError(cause));
         setSessionGate(previous=>previous==='anonymous'?previous:'error');
       }
@@ -67,5 +67,5 @@ export default function SystemPageFrame({page,title,description,children}:{title
     else{setSessionGate('checking');void refresh();}
   }}/>;
   if(ended&&page==='account')return <main className="gate"><h1>密码已修改</h1><p role="status">密码已修改，请使用新密码登录。</p><a href="/" className="login">返回登录</a></main>;
-  return <div className={ended?'system-account-ended':'shell'}>{user&&!ended&&<OperationsObservationProvider identity={JSON.stringify([user.id,[...user.permissions].sort()])} page={page}/>}{user&&!ended&&<SystemSidebar user={user} current={page} onLogout={()=>void logout()}/>}<div className={ended?undefined:'workspace'} data-workspace-page={page}>{error&&<p role="alert" className="error-box">{error}</p>}<header className="management-global-topbar workspace-toolbar"><WorkspaceHeading title={title} description={description}/>{user&&!ended&&<WorkspaceTopActions user={user} onLogout={logout} page={page} onRefresh={()=>{window.dispatchEvent(new Event('taproom:refresh'));return refresh();}}/>}</header><div key={user?.id}>{!ended&&user&&page!=='account'&&!(page==='system-management'?canOpenManagementHub(user):canNavigateTo(user,page))?<main className="team-page"><p role="alert" className="error-box">当前账号没有此模块的查看权限，请选择已授权的系统入口。</p></main>:!ended?children:null}</div></div></div>;
+  return <div className={ended?'system-account-ended':'shell'}>{user&&!ended&&<OperationsObservationProvider identity={JSON.stringify([user.id,[...user.permissions].sort()])} page={page}/>}{user&&!ended&&<SystemSidebar user={user} current={page} onLogout={()=>void logout()}/>}<div className={ended?undefined:'workspace'} data-workspace-page={page}>{error&&<p role="alert" className="error-box">{error}</p>}<header className="management-global-topbar workspace-toolbar"><WorkspaceHeading title={title} description={description}/>{user&&!ended&&<WorkspaceTopActions user={user} onLogout={logout} page={page} onRefresh={()=>{window.dispatchEvent(new Event('taproom:refresh'));return refresh();}}/>}</header><div key={user?.id}>{!ended&&user&&page!=='account'&&!(page==='system-management'?canOpenManagementHub(user):canNavigateTo(user,page))?<main className="team-page"><p role="alert" className="error-box">当前账号没有此模块的查看权限，请选择已授权的系统入口。</p></main>:!ended?(user&&renderAuthenticated?renderAuthenticated(user):children):null}</div></div></div>;
 }

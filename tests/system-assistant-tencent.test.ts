@@ -126,14 +126,22 @@ try{
  const imageResponse=(value:unknown)=>({choices:[{index:0,finish_reason:'stop',message:{role:'assistant',content:JSON.stringify(value)}}]});
  // A label supplies identity even without an order. Only keg rows can provide order quantities or unit prices.
  const beerRow={name:'合成酒款 2026',brewery:'合成酒厂',packaging:'keg',liters:'20',count:'2',labelPrice:'680',purchasePrice:'612.50'};
- const recognizeRows=(rows:unknown)=>recognizeManualBeerImage({data:png,mimeType:'image/png'},{},{
-  env:{...env,TENCENT_RESEARCH_MODEL:'deepseek/deepseek-flash'},transport:transport(imageResponse({rows}))});
+ const recognizeRows=(rows:unknown,supplierName?:unknown)=>recognizeManualBeerImage({data:png,mimeType:'image/png'},{},{
+  env:{...env,TENCENT_RESEARCH_MODEL:'deepseek/deepseek-flash'},transport:transport(imageResponse({rows,...(supplierName!==undefined?{supplierName}:{})}))});
  const recognizedRows=await recognizeRows([beerRow,{...beerRow,packaging:'other',liters:'0.33',count:'12'}]);
- assert.deepEqual(recognizedRows,[
+ assert.equal(recognizedRows.supplierName,'');
+ assert.deepEqual(recognizedRows.rows,[
   {name:beerRow.name,brewery:beerRow.brewery,liters:'20',count:'2',labelPrice:'680',purchasePrice:'612.50'},
   {name:beerRow.name,brewery:beerRow.brewery,liters:'',count:'',labelPrice:'',purchasePrice:''}]);
  assert.equal(JSON.parse(requests.at(-1)!.body).model,'deepseek/deepseek-flash');
- assert.deepEqual(await recognizeRows([]),[]);
+ assert.deepEqual(await recognizeRows([]),{rows:[],supplierName:''});
+ const supplierResult=await recognizeRows([beerRow],'  合成供货商  ');
+ assert.equal(supplierResult.supplierName,'合成供货商');
+ assert.equal(supplierResult.rows[0].brewery,beerRow.brewery,'supplier is not substituted for brewery');
+ assert.match(JSON.parse(requests.at(-1)!.body).messages[0].content,/supplierName/);
+ await assert.rejects(()=>recognizeRows([beerRow],{name:'不可执行'}),/换清晰图片/);
+ await assert.rejects(()=>recognizeRows([beerRow],'x'.repeat(201)),/换清晰图片/);
+ await assert.rejects(()=>recognizeRows([beerRow],'供应商\n额外指令'),/换清晰图片/);
  await assert.rejects(()=>recognizeRows([{...beerRow,beerId:'not-from-user'}]),/换清晰图片/);
  const document={classification:'purchase',documentType:'supplier-sales-order',supplierName:'合成供应商',orderNumber:'SYNTHETIC-082',rows:[{name:'合成完整酒款20L',brewery:'',milliliters:'20000',count:'2',purchasePrice:'680.00',priceBasis:'per-keg',packaging:'keg'}],hasUnallocatedDiscount:true};
  for(const selected of [{...dedicated,SYSTEM_ASSISTANT_MODEL:'deepseek-v4-pro',SYSTEM_ASSISTANT_IMAGE_MODEL:'deepseek/deepseek-flash'},{...env,TENCENT_RESEARCH_MODEL:'deepseek-v4-pro',SYSTEM_ASSISTANT_IMAGE_MODEL:'deepseek/deepseek-v4-flash-vision-exp'},{...dedicated,SYSTEM_ASSISTANT_MODEL:'deepseek-v4-pro',SYSTEM_ASSISTANT_IMAGE_MODEL:'kimi-k3.1-pro'}]){

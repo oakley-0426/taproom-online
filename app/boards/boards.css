@@ -165,3 +165,5 @@ button.board-live-next:disabled { opacity: .6; cursor: wait; }
 }
 
 .board-master-name{display:inline-flex;align-items:center;min-height:44px;color:var(--primary);text-decoration:underline;text-underline-offset:.2em;overflow-wrap:anywhere}
+
+.board-workspace-embedded{padding:0;margin:0;min-width:0}

@@ -165,12 +165,12 @@ export async function previewManualBeerImage(request:Request){
   await currentPurchaseImportActor(request,user,true);
   assertPurchaseImportActive(request);
   if(!systemAssistantMediaStatus().image)throw new PurchaseImportError('图片识别尚未启用，可继续手动填写',503);
-  const rows=await withProviderBudget(request,'employee:'+user.id,()=>recognizeBeforeDeadline(request,signal=>
+  const result=await withProviderBudget(request,'employee:'+user.id,()=>recognizeBeforeDeadline(request,signal=>
    recognizeManualBeerImage({data:input.bytes,mimeType:input.mimeType},{signal})));
   await currentPurchaseImportActor(request,user,true);
   assertPurchaseImportActive(request);
-  if(!rows.length)throw new PurchaseImportError('未读到可核对的酒款，请裁剪至清晰的酒标或订购明细后重试',422);
-  return purchaseImportResponse({rows});
+  if(!result.rows.length)throw new PurchaseImportError('未读到可核对的酒款，请裁剪至清晰的酒标或订购明细后重试',422);
+  return purchaseImportResponse(result);
  }finally{extracting=false;}
 }
 export async function uploadPurchaseImport(request:Request,dependencies:PurchaseImportDependencies={}){

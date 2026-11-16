@@ -11,25 +11,58 @@ import PurchaseCorrectionFields,{purchaseCorrectionIssue,correctionPayload,type 
 import {confirmDiscardChanges,useUnsavedChanges} from './use-unsaved-changes';
 import ArrivalField from './preorder-arrival-field';
 import PreorderBeerImage from './preorder-beer-image';
+import PreorderImagePreview from './preorder-image-preview';
+import {matchPreorderImageSupplier} from '@/lib/preorder-image-supplier';
+import {purchaseOrderReceipt,type PurchaseOrderReceipt} from '@/lib/purchase-order-receipt';
+import {expandRecognizedLines,preorderImageSourceId,restorePreorderImageGroups} from '@/lib/preorder-image-lines';
 import './lifecycle.css';
 import './preorder.css';
 import './purchase-order-create.css';
 
 type Supplier={_id:string;name:string;version:number;status:string;settlementTerms?:string};
-type Line=PurchaseMasterDraft&{id:string;liters:string;count:string;purchasePrice:string;labelPrice:string;expectedArrival:string};
-type Draft={number:string;orderDate:string;orderNote:string;commonDate:string;header:PurchaseMasterDraft;lines:Line[];correction:PurchaseCorrectionDraft};
-type Submission={key:string;json:string};
+type Line=PurchaseMasterDraft&{imageSourceId?:string;imageGroupId?:string;recognizedBeer?:{name:string;brewery:string};id:string;liters:string;count:string;purchasePrice:string;labelPrice:string;expectedArrival:string};
+type Draft={number:string;orderDate:string;orderNote:string;commonDate:string;header:PurchaseMasterDraft;lines:Line[];correction:PurchaseCorrectionDraft;imageNames?:Record<string,string>;imageSupplierNames?:Record<string,string>;supplierSelection?:'image'|'manual';afterSave?:SaveIntent};
+type SaveIntent='prepare'|'payment';
+type Submission={key:string;json:string;intent?:SaveIntent};
+type PaymentContinuation={order:SavedPurchaseOrder;revision:number};
+function readPaymentContinuation(value:unknown):PaymentContinuation|null{
+ try{const data=value as PaymentContinuation;if(typeof data?.order?.orderNumber!=='string'||!data.order.orderNumber.trim())return null;const receipt=purchaseOrderReceipt({result:data.order,revision:data.revision},data.order.purchaseIds.length);return {order:{...receipt,orderNumber:data.order.orderNumber},revision:receipt.revision};}catch{return null;}
+}
+const paymentHref=(orderId:string)=>'/orders?bookingOrder='+encodeURIComponent(orderId)+'&paymentApproval=1#booking-original';
 const makeLine=():Line=>({id:crypto.randomUUID(),beerId:'',supplierId:'',liters:'',count:'1',purchasePrice:'',labelPrice:'',expectedArrival:''});
 const makeDraft=():Draft=>({number:'',orderDate:dayOf(new Date().toISOString()),orderNote:'',commonDate:'',header:{beerId:'',supplierId:''},lines:[makeLine()],correction:{}});
 const validPrice=(value:string)=>/^\d{1,8}(?:\.\d{1,2})?$/.test(value)&&Number(value)>0;
 const lineTotal=(row:Line)=>Math.round(Number(row.labelPrice)*100)*Number(row.count)/100;
-type Props={state:Store;revision:number;me:{id?:string;permissions:Permission[]};onSaved:()=>void;disabled?:boolean;onActiveChange?:(active:boolean)=>void};
-export default function PurchaseOrderCreate({state,revision,me,onSaved,disabled=false,onActiveChange}:Props){
+export type SavedPurchaseOrder={orderId:string;orderNumber:string;purchaseIds:string[]};
+type Props={state:Store;revision:number;me:{id?:string;permissions:Permission[]};onSaved:(result:SavedPurchaseOrder)=>void;onCreated?:(receipt:PurchaseOrderReceipt)=>void;draftScope?:'preparation';disabled?:boolean;onActiveChange?:(active:boolean)=>void};
+export default function PurchaseOrderCreate({state,revision,me,onSaved,onCreated,draftScope,disabled=false,onActiveChange}:Props){
  const [draft,setDraft]=useState<Draft|null>(null),[review,setReview]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[unknown,setUnknown]=useState(false);
  const [suppliers,setSuppliers]=useState<Supplier[]>([]),[read,setRead]=useState(0),[loading,setLoading]=useState(false),[readError,setReadError]=useState('');
+ const [recognizing,setRecognizing]=useState<string[]>([]);
+ const [imageFiles,setImageFiles]=useState<Record<string,File>>({});
+ const [paymentSaved,setPaymentSaved]=useState<PaymentContinuation|null>(null),[paymentError,setPaymentError]=useState(''),[autoPayment,setAutoPayment]=useState(false);
+ const mounted=useRef(true);useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
+ const draftRef=useRef<Draft|null>(null),restored=useRef(false);
+ function updateDraft(update:Draft|null|((old:Draft|null)=>Draft|null)){
+   const next=typeof update==='function'?update(draftRef.current):update;
+   draftRef.current=next;setDraft(next);
+ }
+
  const frozen=useRef<Submission|null>(null),sending=useRef(false),panel=useRef<HTMLElement|null>(null);
- const storageKey='taproom.preorder.draft.1.'+JSON.stringify([me.id||'',me.permissions.slice().sort()]);
+ const storageKey='taproom.preorder.draft.1.'+(draftScope?draftScope+'.':'')+JSON.stringify([me.id||'',me.permissions.slice().sort()]);
+ const paymentKey=storageKey+'.payment';
+ const canStartPayment=can(me,'purchase.pay')&&can(me,'supplier.view');
  const open=!!draft,locked=disabled||busy||unknown||review;
+ useEffect(()=>{try{setPaymentSaved(readPaymentContinuation(JSON.parse(sessionStorage.getItem(paymentKey)||'null')));}catch{setPaymentSaved(null);}setPaymentError('');setAutoPayment(false);},[paymentKey]);
+ useEffect(()=>{
+  if(!autoPayment||open||busy||!paymentSaved)return;
+  setAutoPayment(false);
+  if(!canStartPayment){setPaymentError('订购单已保存，当前账号未获付款审批权限。');return;}
+  try{
+   if(!window.dispatchEvent(new Event('taproom:navigate',{cancelable:true}))){setPaymentError('订购单已保存，请先完成当前页面其他编辑，再继续付款审批。');return;}
+   window.location.assign(paymentHref(paymentSaved.order.orderId));
+  }catch{setPaymentError('订购单已保存，暂未打开付款审批，请使用下方入口继续。');}
+ },[autoPayment,open,busy,paymentSaved,canStartPayment]);
  const active=useRef(onActiveChange);active.current=onActiveChange;
  useEffect(()=>{active.current?.(open);return()=>{if(open)active.current?.(false);};},[open]);
  useEffect(()=>{if(open){panel.current?.scrollIntoView({block:'start'});panel.current?.focus({preventScroll:true});}},[open,review]);
@@ -56,13 +89,73 @@ export default function PurchaseOrderCreate({state,revision,me,onSaved,disabled=
  function persist(value:Draft,submission:Submission|null){try{sessionStorage.setItem(storageKey,JSON.stringify({draft:value,submission}));}catch{/* Private browsing may disable session storage. */}}
  useEffect(()=>{if(draft)persist(draft,frozen.current);},[draft,unknown,storageKey]);
  useUnsavedChanges(open,busy||unknown,'订购单草稿');
- function begin(){if(disabled)return;let next=makeDraft(),submission=null;
+ function begin(){if(disabled)return;let next=makeDraft(),submission:Submission|null=null;
    try{const stored=JSON.parse(sessionStorage.getItem(storageKey)||'null');if(stored?.draft?.lines?.length&&stored.draft.header){next=stored.draft;submission=stored.submission;}}catch{}
-   frozen.current=submission;setUnknown(!!submission);setReview(!!submission);setDraft(next);setError('');
+   next={...next,lines:restorePreorderImageGroups(next.lines),afterSave:submission?.intent||next.afterSave||'prepare'};
+   setPaymentSaved(null);setPaymentError('');setAutoPayment(false);try{sessionStorage.removeItem(paymentKey);}catch{}
+   if((next.header.supplierId||next.header.newSupplier)&&!next.supplierSelection)next.supplierSelection='manual';
+   frozen.current=submission;setUnknown(!!submission);setReview(!!submission);updateDraft(next);setError('');
  }
- function close(){try{sessionStorage.removeItem(storageKey);}catch{}frozen.current=null;setUnknown(false);setDraft(null);setReview(false);setError('');}
- function patch(value:Partial<Draft>){setDraft(old=>old&&({...old,...value}));setReview(false);setError('');}
- function patchLine(id:string,value:Partial<Line>){if(draft)patch({lines:draft.lines.map(row=>row.id===id?{...row,...value}:row)});}
+ useEffect(()=>{
+  if(draftScope!=='preparation'||disabled||restored.current)return;
+  restored.current=true;
+  try{const stored=JSON.parse(sessionStorage.getItem(storageKey)||'null');if(stored?.draft?.lines?.length&&stored.draft.header)begin();}catch{}
+ },[draftScope,storageKey,disabled]);
+ function close(){try{sessionStorage.removeItem(storageKey);} catch{}frozen.current=null;setUnknown(false);setImageFiles({});updateDraft(null);setReview(false);setError('');}
+ function patch(value:Partial<Draft>){updateDraft(old=>old&&({...old,...value}));setReview(false);setError('');}
+ function patchLine(id:string,value:Partial<Line>){updateDraft(old=>old&&({...old,lines:old.lines.map(row=>row.id===id?{...row,...value,imageSourceId:undefined}:row)}));setReview(false);setError('');}
+ function applyImage(id:string,patches:Partial<Line>[],supplierName:string){
+   const current=draftRef.current;
+   if(!current)throw Error('订购单已关闭，请重新打开后识别。');
+   const lines=expandRecognizedLines(current.lines,id,patches,()=>({...makeLine(),count:''}));
+   updateDraft({...current,lines,imageSupplierNames:{...current.imageSupplierNames,[id]:supplierName}});setReview(false);setError('');
+ }
+ function imageFile(id:string,file:File|null){
+   if(!draftRef.current?.lines.some(row=>row.id===id))return;
+   setImageFiles(old=>{const next={...old};if(file)next[id]=file;else delete next[id];return next;});
+   updateDraft(old=>{if(!old)return old;const imageNames={...old.imageNames},imageSupplierNames={...old.imageSupplierNames};if(file)imageNames[id]=file.name;else delete imageNames[id];delete imageSupplierNames[id];return {...old,imageNames,imageSupplierNames};});
+ }
+ const imageSourceIds=Array.from(new Set(draft?.lines.map(preorderImageSourceId)||[]));
+ const recognizedSuppliers=imageSourceIds.flatMap(id=>draft?.imageSupplierNames?.[id]?[matchPreorderImageSupplier(draft.imageSupplierNames[id],suppliers)]:[]);
+ const supplierIds=new Set(recognizedSuppliers.flatMap(item=>item.kind==='matched'?[item.supplierId]:[]));
+ const matchedSupplier=recognizedSuppliers.length&&recognizedSuppliers.every(item=>item.kind==='matched')&&supplierIds.size===1?recognizedSuppliers[0].supplierId:undefined;
+ const supplierNames=Array.from(new Set(recognizedSuppliers.map(item=>item.name))).join('、');
+ const hasImageRecognition=imageSourceIds.some(id=>Object.hasOwn(draft?.imageSupplierNames||{},id));
+ let supplierNotice='';
+ if(hasImageRecognition){
+   if(!supplierNames)supplierNotice='图片中未识别到明确供应商，请选择本次供货方。';
+   else if(loading||readError)supplierNotice='图片识别供应商：'+supplierNames+'。供应商列表读取完成后会自动核对。';
+   else if(matchedSupplier){
+     if(draft?.header.supplierId===matchedSupplier)supplierNotice='已带入图片中的供应商：'+supplierNames+'，请核对。';
+     else if(draft?.supplierSelection==='manual'||draft?.header.newSupplier)supplierNotice='图片识别供应商：'+supplierNames+'。已保留您选择或新增的供应商，请核对。';
+   }else if(supplierNames&&recognizedSuppliers.some(item=>item.kind==='ambiguous'))supplierNotice='图片中的供应商“'+supplierNames+'”对应多条主档，请手动核对选择。';
+   else if(recognizedSuppliers.length>1)supplierNotice='多张图片的供应商无法对应同一家，请核对供货方；不同供应商请分单。';
+   else supplierNotice='图片识别供应商：'+supplierNames+'。未找到唯一在用供应商，请选择已有资料'+(can(me,'supplier.edit')?'或明确新增。':'。');
+ }
+ useEffect(()=>{
+   if(!draft||locked||loading||readError||draft.supplierSelection==='manual'||draft.header.newSupplier)return;
+   if(matchedSupplier&&draft.header.supplierId!==matchedSupplier){
+     updateDraft(old=>old&&old.supplierSelection!=='manual'&&!old.header.newSupplier?{...old,header:{...old.header,supplierId:matchedSupplier},supplierSelection:'image'}:old);
+   }else if(!matchedSupplier&&draft.supplierSelection==='image'&&draft.header.supplierId){
+     updateDraft(old=>old&&old.supplierSelection==='image'?{...old,header:{...old.header,supplierId:''}}:old);
+   }
+ },[draft,locked,loading,readError,hasImageRecognition,matchedSupplier]);
+ useEffect(()=>{
+   const ids=new Set(draft?.lines.map(preorderImageSourceId)||[]);
+   setImageFiles(old=>Object.keys(old).some(id=>!ids.has(id))?Object.fromEntries(Object.entries(old).filter(([id])=>ids.has(id))):old);
+ },[draft?.lines]);
+ function restoreImage(sourceId:string,file:File){
+   if(!draftRef.current?.lines.some(row=>preorderImageSourceId(row)===sourceId))return;
+   setImageFiles(old=>({...old,[sourceId]:file}));
+   updateDraft(old=>old&&({...old,imageNames:{...old.imageNames,[sourceId]:file.name}}));
+ }
+ function sharedImageHint(row:Line){
+   const sourceId=preorderImageSourceId(row);
+   const sourceIndex=draft?.lines.findIndex(item=>item.id===sourceId)??-1;
+   if(!draft?.imageNames?.[sourceId])return '共用本组图片识别结果，请分别核对本款信息。';
+   return sourceIndex>=0?`与明细 ${sourceIndex+1} 共用上传原图与识别结果，请分别核对本款信息。`:'共用本组上传原图与识别结果，原图仍保留在上方。';
+ }
+ function imageBusy(id:string,busy:boolean){if(busy)updateDraft(old=>old&&({...old,lines:old.lines.map(row=>row.id===id&&row.imageSourceId?{...row,imageSourceId:undefined}:row)}));setRecognizing(old=>busy?(old.includes(id)?old:[...old,id]):old.includes(id)?old.filter(item=>item!==id):old);}
  function payload(value:Draft){
    const {header,orderDate,orderNote,commonDate,correction}=value;
    const supplier=header.newSupplier?{_id:'',version:0,settlementTerms:''}:suppliers.find(item=>item._id===header.supplierId);
@@ -77,29 +170,56 @@ export default function PurchaseOrderCreate({state,revision,me,onSaved,disabled=
      return {beerId:row.beerId,supplierId:supplier._id,supplierVersion:supplier.version,...(row.newBeer?{newBeer:row.newBeer}:{}),...(header.newSupplier?{newSupplier:header.newSupplier}:{}),liters:+row.liters,count:+row.count,labelPrice:row.labelPrice,purchasePrice:row.purchasePrice,expectedArrival,logistics:'reserved',settlementTerms:supplier.settlementTerms||'',produced:'',expires:'',arrived:'',batch:'',notes:'',futures:false};
     })};
  }
- async function save(){if(!draft||disabled||sending.current||(!frozen.current&&(loading||readError)))return;sending.current=true;
-  try{setError('');if(!frozen.current){const body=payload(draft);if(!review){setReview(true);return;}frozen.current={key:crypto.randomUUID(),json:JSON.stringify(body)};persist(draft,frozen.current);}
+ async function save(intent:SaveIntent=canStartPayment&&draft?.afterSave==='payment'?'payment':'prepare'){if(!draft||disabled||sending.current||recognizing.length>0||(!frozen.current&&(loading||readError)))return;sending.current=true;
+  try{setError('');if(!frozen.current){
+    if(intent==='payment'&&!canStartPayment)throw Error('当前账号未获付款审批权限。');
+    const body=payload(draft);
+    if(!review||(draft.afterSave||'prepare')!==intent){updateDraft({...draft,afterSave:intent});setReview(true);return;}
+    frozen.current={key:crypto.randomUUID(),json:JSON.stringify(body),intent};persist(draft,frozen.current);
+   }
    setBusy(true);const res=await fetch('/api/procurement/orders',{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':frozen.current.key},body:frozen.current.json});const data=await res.json();
    if(!res.ok){if(!unknown&&!data.committed&&!data.outcomeUnknown&&res.status<500){frozen.current=null;persist(draft,null);setReview(false);if(res.status===409){setRead(v=>v+1);window.dispatchEvent(new Event('taproom:refresh'));}}throw Error(data.message||'未取得保存回执');}
-   close();onSaved();window.dispatchEvent(new Event('taproom:refresh'));
+   if(!mounted.current)return;
+   const saved=data.result;
+   if(!saved||typeof saved.orderId!=='string'||!saved.orderId||typeof saved.orderNumber!=='string'||!Array.isArray(saved.purchaseIds)||!saved.purchaseIds.length)throw Error('订单保存回执不完整，请重试并核对原提交。');
+   if(frozen.current.intent==='payment'){
+    const receipt=purchaseOrderReceipt(data,JSON.parse(frozen.current.json).lines.length);
+    const continuation:PaymentContinuation={order:{orderId:receipt.orderId,orderNumber:saved.orderNumber,purchaseIds:receipt.purchaseIds},revision:receipt.revision};
+    // Preserve a confirmed continuation before clearing the draft; navigation is a separate operation.
+    try{sessionStorage.setItem(paymentKey,JSON.stringify(continuation));}catch{}
+    setPaymentSaved(continuation);setPaymentError('');close();setAutoPayment(true);
+    try{onSaved(continuation.order);window.dispatchEvent(new Event('taproom:refresh'));}catch{setPaymentError('订购单已保存，列表暂未刷新，可继续进入本单付款审批。');}
+   }else{
+    if(onCreated)onCreated(purchaseOrderReceipt(data,JSON.parse(frozen.current.json).lines.length));
+    close();onSaved(saved);window.dispatchEvent(new Event('taproom:refresh'));
+   }
   }catch(e){setUnknown(!!frozen.current);setError((e as Error).message);}finally{sending.current=false;setBusy(false);}
  }
- if(!draft)return <Button id="preorder-create" disabled={disabled} onClick={begin}><Plus size={15}/>新建订购单</Button>;
+ const supplierBeers=draft?Array.from(new Map(draft.lines.flatMap(row=>{
+   const beer=state.beers.find(item=>item.id===row.beerId);
+   const name=row.newBeer?.name.trim()||beer?.name;
+   if(!name)return [];
+   const key=row.newBeer?'new:'+JSON.stringify([name,row.newBeer.brewery.trim()]):row.beerId;
+   return [[key,{name,isNew:!!row.newBeer}] as const];
+ })).values()):[];
+ if(!draft)return <>{paymentSaved&&<section className="preorder-payment-next" aria-label="订购单已保存，可继续付款"><div><h3>订购单已保存</h3><p><strong>{paymentSaved.order.orderNumber}</strong> · 共 {paymentSaved.order.purchaseIds.length} 条酒款明细</p><p>本单已创建，请继续核对付款资料并提交审批。</p></div>{paymentError&&<p role="alert">{paymentError}</p>}{canStartPayment?<a className="preorder-payment-link" href={paymentHref(paymentSaved.order.orderId)}>继续发起付款审批</a>:<p role="status">当前账号未获付款审批权限，请由有权限的人员继续处理。</p>}</section>}<Button id="preorder-create" disabled={disabled} onClick={begin}><Plus size={15}/>新建订购单</Button></>;
  return <section className="lifecycle-order-builder preorder-form" aria-label="多酒款订购单" ref={panel} tabIndex={-1}>
    <h3>{review?'核对整张订购单':'新建订购单'}</h3>{error&&<p role="alert" className="error-box">{error}{unknown&&' · 请重试并核对原提交。'}</p>}
+   <PreorderImagePreview sources={imageSourceIds.flatMap(id=>draft.imageNames?.[id]?[{id,name:draft.imageNames[id],file:imageFiles[id]||null,lines:draft.lines.flatMap((row,index)=>preorderImageSourceId(row)===id?[index+1]:[])}]:[])} onRestore={restoreImage}/>
+   {supplierNotice&&<p className="preorder-supplier-recognition" role="status">{supplierNotice}</p>}
    {loading&&<p role="status">正在读取供应商…</p>}{readError&&<div role="alert">{readError} <Button variant="outline" onClick={()=>setRead(n=>n+1)}>重新读取供应商</Button></div>}
    <fieldset disabled={locked}><div className="preorder-header-fields">
-     <PurchaseMasterFields fields="supplier" value={draft.header} beers={state.beers} suppliers={suppliers} canCreateBeer={false} canCreateSupplier={can(me,'supplier.edit')} disabled={locked} onChange={value=>patch({header:{...draft.header,...value}})}/>
+     <PurchaseMasterFields fields="supplier" supplierPreview={supplierBeers.length>0?<div className="preorder-supplier-beers"><strong>本单供应酒款 · {supplierBeers.length} 款</strong><p>{draft.header.supplierId||draft.header.newSupplier?'确认保存后，以下酒款自动加入所选供应商的「供应酒款」。':'请先选择供应商，保存订购单时将自动关联以下酒款。'}</p><ul>{supplierBeers.map((beer,index)=><li key={index}>{beer.isNew&&<span className="preorder-supplier-beer-badge">新增</span>}<span>{beer.name}</span></li>)}</ul></div>:undefined} value={draft.header} beers={state.beers} suppliers={suppliers} canCreateBeer={false} canCreateSupplier={can(me,'supplier.edit')} disabled={locked} onChange={value=>patch({header:{...draft.header,...value},supplierSelection:'manual'})}/>
      <label className="preorder-order-date">订购日期<Input type="date" value={draft.orderDate} onChange={e=>patch({orderDate:e.target.value})}/></label>
      <label className="preorder-number">单号（选填）<Input aria-label="订购单号 / 内部识别名" placeholder="留空由系统编号" maxLength={120} value={draft.number} onChange={e=>patch({number:e.target.value})}/></label>
      <ArrivalField label="共同预计到货时间" value={draft.commonDate} onChange={commonDate=>patch({commonDate})} disabled={locked}/>
      <label className="preorder-note">备注<Input maxLength={500} value={draft.orderNote} onChange={e=>patch({orderNote:e.target.value})}/></label>
    </div>
    <div className="lifecycle-builder-lines">{draft.lines.map((row,index)=><article key={row.id}><header><b>明细 {index+1}</b><Button type="button" variant="ghost" aria-label={'移除明细 '+(index+1)} disabled={locked||draft.lines.length===1} onClick={()=>patch({lines:draft.lines.filter(r=>r.id!==row.id)})}><Trash2 size={15}/></Button></header>
-     {!locked&&<PreorderBeerImage beers={state.beers} canCreate={can(me,'beer.edit')} canRecognize={can(me,'model.call')} onApply={value=>patchLine(row.id,value)}/>}
+     {preorderImageSourceId(row)!==row.id?<p className="preorder-shared-image">{sharedImageHint(row)}</p>:!locked&&<PreorderBeerImage beers={state.beers} canCreate={can(me,'beer.edit')} canRecognize={can(me,'model.call')} file={imageFiles[row.id]||null} onFileChange={file=>imageFile(row.id,file)} onApply={(values,supplierName)=>applyImage(row.id,values,supplierName)} onBusyChange={busy=>imageBusy(row.id,busy)}/>}
      <div className="preorder-line-fields">
-     <PurchaseMasterFields fields="beer" value={row} beers={state.beers} suppliers={suppliers} canCreateBeer={can(me,'beer.edit')} canCreateSupplier={false} labelPrefix={'明细 '+(index+1)+' '} disabled={locked} onChange={value=>patchLine(row.id,value)}/>
-     {([['liters','每桶容量（L）','容量'],['count','订购桶数','桶数'],['labelPrice','标签单价（元/桶）','标签价'],['purchasePrice','折后采购单价（元/桶，选填）','进货价']] as const).map(([key,label,short])=><label key={key}>{label}<Input type="number" min={key==='count'?1:0} step={key==='count'?1:'any'} aria-label={'明细 '+(index+1)+' '+short} value={row[key]} onChange={e=>patchLine(row.id,{[key]:e.target.value})}/></label>)}
+     <PurchaseMasterFields fields="beer" value={row} beers={state.beers} suppliers={suppliers} canCreateBeer={can(me,'beer.edit')} canCreateSupplier={false} beerHint={row.recognizedBeer?<span>识别酒款：<strong>{[row.recognizedBeer.brewery,row.recognizedBeer.name].filter(Boolean).join(' · ')}</strong>。请在此选择已有酒款{can(me,'beer.edit')?'或新增酒款':''}。</span>:undefined} createBeerDraft={row.recognizedBeer} labelPrefix={'明细 '+(index+1)+' '} disabled={locked||recognizing.includes(row.id)} onChange={value=>patchLine(row.id,{...value,recognizedBeer:undefined})}/>
+     {([['liters','每桶容量（L）','容量'],['count','订购桶数','桶数'],['labelPrice','标签单价（元/桶）','标签价'],['purchasePrice','折后采购单价（元/桶，选填）','进货价']] as const).map(([key,label,short])=><label key={key}>{label}<Input disabled={recognizing.includes(row.id)} type="number" min={key==='count'?1:0} step={key==='count'?1:'any'} aria-label={'明细 '+(index+1)+' '+short} value={row[key]} onChange={e=>patchLine(row.id,{[key]:e.target.value})}/></label>)}
      </div>
      <div className="preorder-line-foot"><div className="preorder-line-arrival">
      <ArrivalField label={'明细 '+(index+1)+' 预计到货时间'} value={row.expectedArrival} onChange={expectedArrival=>patchLine(row.id,{expectedArrival})} disabled={locked}/>
@@ -109,7 +229,10 @@ export default function PurchaseOrderCreate({state,revision,me,onSaved,disabled=
      <PurchaseCorrectionFields state={state} value={draft.correction} allowed={can(me,'history.write')} disabled={locked} onChange={correction=>patch({correction})}/>
    </fieldset>
    {review&&<p className="info-box">共 {draft.lines.length} 款，{draft.lines.reduce((n,row)=>n+Number(row.count),0)} 桶 · 标签价预估 ¥{draft.lines.reduce((n,row)=>n+lineTotal(row),0).toFixed(2)}</p>}
-   <div className="lifecycle-actions"><Button disabled={disabled||busy||!unknown&&(loading||!!readError)} onClick={()=>void save()}>{busy?'保存中…':unknown?'重试并核对原提交':review?'确认保存整张订购单':'逐款核对后继续'}</Button>
+   {review&&canStartPayment&&draft.afterSave==='payment'&&<p className="info-box">确认保存订购单后，将打开本单付款审批，继续核对付款资料并提交审批。</p>}
+   <div className="lifecycle-actions"><Button disabled={disabled||busy||recognizing.length>0||!unknown&&(loading||!!readError)} onClick={()=>void save()}>{busy?'保存中…':unknown?'重试并核对原提交':review?(canStartPayment&&draft.afterSave==='payment'?'确认保存并发起付款审批':'确认保存整张订购单'):'逐款核对后继续'}</Button>
+   {!unknown&&canStartPayment&&(!review||draft.afterSave!=='payment')&&<Button variant="outline" disabled={disabled||busy||recognizing.length>0||loading||!!readError} onClick={()=>void save('payment')}>保存并发起付款审批</Button>}
+   {review&&!unknown&&draft.afterSave==='payment'&&<Button variant="outline" disabled={busy||disabled} onClick={()=>void save('prepare')}>仅保存订购单</Button>}
    {review&&!unknown&&<Button variant="outline" disabled={busy} onClick={()=>setReview(false)}>返回修改</Button>}
    {!unknown&&<Button variant="ghost" disabled={busy} onClick={()=>{if(confirmDiscardChanges('订购单草稿'))close();}}>取消</Button>}</div>
  </section>;

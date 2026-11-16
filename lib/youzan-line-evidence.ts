@@ -81,10 +81,10 @@ async function evidenceRows(db:Db,day:string,session?:ClientSession){
       const needsPoured=['TRADE_CLOSED','TRADE_CLOSE'].includes(order.status)||
         (order.refundState!==null&&order.refundState!==0&&!complete)||
         refunds.some(r=>r.status==='SUCCESS'&&(!r.complete||r.lines.some(l=>l.oid===item.oid)));
-      if(!needsTime&&!needsPoured&&!record)continue;
+      if(!needsPoured&&!record)continue;
       const fingerprints=lineEvidenceFingerprint(order,item,refunds,refundCoverage);
       const existing=currentLineEvidence(record,order,item,refunds,refundCoverage);
-      const view={key,orderId:order.tid,lineId:item.oid,title:item.title,sku:item.skuName??'',quantity:item.quantity,
+      const view={key,createdAt:order.createdAt??null,paidAt:order.paidAt,orderId:order.tid,lineId:item.oid,title:item.title,sku:item.skuName??'',quantity:item.quantity,
         version:record?.version??0,fingerprint:fingerprints.combined,needsTime,needsPoured,existing,
         stale:!!(record?.time&&record.time.fingerprint!==fingerprints.time||record?.pour&&record.pour.fingerprint!==fingerprints.pour)};
       result.push({record,fingerprints,order,item,view,window});

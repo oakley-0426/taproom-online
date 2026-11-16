@@ -3,11 +3,11 @@ import {allPermissions, readonlyGrantablePermissions, roleAllowsPermission, can,
 /** One place for the complete permission sheet, independent of the selected role. */
 const groupDefinitions = [
   {id:'inventory', name:'实物库存', prefixes:['inventory.']},
-  {id:'tap', name:'上下枪', prefixes:['tap.']},
+  {id:'tap', name:'上下枪', prefixes:['tap.','board.']},
   {id:'exception', name:'异常处理', prefixes:['exception.']},
   {id:'count', name:'盘点', prefixes:['count.']},
   {id:'day', name:'营业日与日报', prefixes:['day.','report.','history.']},
-  {id:'beer', name:'酒款与图片', prefixes:['beer.']},
+  {id:'beer', name:'酒款与图片', prefixes:['beer.','prep.']},
   {id:'supplier', name:'供应商', prefixes:['supplier.']},
   {id:'purchase', name:'采购与收货', prefixes:['purchase.']},
   {id:'catalog', name:'资料与模型', prefixes:['catalog.','files.','search.','model.']},

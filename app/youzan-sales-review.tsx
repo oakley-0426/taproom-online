@@ -12,7 +12,7 @@ import YouzanLineEvidence from './youzan-line-evidence';
 export type ReviewTarget = {beerId: string | null; beerName: string | null};
 type Section = 'issues' | 'product' | 'evidence';
 type Location = {section: Section; issue?: SalesIssue};
-const sections = {issues: '待核对明细', product: '商品与杯型', evidence: '点酒与出杯'} as const;
+const sections = {issues: '待核对明细', product: '商品与杯型', evidence: '出杯核对'} as const;
 
 function sourceHint(reason: string) {
   if (/退款|金额/.test(reason)) return '核对有赞原单和退款单，随后同步该日订单。';

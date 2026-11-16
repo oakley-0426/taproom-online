@@ -1,0 +1,30 @@
+/* Orders use the existing version disclosure for the single project clock. */
+body:has(.system-sidebar-orders) { padding-top:0; }
+body .shell .system-sidebar.system-sidebar-orders { top:0; max-height:100dvh; }
+body .system-sidebar-orders .wordmark { padding-block:12px 10px; }
+body .system-sidebar-orders .wordmark > .brand-logo { width:min(100%,144px); margin-inline:auto; }
+body .system-sidebar-orders .wordmark > span { margin-top:6px; }
+body .system-sidebar-orders .build-identity.env-label { margin-block:10px 14px; padding-block:9px; }
+body .system-sidebar-orders #orders-development-journey { width:100%; }
+body .system-sidebar-orders .build-identity .development-journey-embedded {
+  position:static; inset:auto; height:auto; min-height:0; z-index:auto;
+  display:flex; align-items:flex-start; justify-content:flex-start; gap:6px;
+  margin-top:10px; padding:10px 0 0; background:none;
+  border:0; border-top:1px solid #ffffff24;
+  color:var(--nm-sidebar-ink,#dbe1d4); font-size:12px; line-height:1.6; letter-spacing:0;
+}
+body .system-sidebar-orders .build-identity .development-journey-embedded > span {
+  white-space:normal; color:inherit; overflow-wrap:anywhere;
+}
+body .system-sidebar-orders .development-journey-embedded > svg { flex:none; margin-top:3px; }
+@media (min-width:701px) {
+  body .shell .system-sidebar.system-sidebar-orders { inset:0 auto 0 0; height:100dvh; }
+}
+@media (max-width:700px) {
+  body .shell .system-sidebar.system-sidebar-orders { top:auto; max-height:none; }
+  body .system-sidebar-orders .wordmark { padding:5px 6px; }
+  body .system-sidebar-orders .build-identity.env-label { margin:0 3px 7px; padding:0; }
+}
+@media print {
+  body .system-sidebar-orders .build-identity .development-journey-embedded { display:none; }
+}

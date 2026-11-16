@@ -72,6 +72,12 @@ export async function feishuAccessToken(config:FeishuAppCredentials,fetcher:type
  try{return await entry.pending;}catch(error){tokenCache.delete(key);throw error;}finally{entry.pending=undefined;}
 }
 
+/** Explicit recheck after an administrator publishes new application permissions. */
+export function invalidateFeishuAccessToken(config:Pick<FeishuApprovalConfig,'appId'|'appSecret'|'tenantKey'>) {
+ const key=cacheKey(config);
+ if(!tokenCache.get(key)?.pending)tokenCache.delete(key);
+}
+
 export function feishuPaymentScopes(config:FeishuApprovalConfig) {
  const scope=tokenCache.get(cacheKey(config))?.scope;
  const permits=(keys:string[])=>scope===undefined?null:keys.some(key=>scope.split(/\s+/).includes(key));

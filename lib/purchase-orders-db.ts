@@ -31,7 +31,9 @@ export async function readPurchaseOrders(user:AuthorizedActor){
     quantity:'$seasonalReservation.quantity',sourceHash:'$seasonalReservation.sourceHash',sourceRow:'$seasonalReservation.row',
     arrivalNote:'$seasonalReservation.arrivalNote',arrivalRange:'$seasonalReservation.arrivalRange',orderNote:'$seasonalReservation.orderNote',expectedArrival:'$seasonalReservation.expectedArrival'}}
   ],{session}).toArray();
-  const sourceKeys=new Set(state.purchases.filter(p=>p.booking?.sourceHash&&p.booking.sourceRow).map(p=>p.booking!.sourceHash+':'+p.booking!.sourceRow));
+  const archived=await db.collection('purchase_order_trash').find({status:'deleted'},{session,projection:{'purchases.booking.sourceHash':1,'purchases.booking.sourceRow':1}}).toArray();
+  const knownPurchases=[...state.purchases,...archived.flatMap(item=>item.purchases||[])];
+  const sourceKeys=new Set(knownPurchases.filter(p=>p.booking?.sourceHash&&p.booking.sourceRow).map(p=>p.booking!.sourceHash+':'+p.booking!.sourceRow));
   const pendingReservations:PendingReservation[]=[];
   const text=(value:unknown)=>typeof value==='string'?value:'';
   for(const item of reserved){

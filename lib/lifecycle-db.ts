@@ -3,8 +3,11 @@ import {createHash,randomUUID} from 'node:crypto';
 import {GridFSBucket,type Db,type ClientSession} from 'mongodb';
 import {getClient,getDb} from '../scripts/mongo.mjs';
 import {readStoreWithRelated} from '../db/store';
-import {authorizeOrderCommit,requireOrderPermissions,audit,requirePermissions,type AuthorizedActor} from './authorization';
+import {authorizeCommit,authorizeOrderCommit,requireOrderPermissions,audit,requirePermissions,type AuthorizedActor} from './authorization';
+import {confirmMenuPreparation} from './table-order-catalog';
+import {isDeveloper} from './permissions';
 import type {Permission} from './permissions';
+import {scopedPreparationBeer,scopedPreparationBeerDraft,scopedPreparationInput,scopedPreparationPlan,scopedPreparationPosterRefs} from './scoped-order-preparation';
 import type {Beer} from './domain';
 import {beerAbvIssue} from './beer-information';
 import type {Purchase} from './procurement';
@@ -49,6 +52,40 @@ export async function readLifecycle(user:AuthorizedActor,query:{planId?:string;p
  return {...snapshot.related,revision:snapshot.revision,ruleSet:pricingConfiguration()};
 }
 
+const scopedOrderQuery = {beerId:{$type:'string',$ne:''}} as const;
+export async function readScopedPreparation(user:AuthorizedActor,query:{planId?:string;purchaseId?:string;beerId?:string}={}){
+ requirePermissions(user,['prep.order']);
+ const snapshot=await readStoreWithRelated(user.id,async(db,session,{state})=>{
+  const beers=new Map(state.beers.map(beer=>[beer.id,beer]));
+  const eligible=state.purchases.filter(p=>p.beerId&&beers.has(p.beerId)&&(!query.purchaseId||p.id===query.purchaseId)&&(!query.beerId||p.beerId===query.beerId)&&(!query.planId||lifecyclePlanId(p.id,p.beerId)===query.planId));
+  const cups=(await db.collection('catalog_cups').find({},{session,projection:{id:1,name:1}}).sort({name:1}).toArray()).map(c=>({id:String(c.id||c._id),name:String(c.name)}));
+  const suppliers=eligible.length?await db.collection('suppliers').find({},{session,projection:{_id:1,version:1,purchaseLinkRevisions:1}}).toArray():[];
+  const supplierVersions=new Map(suppliers.map(s=>[String(s._id),lifecycleSupplierVersion(s)]));
+  const ids=eligible.map(p=>lifecyclePlanId(p.id,p.beerId));
+  const records=ids.length?await db.collection('lifecycle_plans').find({id:{$in:ids}},{session}).toArray():[];
+  const plansById=new Map(records.map(item=>[item.id,planDocument(item)]));
+  const archives=ids.length?await db.collection('lifecycle_versions').find({planId:{$in:ids},action:'archive-poster'},{session,projection:{planId:1,'plan.poster':1}}).sort({version:-1}).toArray():[];
+  const historyByPlan=new Map<string,LifecyclePoster[]>();
+  for(const item of archives){const poster=item.plan?.poster as LifecyclePoster|undefined;if(poster){const list=historyByPlan.get(item.planId)||[];list.push(poster);historyByPlan.set(item.planId,list);}}
+  const orders=eligible.map(p=>{
+   const current=beers.get(p.beerId)!,beer=scopedPreparationBeer(current),supplierVersion=supplierVersions.get(p.supplierId)??-1,existing=plansById.get(lifecyclePlanId(p.id,p.beerId));
+   const plan=existing&&existing.purchaseId===p.id&&existing.beerId===p.beerId?scopedPreparationPlan({...existing,validity:lifecycleValidity(existing,p,current,cups,supplierVersion),posterArchives:historyByPlan.get(existing.id)||[]}):null;
+   return {purchaseId:p.id,beerId:p.beerId,beerName:beer.name,liters:p.liters,beerVersion:lifecycleBeerVersion(current),purchaseVersion:lifecyclePurchaseVersion(p),supplierVersion,beer:{...beer,englishName:beer.catalog?.['5']||''},plan};
+  });
+  return {cups,orders,plans:orders.flatMap(order=>order.plan?[order.plan]:[])};
+ });
+ return {...snapshot.related,revision:snapshot.revision,userId:user.id};
+}
+
+/** Archived downloads inherit the currently associated order, not a global files grant. */
+export async function scopedLifecycleAssetAllowed(db:Db,archive:any,planId:string){
+ const purchaseId=archive?.plan?.purchaseId,beerId=archive?.plan?.beerId;
+ if(!purchaseId||!beerId||lifecyclePlanId(purchaseId,beerId)!==planId)return false;
+ const purchase=await db.collection('purchases').findOne({_id:purchaseId,...scopedOrderQuery},{projection:{beerId:1}});
+ if(!purchase||purchase.beerId!==beerId)return false;
+ return !!await db.collection('beers').findOne({_id:beerId},{projection:{_id:1}});
+}
+
 export type StagedLifecycleAsset={document:any;asset:LifecycleAsset;retainForUnknown?:boolean};
 export async function stageLifecycleAsset(db:Db,kind:'png'|'psd',file:File):Promise<StagedLifecycleAsset>{
  const limit=(kind==='png'?20:150)*1024*1024;if(file.size<1||file.size>limit)throw Error(`${kind.toUpperCase()}文件须在${kind==='png'?20:150}MiB以内`);
@@ -84,18 +121,19 @@ function posterInput(p:any,plan:LifecyclePlan){
  return {templateId,templateSnapshot:structuredClone(template),templateVersion:lifecycleHash(template),draft,originalRefs};
 }
 
-export async function saveLifecycle(user:AuthorizedActor,p:any,key:string,staged:StagedLifecycleAsset[]=[],transaction?:{db:Db;session:ClientSession}){
+export async function saveLifecycle(user:AuthorizedActor,p:any,key:string,staged:StagedLifecycleAsset[]=[],transaction?:{db:Db;session:ClientSession},scope:'legacy'|'staff-order'='legacy'){
+ const scoped=scope==='staff-order';if(scoped){p=scopedPreparationInput(p);requirePermissions(user,['prep.order']);}
  if(!['save-pricing','confirm-beer','archive-poster'].includes(p?.action))throw Error('生命周期操作无效');
  const orderPermissions=lifecyclePermissions(p.action);
- requireOrderPermissions(user,orderPermissions);
+ if(!scoped)requireOrderPermissions(user,orderPermissions);
  const needed=[...(p.rememberCup===true?['beer.edit' as const]:[]),...(p.createCatalogCup===true?['catalog.edit' as const]:[])];
  requirePermissions(user,needed);
  lifecycleText(key,'请求标识',120);const revision=lifecycleInteger(p.revision,'门店版本'),expectedVersion=lifecycleInteger(p.expectedVersion,'准备版本');
- const token=`${user.id}:lifecycle:${key}`,fingerprint=lifecycleHash({payload:p,assets:staged.map(({asset})=>({mimeType:asset.mimeType,size:asset.size,sha256:asset.sha256}))});
+ const token=`${user.id}:${scoped?'staff-preparation':'lifecycle'}:${key}`,fingerprint=lifecycleHash({payload:p,assets:staged.map(({asset})=>({mimeType:asset.mimeType,size:asset.size,sha256:asset.sha256}))});
  const db=transaction?.db||await getDb(),session=transaction?.session||(await getClient()).startSession();
  try{
   const work=async()=>{
-   const fresh=await authorizeOrderCommit(db,session,user,orderPermissions);requirePermissions(fresh,needed);
+   const fresh=scoped?await authorizeCommit(db,session,user,['prep.order']):await authorizeOrderCommit(db,session,user,orderPermissions);requirePermissions(fresh,needed);
    const prior=await db.collection('idempotency_requests').findOne({_id:token as any},{session});
    if(prior){conflict(prior.hash===fingerprint,'同一请求标识不能提交不同内容');return {...prior.result,reused:true};}
    const meta=await db.collection('store_meta').findOne({_id:'main' as any},{session});conflict(meta?.revision===revision,'系统资料已更新，请刷新后重新核对');
@@ -130,7 +168,7 @@ export async function saveLifecycle(user:AuthorizedActor,p:any,key:string,staged
      beer.catalog={...beer.catalog,'10':cup.catalogCupName};beer.catalogCupId=cup.catalogCupId;
      await db.collection('beers').updateOne({_id:beerId},{$set:{catalog:beer.catalog,catalogCupId:beer.catalogCupId}},{session});
     }
-    const costAdjustment=p.costAdjustment??'none';
+    const costAdjustment=scoped?(previous?.pricing.inputSnapshot.costAdjustment??'none'):(p.costAdjustment??'none');
     // A cup-only save from an older client keeps this exact source's manual
     // prices. Explicit null clears them; a changed source or cost basis cannot
     // inherit an override from a different calculation.
@@ -141,13 +179,19 @@ export async function saveLifecycle(user:AuthorizedActor,p:any,key:string,staged
     plan={...sanitize(previous!),version:expectedVersion+1,updatedAt:at,updatedBy:user.id};
     if(p.action==='confirm-beer'){
      const supplierTask=await db.collection('supplier_preparation_tasks').findOne({purchaseId,status:'pending'},{session});conflict(!supplierTask,'供应商回传资料尚待准备核对，请先在本页完成对应资料核对任务');
-     conflict(p.expectedBeerVersion===undefined||p.expectedBeerVersion===lifecycleBeerVersion(beer),'酒款主档已变化，请重新核对当前资料后确认');
-     const abvIssue=beerAbvIssue(beer.abv,{required:true});if(abvIssue)throw Error(abvIssue+'；请先在酒款资料中补全并保存，再确认本单资料。');
-     await validateLocalImageReferences(db,[beer.imageUrl,...Object.values(beer.catalog||{})],session);
-     plan.beerConfirmation={beerId,snapshot:beer,snapshotHash:lifecycleBeerVersion(beer),confirmedAt:at,confirmedBy:user.id};plan.poster=null;
+     const sourceHash=lifecycleBeerVersion(beer);
+     conflict((!scoped&&p.expectedBeerVersion===undefined)||p.expectedBeerVersion===sourceHash,'酒款主档已变化，请重新核对当前资料后确认');
+     const confirmation=scoped?scopedPreparationBeerDraft(p.details,beer):beer;
+     const abvIssue=beerAbvIssue(confirmation.abv,{required:true});if(abvIssue)throw Error(abvIssue+'；请先在酒款资料中补全并保存，再确认本单资料。');
+     await validateLocalImageReferences(db,[confirmation.imageUrl,...Object.values(confirmation.catalog||{})],session);
+     if(!scoped){
+      if(p.menu!==undefined && !isDeveloper(fresh)) throw Error('仅开发人员可设置点单商品');
+      await confirmMenuPreparation(db,session,plan,beer,p.menu);
+     }
+     plan.beerConfirmation={beerId,snapshot:confirmation,snapshotHash:lifecycleBeerVersion(confirmation),...(scoped?{sourceHash}:{}),confirmedAt:at,confirmedBy:user.id};plan.poster=null;
     }else{
      conflict(validity.beerCurrent,'同ID酒款资料已更新，请先重新确认酒款资料');
-     const input=posterInput(p,plan);await validateLocalImageReferences(db,input.originalRefs,session);
+     const input=posterInput(p,plan);if(scoped)scopedPreparationPosterRefs(input.originalRefs,scopedPreparationBeer(plan.beerConfirmation!.snapshot),input.templateSnapshot);await validateLocalImageReferences(db,input.originalRefs,session);
      const latest=await db.collection('lifecycle_versions').find({planId:id,action:'archive-poster'},{session}).sort({version:-1}).limit(1).toArray();
      const exportVersion=(latest[0]?.plan?.poster?.exportVersion||0)+1,archiveId=randomUUID();
      const contentHash=lifecycleHash(input),assets:LifecyclePoster['assets']=previous!.poster?.contentHash===contentHash?{...previous!.poster.assets}:{};for(const item of staged){assets[item.document.kind as 'png'|'psd']=item.asset;await db.collection('lifecycle_assets').insertOne({...item.document,planId:id,archiveId,exportVersion,createdAt:new Date(at),createdBy:user.id},{session});}
@@ -158,14 +202,14 @@ export async function saveLifecycle(user:AuthorizedActor,p:any,key:string,staged
    await db.collection('suppliers').updateOne({_id:supplier._id,version:supplier.version},{$inc:{lifecycleFence:1}},{session});
    if(previous)await db.collection('lifecycle_plans').replaceOne({_id:id as any,version:expectedVersion},{...plan,_id:id as any},{session});else await db.collection('lifecycle_plans').insertOne({...plan,_id:id as any},{session});
    await db.collection('lifecycle_versions').insertOne({_id:`${id}:${plan.version}` as any,planId:id,version:plan.version,action:p.action,plan,createdAt:new Date(at),createdBy:user.id},{session});
-   const output={ok:true,plan,revision:revision+1,beerVersion:lifecycleBeerVersion(beer),...(p.rememberCup===true?{beer}:{} )};await db.collection('idempotency_requests').insertOne({_id:token as any,key:token,hash:fingerprint,result:output},{session});
-   await audit(db,session,fresh,'lifecycle.'+p.action,id,{version:plan.version,purchaseId,beerId,assetIds:staged.map(item=>item.asset.id)});return output;
+   const output={ok:true,plan:scoped?{...plan,validity:lifecycleValidity(plan,purchase,beer,cups,lifecycleSupplierVersion(supplier))}:plan,revision:revision+1,beerVersion:lifecycleBeerVersion(beer),...(p.rememberCup===true?{beer}:{} )};await db.collection('idempotency_requests').insertOne({_id:token as any,key:token,hash:fingerprint,result:output},{session});
+   await audit(db,session,fresh,(scoped?'staff-preparation.':'lifecycle.')+p.action,id,{version:plan.version,purchaseId,beerId,assetIds:staged.map(item=>item.asset.id)});return output;
   };
   const result=transaction?await work():await session.withTransaction(work,{readConcern:{level:'snapshot'},writeConcern:{w:'majority'}});
   if((result as any)?.reused&&staged.length)await discardLifecycleAssets(staged);
   if(!transaction&&result)emitObservation(user,{module:'preparation',type:'committed',action:'lifecycle.'+p.action,entity:{type:'plan',id:result.plan.id},businessKey:`${user.id}:lifecycle:${key}`});
   return result!;
- }catch(error){if(staged.length){const controlled=error instanceof LifecycleConflict||error instanceof Error&&['PermissionError','PricingError'].includes(error.constructor.name);if(!controlled)for(const item of staged)item.retainForUnknown=true;await discardLifecycleAssets(staged);}throw error;}finally{if(!transaction)await session.endSession();}
+ }catch(error){if(staged.length){const controlled=error instanceof LifecycleConflict||error instanceof Error&&['PermissionError','PricingError'].includes(error.constructor.name);if(!controlled&&(!scoped||error instanceof Error&&/Mongo|network|socket|connection|transaction/i.test(error.name+' '+error.message)))for(const item of staged)item.retainForUnknown=true;await discardLifecycleAssets(staged);}throw error;}finally{if(!transaction)await session.endSession();}
 }
 
 /** A multi-line preparation batch retains each line's exact fields and version.

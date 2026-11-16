@@ -18,6 +18,7 @@ export const healthProjections:Record<HealthCollection,Record<string,0|1>>={
  auth_sessions:{_id:0,userId:1},
  permission_templates:{_id:1},
  suppliers:{_id:1,beerIds:1},
+ purchase_order_trash:{_id:1,orderId:1,status:1,version:1,purchaseIds:1},
  purchases:{_id:1,id:1,beerId:1,supplierId:1,logistics:1,paymentStatus:1,count:1,receiptIds:1,'sourceItem.submissionId':1},
  catalog_research:{_id:1,id:1,beerId:1,supplierId:1,cupId:1,version:1},
  catalog_cups:{_id:1,id:1},

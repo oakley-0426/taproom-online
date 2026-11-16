@@ -8,9 +8,10 @@ import {BrandLogo} from './brand';
 import BuildIdentity from './build-identity';
 import {useStockCount} from './use-stock-count';
 import './workspace-navigation.css';
+import './orders-shell.css';
 
-const icons={'order-calendar':CalendarDays,'monthly-report':ChartColumn,'board-overview':LayoutGrid,succession:ClipboardCheck,procurement:ShoppingCart,preparation:ClipboardCheck,orders:ClipboardList,catalog:FileText,posters:Palette,taps:Beer,boards:LayoutGrid,stock:Package,count:ClipboardCheck,reports:FileText,suppliers:Package,beers:Beer,pricing:Calculator,feedback:MessageSquare,'tap-control':AudioLines,team:UsersRound,account:UserRound,'developer-feedback':MessageSquare,'system-management':Settings};
-const routePages=new Set<SystemPage>(['board-overview','succession','preparation','team','account','system-management','developer-feedback','monthly-report']);
+const icons={'counter-orders':ClipboardList,'order-calendar':CalendarDays,'monthly-report':ChartColumn,'board-overview':LayoutGrid,succession:ClipboardCheck,procurement:ShoppingCart,preparation:ClipboardCheck,orders:ClipboardList,catalog:FileText,posters:Palette,taps:Beer,boards:LayoutGrid,stock:Package,count:ClipboardCheck,reports:FileText,suppliers:Package,beers:Beer,pricing:Calculator,feedback:MessageSquare,'tap-control':AudioLines,team:UsersRound,account:UserRound,'developer-feedback':MessageSquare,'system-management':Settings};
+const routePages=new Set<SystemPage>(['counter-orders','board-overview','succession','preparation','team','account','system-management','developer-feedback','monthly-report']);
 
 export default function SystemSidebar({user,current,onNavigate,stockCount,onLogout}:{user:PermissionSubject;current:SystemPage;onNavigate?:(view:WorkspaceView)=>void;stockCount?:number|null;onLogout?:()=>void}) {
   const stock=useStockCount(user,stockCount),navigation=useRef<HTMLElement|null>(null);
@@ -63,9 +64,9 @@ export default function SystemSidebar({user,current,onNavigate,stockCount,onLogo
     const shared={className:selected?'nav-item selected':'nav-item','aria-current':selected?'page' as const:undefined};
     return onNavigate&&!routePages.has(entry.id)?<button key={entry.id} type="button" {...shared} onClick={()=>{onNavigate(entry.id as WorkspaceView);setMoreOpen(false);}}>{contents}</button>:<a key={entry.id} href={entry.href} {...shared}>{contents}</a>;
   };
-  return <aside className="sidebar system-sidebar">
+  return <aside className={'sidebar system-sidebar'+(current==='orders'?' system-sidebar-orders':'')}>
     <a className="wordmark" href="/tap-control" aria-label="顽啤猴 · 返回门店主页"><BrandLogo/><span>门店智能管理</span></a>
-    <BuildIdentity className="env-label"/>
+    <BuildIdentity className="env-label" journeyTarget={current==='orders'}/>
     <p className="mobile-nav-hint">左右滑动切换 · 辅助功能在更多</p>
     <nav ref={navigation} aria-label="系统导航">
       <section className="system-navigation-primary" aria-label="核心操作">{primary.map(entry=>renderEntry(entry))}</section>

@@ -164,3 +164,15 @@
     grid-column: span 1;
   }
 }
+.prep-menu-fields {border:0;padding:0;margin:0;min-width:0;display:grid;gap:.75rem;}
+.prep-menu-fields legend {font-weight:650;margin-bottom:.75rem;}
+.prep-menu-fields label {display:grid;gap:.25rem;}
+.prep-menu-fields input {font:inherit;border:1px solid var(--border,#d4d4d4);border-radius:.5rem;padding:.55rem .7rem;min-width:0;}
+
+/* The first step embeds the same order builder used by the orders workspace. */
+.prep-steps-with-create{grid-template-columns:repeat(5,minmax(0,1fr))}
+.prep-create-order h2{font-size:19px;font-weight:600;margin:0}
+.prep-create-order>.prep-card-heading{margin-bottom:18px}
+.prep-create-order .prep-help{margin-bottom:0}
+.prep-create-order .lifecycle-order-builder{margin:0}
+@media(max-width:600px){.prep-steps-with-create{overflow-x:auto;grid-template-columns:repeat(5,minmax(74px,1fr));scrollbar-width:thin}.prep-steps-with-create>button{white-space:normal}.prep-create-order{padding:19px 12px}}

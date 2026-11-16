@@ -35,7 +35,7 @@ export function lifecycleSupplierVersion(supplier:Record<string,unknown>|null|un
  return supplier.version-(typeof supplier.purchaseLinkRevisions==='number'?supplier.purchaseLinkRevisions:0);
 }
 export function lifecycleValidity(plan:LifecyclePlan,purchase:Purchase|undefined,beer:Beer|undefined,cups:{id:string;name:string}[],supplierVersion?:number){
- return {purchaseCurrent:!!purchase&&purchase.beerId===plan.beerId&&lifecyclePurchaseVersion(purchase)===plan.purchaseVersion&&(supplierVersion===undefined||supplierVersion===plan.supplierVersion),beerCurrent:!!beer&&!!plan.beerConfirmation&&lifecycleBeerVersion(beer)===plan.beerConfirmation.snapshotHash,cupCurrent:!!plan.cup&&cups.some(cup=>cup.id===plan.cup.catalogCupId&&cup.name===plan.cup.catalogCupName)};
+ return {purchaseCurrent:!!purchase&&purchase.beerId===plan.beerId&&lifecyclePurchaseVersion(purchase)===plan.purchaseVersion&&(supplierVersion===undefined||supplierVersion===plan.supplierVersion),beerCurrent:!!beer&&!!plan.beerConfirmation&&lifecycleBeerVersion(beer)===(plan.beerConfirmation.sourceHash??plan.beerConfirmation.snapshotHash),cupCurrent:!!plan.cup&&cups.some(cup=>cup.id===plan.cup.catalogCupId&&cup.name===plan.cup.catalogCupName)};
 }
 export function lifecycleText(value:unknown,label:string,max=200){if(typeof value!=='string'||!value.trim()||value.length>max)throw Error(`${label}格式无效`);return value.trim();}
 export function lifecycleInteger(value:unknown,label:string,min=0){if(!Number.isSafeInteger(value)||Number(value)<min)throw Error(`${label}格式无效`);return Number(value);}

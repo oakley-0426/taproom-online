@@ -1,0 +1,24 @@
+{
+  "date": "2026-11-16",
+  "repository": "oakley-0426/taproom-online",
+  "branch": "codex/test-latest-20261116",
+  "base": "ce28d160567100e6b91df727b2d0806a3a28a8e1",
+  "serverSource": "a46649a3f30a77ffefc9492a8dcc8fc2e0cf38cd",
+  "serverSourceBranch": "codex/order-management-layout-20261116",
+  "serverBuildId": "sJ0zbVDffmXzERCQxWsf_",
+  "delivery": "Snapshot of the tested application on the verified online/main baseline. Git CLI authentication was unavailable; uploaded through the connected GitHub API. The GitHub commit differs from the server commit; application files are identical.",
+  "scope": "All non-docs tracked file differences, plus development documents changed since 2026-11-14. Historical docs additions from the legacy repository merge are not reintroduced. No private runtime files, secrets, databases or backups are included.",
+  "checks": {
+    "test.exit": "0",
+    "ui.exit": "0",
+    "build.exit": "0",
+    "public-ui.exit": "0",
+    "publish.exit": "0"
+  },
+  "checkCommits": {
+    "build.commit": "a46649a3f30a77ffefc9492a8dcc8fc2e0cf38cd",
+    "test.commit": "a46649a3f30a77ffefc9492a8dcc8fc2e0cf38cd",
+    "ui.commit": "a46649a3f30a77ffefc9492a8dcc8fc2e0cf38cd"
+  },
+  "validation": "Existing server evidence inspected; no application code changed and no tests rerun for this upload. No main merge or production deployment."
+}

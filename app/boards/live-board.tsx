@@ -55,9 +55,10 @@ export default function LiveBoard({boards, onSlot, onOperate, onPick, pickDisabl
           const beer = current ? current.beer : waiting?.beer;
           const style = liveStyle(beer);
           const action = reserve || plan?.selectedAt ? '调整备款' : '选择备款';
+          const pick = row.pickBlocked ? undefined : onPick;
           const next = <>
             <BoardReserveSummary row={row}/>
-            {onPick && <span className="board-next-action">{action} <ChevronDown aria-hidden size={14}/></span>}
+            {pick && <span className="board-next-action">{action} <ChevronDown aria-hidden size={14}/></span>}
           </>;
           const canOperate = current ? canManageTap : canMount;
           const showMount = reserve && canMount && (!current || canFinish);
@@ -90,9 +91,9 @@ export default function LiveBoard({boards, onSlot, onOperate, onPick, pickDisabl
               </button>
             </div>
             <div className="board-live-backup">
-            {onPick ? <button type="button" className="board-live-next" aria-haspopup="dialog"
+            {pick ? <button type="button" className="board-live-next" aria-haspopup="dialog"
               aria-label={[slot.id, action, reserveName(row), reserve && ('在库 ' + reserve.beer.stockCount + ' 桶，备桶 ' + reserve.kegId)].filter(Boolean).join('，')}
-              disabled={pickDisabled} onClick={event => onPick(row, event.currentTarget)}>{next}</button>
+              disabled={pickDisabled} onClick={event => pick(row, event.currentTarget)}>{next}</button>
               : <div className="board-live-next">{next}</div>}
             {showMount && <Button type="button" size="sm" className="board-live-mount" aria-haspopup="dialog"
               aria-description={slot.id+' · '+reserve.beer.name+' · '+reserve.kegId}

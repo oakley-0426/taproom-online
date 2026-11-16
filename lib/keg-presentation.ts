@@ -11,6 +11,13 @@ export function kegStatusTone(status: Keg['status']): 'green' | 'amber' | 'neutr
   return status === 'active' ? 'green' : status === 'hold' ? 'amber' : 'neutral';
 }
 
+/** A missing timestamp is not proof that a keg has never been mounted. */
+export function kegMissingFirstMountLabel(state: Pick<Store, 'sessions' | 'events'>, keg: Pick<Keg, 'id' | 'status' | 'openingInventory'>) {
+  const hasMountHistory = state.sessions.some(session => session.kegId === keg.id)
+    || state.events.some(event => event.kegId === keg.id && ['mount', 'pause', 'resume', 'finish', 'temporary', 'abnormal'].includes(event.type));
+  return keg.status === 'ready' && !keg.openingInventory && !hasMountHistory ? '尚未上枪' : '时间未记录';
+}
+
 /** Explain the existing mount prerequisites; paused sessions remain active bindings. */
 export function kegMountBlockers(state:Pick<Store,'kegs'|'sessions'>&Partial<Pick<Store,'beers'|'mountArrangements'>>,keg:Keg,today:string,permitted:boolean){
   const reasons:string[]=[];

@@ -6,6 +6,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {Collection} from 'mongodb';
 import sharp from 'sharp';
+import {readPsd,writePsdUint8Array} from 'ag-psd';
 assert(['127.0.0.1','localhost','[::1]'].includes(new URL(process.env.MONGODB_URI||'').hostname),'lifecycle tests require explicit loopback MongoDB');
 const database='taproom_lifecycle_test_'+randomUUID().replaceAll('-',''),restoreName='taproom_lifecycle_restore_'+randomUUID().replaceAll('-','');process.env.MONGODB_DB=database;
 const {getDb,getClient,createIndexes}=await import('../scripts/mongo.mjs');
@@ -17,6 +18,7 @@ const {lifecyclePosterPriceText}=await import('../lib/lifecycle-poster');
 const {pricingCupTemplateGroup}=await import('../lib/cup-template-link');
 const {LIFECYCLE_READ_PERMISSIONS}=await import('../lib/lifecycle-db');
 const lifecycle=await import('../app/api/lifecycle/route');
+const scopedPrep=await import('../app/api/preparation/orders/route');
 const pricingApi=await import('../app/api/pricing/route');
 const {PRICING_RULE_VERSION}=await import('../lib/pricing');
 const assetApi=await import('../app/api/lifecycle/assets/[id]/route');
@@ -61,6 +63,127 @@ async function archive(plan:any,files=false,overrides:Record<string,unknown>={},
 async function scenario(name:string,run:()=>Promise<void>){await test(name,{timeout:60000},async()=>{await fixture();await run();});}
 try{
  await createIndexes(db);assert((await db.admin().command({hello:1})).setName,'tests require replica set');
+ await scenario('confirmed preparation creates one pending menu product, first mount activates it and manual member price remains optional', async()=>{
+  const {plan}=await output((await savePricing()).response);
+  const id='prepared:'+plan.beerId;
+  const menu=db.collection('table_order_products');
+  const item=()=>menu.findOne({_id:id as any});
+  assert.equal(await item(),null);
+  await output(await confirm(plan,{menu:{memberPrice:'48'}}),400);
+  const confirmed=await output(await confirm(plan));
+  const pending=await item();
+  assert.equal(pending?.status,'pending');
+  assert.deepEqual(pending?.variants.map((v:any)=>v.priceCents),[Math.round(Number(plan.pricing.storePrice)*100),Math.round(Number(plan.pricing.canPrice)*100)]);
+  await db.collection('users').updateOne({_id:'editor' as any},{$set:{accountType:'developer'}});
+  const catalog=await import('../app/api/table-order/catalog/route');
+  const payload={id,name:pending!.name,version:pending!.version,groups:pending!.groups,variants:[...pending!.variants,{id:'flight',name:'品鉴杯',priceCents:1500,available:true}]};
+  await output(await catalog.POST(request('/api/table-order/catalog',{...payload,status:'off'},'editor')),400);
+  await output(await catalog.POST(request('/api/table-order/catalog',{...payload,status:'active'},'editor')),400);
+  await output(await catalog.POST(request('/api/table-order/catalog',{...payload,status:'pending'},'editor')));
+  await output(await confirm(confirmed.plan,{menu:{name:'本桌生啤',group:'生啤季节款',memberPrice:'48.00'}},'editor'));
+  assert.equal((await item())?.variants.find((v:any)=>v.id==='flight')?.priceCents,1500);
+  const snap=await readStore('admin'),actor={id:'admin',name:'测试'},day=snap.state.businessDay,at=day+'T04:00:00.000Z';
+  const received=command(snap.state,'receive',{beerId:plan.beerId,produced:day,expires:'2099-01-01',arrived:day,count:2,liters:20,slot:'A1'},actor,at).state;
+  const kegId=received.kegs[0].id;
+  const mounted=command(received,'mount',{kegId,tap:1,scannedCode:kegId,connectionConfirmed:true},actor,at).state;
+  assert(await saveStore(mounted,snap.revision));
+  assert.equal((await item())?.status,'active');
+  assert.equal((await item())?.variants.find((v:any)=>v.id==='MEMBER440').priceCents,4800);
+  assert.equal(await menu.countDocuments({beerId:plan.beerId}),1);
+ });
+ await scenario('default staff prepare only the linked order and its poster without granting any purchasing or shared library positions',async()=>{
+  await db.collection('users').insertOne({_id:'shop-staff' as any,username:'shop-staff',role:'staff',templateId:'staff',allow:[],passwordVersion:0,permissionVersion:0,passwordHash:passwordHash(randomUUID())});
+  tokens['shop-staff']=await createSession('shop-staff');
+  const path='/api/preparation/orders',make=(body?:unknown,where=path,who='shop-staff')=>{
+   const req=request(where,body,who);req.headers.set('X-Preparation-User-Id',who);return req;
+  };
+  await output(await scopedPrep.GET(make(undefined,path,'denied')),403);
+  await output(await lifecycle.GET(make(undefined,'/api/lifecycle')),403);
+  const sharedMenuBefore=await db.collection('table_order_products').find({}).toArray();
+  const before=await readStore('admin'),overview=await output(await scopedPrep.GET(make())),line=overview.orders[0];
+  assert.equal(overview.userId,'shop-staff');
+  assert.equal(overview.orders.length,2);
+  assert.doesNotMatch(JSON.stringify(overview),/合成供应商|purchaseCost|purchasePrice|paymentStatus|supplierName|passwordHash/);
+  const price={action:'save-pricing',revision:overview.revision,expectedVersion:0,purchaseId:line.purchaseId,beerId:line.beerId,selectedCupId:'C330',catalogCupId:'explicit-cup',purchaseVersion:line.purchaseVersion,supplierVersion:line.supplierVersion};
+  await output(await scopedPrep.POST(make({...price,rememberCup:true})),400);
+  await output(await scopedPrep.POST(make({...price,action:'purchaseUpdate'})),400);
+  await output(await scopedPrep.POST(make({...price,beerId:'synthetic-unlinked'})),409);
+  const wrongActor=make(price);wrongActor.headers.set('X-Preparation-User-Id','different');await output(await scopedPrep.POST(wrongActor),403);
+  const deniedKey=randomUUID();
+  await db.collection('users').updateOne({_id:'shop-staff' as any},{$set:{deny:['prep.order']}});
+  await output(await scopedPrep.GET(make()),403);
+  await output(await scopedPrep.POST(make(price)),403);
+  assert.equal(await db.collection('lifecycle_plans').countDocuments(),0,'personal deny blocks the default grant');
+  await db.collection('users').updateOne({_id:'shop-staff' as any},{$unset:{deny:''}});
+  const originalFind=Collection.prototype.findOne;
+  (Collection.prototype as any).findOne=async function(this:Collection,filter:any,options:any){
+   const document=await originalFind.call(this,filter,options) as any;
+   if(this.collectionName==='users'&&options?.session&&filter?._id==='shop-staff'&&document)return {...document,deny:['prep.order']};
+   return document;
+  };
+  try{await output(await scopedPrep.POST(make(price)),403);}finally{Collection.prototype.findOne=originalFind;}
+  assert.equal(await db.collection('lifecycle_plans').countDocuments(),0,'transaction reauthorization prevents a write after revocation');
+  const pricedRequest=make(price);pricedRequest.headers.set('Idempotency-Key',deniedKey);
+  const priced=await output(await scopedPrep.POST(pricedRequest));
+  await db.collection('users').updateOne({_id:'shop-staff' as any},{$set:{deny:['prep.order']}});
+  const revokedRetry=make(price);revokedRetry.headers.set('Idempotency-Key',deniedKey);
+  await output(await scopedPrep.POST(revokedRetry),403);
+  await db.collection('users').updateOne({_id:'shop-staff' as any},{$unset:{deny:''}});
+  const restoredRetry=make(price);restoredRetry.headers.set('Idempotency-Key',deniedKey);
+  assert.equal((await output(await scopedPrep.POST(restoredRetry))).reused,true,'same request recovers its receipt only after permission is restored');
+  assert.equal(priced.plan.validity.purchaseCurrent,true);assert(!Object.hasOwn(priced.plan,'purchaseSnapshot'));
+  const details={name:'本单海报酒名',englishName:'This order only',brewery:'合成酒厂',style:'IPA',origin:'中国',abv:'0',ibu:''};
+  const next={action:'confirm-beer',revision:priced.revision,expectedVersion:priced.plan.version,planId:priced.plan.id,purchaseVersion:line.purchaseVersion,supplierVersion:line.supplierVersion,expectedBeerVersion:line.beerVersion,details};
+  await output(await scopedPrep.POST(make({...next,details:{...details,catalogCupId:'shared update'}})),400);
+  await output(await scopedPrep.POST(make({...next,menu:{name:'不得改点单商品'}})),400);
+  const confirmed=await output(await scopedPrep.POST(make(next)));
+  assert.equal(confirmed.plan.validity.beerCurrent,true);assert.equal(confirmed.plan.beerConfirmation.snapshot.name,details.name);
+  const poster=posterPayload(confirmed.plan,confirmed.revision);
+  await output(await scopedPrep.POST(make({...poster,originalRefs:[...poster.originalRefs,'/posters/unrelated.webp']})),400);
+  const templateForm=new FormData();templateForm.set('payload',JSON.stringify(poster));
+  const width=120,height=80,pixels=new Uint8ClampedArray(width*height*4);
+  for(let i=0;i<width*height;i++){pixels[i*4]=(i%width)*2;pixels[i*4+1]=Math.floor(i/width)*3;pixels[i*4+2]=117;pixels[i*4+3]=255;}
+  const imageData={width,height,data:pixels};
+  const png=await sharp(Buffer.from(pixels),{raw:{width,height,channels:4}}).png().toBuffer();
+  const psd=Buffer.from(writePsdUint8Array({width,height,imageData,children:[{name:'合成海报图像',imageData,left:0,top:0}]}));
+  const decoded=readPsd(psd,{skipLayerImageData:true,skipCompositeImageData:true,skipThumbnail:true});
+  assert.equal(decoded.width,width);assert.equal(decoded.height,height);assert.equal(decoded.children?.[0]?.name,'合成海报图像');
+  templateForm.set('png',new File([png],'scoped.png',{type:'image/png'}));
+  templateForm.set('psd',new File([psd],'scoped.psd',{type:'image/vnd.adobe.photoshop'}));
+  const archiveRequest=new Request(base+path,{method:'POST',headers:{Origin:base,Host:'localhost:3000',Cookie:'taproom_session='+tokens['shop-staff'],'Idempotency-Key':randomUUID(),'X-Preparation-User-Id':'shop-staff'},body:templateForm});
+  const archived=await output(await scopedPrep.POST(archiveRequest)),asset=archived.plan.poster.assets.png;
+  assert(!Object.hasOwn(archived.plan.pricing,'inputSnapshot'));
+  for(const [kind,bytes] of [['png',png],['psd',psd]] as const){
+   const archivedFile=archived.plan.poster.assets[kind];
+   assert.equal(archivedFile.size,bytes.length);
+   const file=await assetApi.GET(make(undefined,archivedFile.url),{params:Promise.resolve({id:archivedFile.id})});
+   assert.equal(file.status,200);assert.equal(Number(file.headers.get('Content-Length')),bytes.length);assert.deepEqual(Buffer.from(await file.arrayBuffer()),bytes);
+   await db.collection('users').updateOne({_id:'shop-staff' as any},{$set:{deny:['prep.order']}});
+   assert.equal((await assetApi.GET(make(undefined,archivedFile.url),{params:Promise.resolve({id:archivedFile.id})})).status,403);
+   await db.collection('users').updateOne({_id:'shop-staff' as any},{$unset:{deny:''}});
+  }
+  console.log(JSON.stringify({case:'staff-real-poster-roundtrip',pngBytes:png.length,psdBytes:psd.length,width,height}));
+  const bypass=await assetApi.GET(make(undefined,asset.url.split('?')[0]),{params:Promise.resolve({id:asset.id})});
+  assert.equal(bypass.status,403);
+  const after=await readStore('admin');assert.deepEqual(after.state.beers,before.state.beers);assert.deepEqual(after.state.purchases,before.state.purchases);assert.deepEqual(after.state.kegs,before.state.kegs);
+  assert.deepEqual(await db.collection('table_order_products').find({}).toArray(),sharedMenuBefore,'staff order preparation must not change shared menu products');
+  // The manager's optimized board projection must preserve the master source
+  // hash, even when staff deliberately confirmed a different order-only name.
+  const received=await output(await storeApi.POST(request('/api/store',{type:'purchaseReceive',payload:{purchaseId:line.purchaseId,count:1,confirmed:true},revision:after.revision})));
+  const linkedKeg=received.result.ids[0],successionApi=await import('../app/api/succession/route'),boardApi=await import('../app/api/boards/route');
+  const supplyView=await output(await successionApi.GET(request('/api/succession')));
+  await output(await successionApi.POST(request('/api/succession',{action:'save',slotId:'A1',revision:supplyView.revision,version:0,nextBeerId:line.beerId,expectedOn:'',liters:null,preparationDays:null,supply:{kind:'keg',kegId:linkedKeg,adoptPartial:false,reason:''},confirmed:true})));
+  const fullRows=await output(await successionApi.GET(request('/api/succession'))),boardRows=await output(await boardApi.GET(request('/api/boards')));
+  assert.equal(fullRows.rows.find((row:any)=>row.slot.id==='A1').status,'可以接续','staff order-only confirmation remains current against its master source hash');
+  assert.equal(boardRows.boards[0].live.find((row:any)=>row.slot.id==='A1').nextStatus,'可以接续','optimized board and full succession agree for staff-prepared stock');
+  await db.collection('beers').updateOne({_id:line.beerId as any},{$set:{name:'主档后来更新'}});
+  const changedFull=await output(await successionApi.GET(request('/api/succession'))),changedBoard=await output(await boardApi.GET(request('/api/boards')));
+  assert.equal(changedFull.rows.find((row:any)=>row.slot.id==='A1').status,'待准备');
+  assert.equal(changedBoard.boards[0].live.find((row:any)=>row.slot.id==='A1').nextStatus,'待准备','both views still invalidate a later master change');
+  await db.collection('purchases').updateOne({_id:line.purchaseId as any},{$set:{beerId:''}});
+  const detached=await assetApi.GET(make(undefined,asset.url),{params:Promise.resolve({id:asset.id})});
+  assert.equal(detached.status,404,'scoped download follows the still-associated current purchase');
+ });
  await scenario('complete beer confirmation rejects missing or invalid ABV without a plan write, then accepts explicit zero',async()=>{
   const saved=await output((await savePricing()).response),plan=saved.plan;
   for(const abv of ['','  ','invalid','101']){

@@ -1,7 +1,7 @@
 import type {ClientSession,Db} from 'mongodb';
 import {randomUUID} from 'node:crypto';
 import {observeAuthorizedCommit} from './operations-observation-server';
-import {builtInTemplates,effectivePermissions,beerMaintenancePermissions,canPrepareOrder,type OrderPreparationGrant,can,hasAdministratorAccess,type Permission} from './permissions';
+import {builtInTemplates,effectivePermissions,permissionTemplateBase,staffOperationsPolicyVersion,beerMaintenancePermissions,canPrepareOrder,type OrderPreparationGrant,can,hasAdministratorAccess,type Permission} from './permissions';
 export type AuthorizedActor={orderPreparationGrants?:readonly OrderPreparationGrant[];authSessionId?:string;avatarVersion?:number;id:string;name:string;username:string;role:string;templateId:string;permissions:Permission[];permissionVersion:number;passwordVersion:number;mustChangePassword:boolean;isOwner:boolean;isDeveloper?:boolean;feedbackSupportLead?:boolean};
 export class PermissionError extends Error {status=403;constructor(message='权限不足或已被撤销'){super(message);}}
 export async function resolveUser(db:Db,user:any,session?:ClientSession):Promise<AuthorizedActor>{
@@ -9,7 +9,7 @@ export async function resolveUser(db:Db,user:any,session?:ClientSession):Promise
  const isDeveloper=user.accountType==='developer'&&user.disabled!==true&&user.realm!=='supplier'&&user.role!=='supplier';
  const templateId=isDeveloper?'developer':isOwner?(user.role==='admin'?'owner':'legacy-owner'):user.templateId||(user.role==='admin'?'legacy-admin':'legacy-staff');
  const template=await db.collection('permission_templates').findOne({_id:templateId as any},{session});
- const base=isDeveloper?builtInTemplates.developer.permissions:isOwner?builtInTemplates[templateId].permissions:['owner','legacy-owner','developer'].includes(templateId)?[]:template?.permissions||builtInTemplates[templateId]?.permissions||[];
+ const base=isDeveloper?builtInTemplates.developer.permissions:isOwner?builtInTemplates[templateId].permissions:['owner','legacy-owner','developer'].includes(templateId)?[]:permissionTemplateBase(templateId,template as {permissions?:string[];staffOperationsPolicyVersion?:number}|null);
  const grants=isDeveloper?[...builtInTemplates.developer.permissions]:effectivePermissions(base,user.allow||[],user.deny||[]);
  const orderPreparationGrants=grants.filter((p):p is OrderPreparationGrant=>p==='beer.edit'||p==='catalog.edit');
  return {orderPreparationGrants,id:String(user._id),...(user.avatar?.version ? {avatarVersion:user.avatar.version} : {}),name:user.displayName||user.username,username:user.username,role:isOwner||isDeveloper?'admin':'staff',templateId,isOwner,isDeveloper,feedbackSupportLead:user.feedbackSupportLead===true,permissions:grants.filter(p=>isDeveloper||templateId==='manager'||!beerMaintenancePermissions.includes(p)),permissionVersion:user.permissionVersion||0,passwordVersion:user.passwordVersion||0,mustChangePassword:user.mustChangePassword===true};
@@ -43,7 +43,7 @@ export async function authorizedTransaction<T>(user:AuthorizedActor,permissions:
 /** Lock the selected role even when its default has never been persisted. */
 export async function lockPermissionTemplate(db:Db,session:ClientSession,id:string){
  const base=builtInTemplates[id];if(!base||base.protected)throw new PermissionError('岗位受保护');
- await db.collection('permission_templates').updateOne({_id:id as any},{$setOnInsert:{name:base.name,permissions:base.permissions,version:0},$inc:{authorizationFence:1}},{upsert:true,session});
+ await db.collection('permission_templates').updateOne({_id:id as any},{$setOnInsert:{name:base.name,permissions:base.permissions,version:0,...(id==='staff'?{staffOperationsPolicyVersion}:{})},$inc:{authorizationFence:1}},{upsert:true,session});
  return (await db.collection('permission_templates').findOne({_id:id as any},{session}))!;
 }
 

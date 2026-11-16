@@ -28,6 +28,7 @@ export async function createIndexes(db,{deferSearchDraftTtl=false,deferObservati
  await db.collection('daily_reports').createIndex({day:1,version:1},{unique:true});
  await db.collection('kegs').createIndex({slot:1,status:1,expires:1});
  await db.collection('succession_plans').createIndex({slotId:1},{unique:true,name:'unique_succession_slot'});
+ await db.collection('purchase_order_trash').createIndex({status:1,deletedAt:-1});
  await db.collection('purchases').createIndex({beerId:1,logistics:1});
  await db.collection('purchases').createIndex({supplierId:1,paymentStatus:1});
  await db.collection('purchases').createIndex({'orderRef.id':1,'orderRef.lineId':1},{unique:true,partialFilterExpression:{'orderRef.id':{$type:'string'},'orderRef.lineId':{$type:'string'}},name:'unique_order_line'});

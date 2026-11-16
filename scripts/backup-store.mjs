@@ -23,6 +23,7 @@ const youzanReportCollections=['youzan_report_days','youzan_report_orders'];
 const dailyNotificationCollections=['daily_report_settings','daily_report_deliveries'];
 const bookingCollections=['booking_payment_invoices','booking_payment_files','booking_payment_proofs'];
 const observationCollections=['operations_observation_events','operations_observation_settings'];
+const tableOrderCollections = ['table_order_tables','table_orders','table_order_requests','table_order_products','table_order_groups'];
 export const backupCollections = Object.freeze([
   'store_meta', 'beers', 'kegs', 'tap_sessions', 'keg_events', 'daily_reports',
   'stocktakes', 'idempotency_requests', 'users', 'suppliers', 'beer_images',
@@ -38,7 +39,7 @@ export const backupCollections = Object.freeze([
   ...preparationCollections,
   ...supplierCollections,
   'supplier_settlements', 'supplier_purchase_demands', 'succession_plans', 'supplier_direct_logistics',
-  ...observationCollections, ...bookingCollections, ...dailyNotificationCollections, ...youzanReportCollections, 'youzan_sales_records',
+  ...observationCollections, ...bookingCollections, ...dailyNotificationCollections, ...youzanReportCollections, 'youzan_sales_records', ...tableOrderCollections, 'purchase_order_trash',
 ]);
 // This development-only marker belongs to the isolated runtime, never restored business data.
 export const backupSessionCollections=Object.freeze(['auth_sessions','login_attempts','supplier_auth_sessions','supplier_login_attempts']);
@@ -449,6 +450,19 @@ function validateRelations(c,compact) {
   }
   for(const purchase of c.purchases??[]){requireValue(suppliers.has(purchase.supplierId),'采购供应商引用无效');for(const record of purchase.paymentRecords||[])requireValue(users.has(record.recordedBy),'采购付款记录引用无效的内部办理人');}
   const purchases=new Set((c.purchases??[]).map(doc=>doc._id)),importedPurchases=new Set();
+  // Recycled orders retain complete original rows and source deduplication.
+  // Financial, inventory and other operational references still require active purchases.
+  const recycledPurchaseIds=new Set();
+  for(const item of c.purchase_order_trash??[]){
+    requireValue(item._id===item.orderId&&limitedText(item.orderId,200)&&limitedText(item.number,240)&&['explicit','image-import','legacy-single'].includes(item.source)&&['deleted','restored'].includes(item.status)&&Number.isSafeInteger(item.version)&&item.version>=1&&Array.isArray(item.purchases)&&item.purchases.length>0&&Array.isArray(item.purchaseIds)&&item.purchaseIds.length===item.purchases.length&&new Set(item.purchaseIds).size===item.purchaseIds.length&&Array.isArray(item.positions)&&item.positions.length===item.purchases.length&&item.positions.every(v=>Number.isSafeInteger(v)&&v>=0),'订单回收原件身份或位置无效');
+    requireValue(users.has(item.deletedBy)&&limitedText(item.deletedByName,240)&&isoTime(item.deletedAt)&&limitedText(item.reason,500)&&Array.isArray(item.history)&&item.history.length>0&&item.history.every(h=>['delete','restore'].includes(h.action)&&users.has(h.by)&&limitedText(h.name,240)&&isoTime(h.at)&&limitedText(h.reason,500))&&item.history.at(-1).action===(item.status==='deleted'?'delete':'restore'),'订单回收操作记录无效');
+    validate({beers:c.beers,kegs:[],sessions:[],purchases:item.purchases});
+    requireValue(item.purchases.every((p,index)=>p.id===item.purchaseIds[index]&&suppliers.has(p.supplierId)&&p.receiptIds.length===0&&p.logistics==='reserved'&&p.paymentStatus==='unpaid'&&!p.paymentRecords?.length&&!p.paymentOpeningBalanceCents&&!p.booking?.settled&&!p.booking?.checkedQuantity&&!p.booking?.checkedCents&&!p.booking?.history.some(event=>event.kind==='payment')&&!p.sourceItem?.submissionId&&p.booking?.sourcePaymentStatus!=='已付款'),'订单回收原件包含不可删除业务事实');
+    const groups=purchaseOrders({beers:c.beers,purchases:item.purchases},{imports:(c.purchase_import_sources??[]).map(source=>({id:source._id,name:source.name,registered:source.registered}))});
+    requireValue(groups.length===1&&groups[0].id===item.orderId&&groups[0].number===item.number,'回收订单分组身份不一致');
+    if(item.status==='deleted')for(const id of item.purchaseIds){requireValue(!purchases.has(id)&&!recycledPurchaseIds.has(id),'回收订单与活跃明细重复');recycledPurchaseIds.add(id);}
+  }
+
   const invoiceFiles=new Set((c.booking_payment_files??[]).map(file=>file._id));
   const invoiceProofs=new Map((c.booking_payment_proofs??[]).map(proof=>[proof._id,proof]));
   const invoices=new Map((c.booking_payment_invoices??[]).map(doc=>[doc._id,doc]));
@@ -473,7 +487,7 @@ function validateRelations(c,compact) {
     requireValue(Number.isSafeInteger(source.size)&&source.size>0&&source.size<=5*1024*1024&&source.size===size&&sha256===source.sha256&&(compact||bytes.toString('base64')===source.imageBase64),'订购图片原件长度或摘要无效');
     const registration=source.registered;
     requireValue(registration===null||registration&&registration.sourceId===source._id&&users.has(registration.by)&&typeof registration.at==='string'&&Number.isFinite(Date.parse(registration.at))&&typeof registration.fingerprint==='string'&&/^[a-f0-9]{64}$/.test(registration.fingerprint)&&Array.isArray(registration.purchaseIds)&&registration.purchaseIds.length>0&&registration.purchaseIds.length<=20,'订购图片采购登记标记无效');
-    if(registration)for(const id of registration.purchaseIds){requireValue(purchases.has(id)&&!importedPurchases.has(id),'订购图片采购引用缺失或重复');importedPurchases.add(id);}
+    if(registration)for(const id of registration.purchaseIds){requireValue((purchases.has(id)||recycledPurchaseIds.has(id))&&!importedPurchases.has(id),'订购图片采购引用缺失或重复');importedPurchases.add(id);}
   }
   const feishuSources=new Map((c.feishu_approval_sources??[]).map(doc=>[doc._id,doc]));
   const feishuVersions=new Map((c.feishu_approval_versions??[]).map(doc=>[doc._id,doc]));
@@ -635,7 +649,9 @@ export async function restoreBackup(client, payload, target, current) {
 }
 
 function streamHelpers(){
-  const beforeSalesRecords=backupCollections.filter(name=>name!=='youzan_sales_records');
+  const beforeOrderTrash=backupCollections.filter(name=>name!=='purchase_order_trash');
+  const beforeTableOrders=beforeOrderTrash.filter(name=>!tableOrderCollections.includes(name));
+  const beforeSalesRecords=beforeTableOrders.filter(name=>name!=='youzan_sales_records');
   const beforeYouzan=beforeSalesRecords.filter(name=>!youzanReportCollections.includes(name));
   const beforeNotifications=beforeYouzan.filter(name=>!dailyNotificationCollections.includes(name));
   const beforeBooking=beforeNotifications.filter(name=>!bookingCollections.includes(name));
@@ -653,5 +669,5 @@ function streamHelpers(){
   const beforeImports=beforeLifecycle.filter(name=>name!=='purchase_import_sources');
   const beforePurchases=beforeImports.filter(name=>name!=='purchases');
   const beforeFeedback = beforePurchases.filter(name => !feedbackCollections.includes(name));
-  return {collections:backupCollections,legacyCollectionLists:[beforeSalesRecords,beforeYouzan,beforeNotifications,beforeBooking,beforeObservation,beforeDirect,beforeDemands,beforeSuccession,beforeBoth,beforeSettlement,beforePortalDevelopment,beforeSupplierAccounts,beforePreparation,beforeFeishu,beforeLifecycle,beforeImports,beforePurchases,beforeFeedback,beforeFeedback.filter(name=>!['permission_templates','permission_audit'].includes(name))],excludedCollections:backupExcludedCollections,sessionCollections:backupSessionCollections,canonical,validateRelations,inspectFeishuVersion,inspectSupplierIntakeFile,validateObservationDocument:validObservationDocument,validateTarget,createIndexes};
+  return {collections:backupCollections,legacyCollectionLists:[beforeOrderTrash,beforeTableOrders,beforeSalesRecords,beforeYouzan,beforeNotifications,beforeBooking,beforeObservation,beforeDirect,beforeDemands,beforeSuccession,beforeBoth,beforeSettlement,beforePortalDevelopment,beforeSupplierAccounts,beforePreparation,beforeFeishu,beforeLifecycle,beforeImports,beforePurchases,beforeFeedback,beforeFeedback.filter(name=>!['permission_templates','permission_audit'].includes(name))],excludedCollections:backupExcludedCollections,sessionCollections:backupSessionCollections,canonical,validateRelations,inspectFeishuVersion,inspectSupplierIntakeFile,validateObservationDocument:validObservationDocument,validateTarget,createIndexes};
 }

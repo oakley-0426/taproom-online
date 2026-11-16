@@ -62,7 +62,9 @@ function OrderDetails({order,day}: {order: Order; day?: string}) {
       <span>{yuan.format(order.paymentFen / 100)}</span>
     </summary>
     <div className="youzan-order-info">
-      <span>付款于 {displayTime(order.paidAt)}</span>
+      <span>交易单创建时间 {order.createdAt ? displayTime(order.createdAt) : "未提供"}</span>
+      <span>付款时间 {displayTime(order.paidAt)}</span>
+      <span>交易成功时间 {order.succeededAt ? displayTime(order.succeededAt) : "未记录"}</span>
       <span>{tradeLabels[order.status] ?? (order.status || '交易状态待核对')}</span>
       <span>{order.refundState === null ? '退款状态待核对' : refundLabels[order.refundState] ?? '退款状态待核对'}</span>
     </div>

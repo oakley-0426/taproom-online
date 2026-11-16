@@ -17,7 +17,7 @@ export type BoardBeer=Pick<Beer,'id'|'name'|'brewery'|'style'|'styleLabel'|'orig
 export type BoardCandidate={beer:BoardBeer;available:number;manual:boolean};
 export type BoardPlan={version:number;nextBeerId:string;nextBeerName:string;expectedOn:string;liters:number|null;preparationDays:number|null;selectedAt:string|null;review:string;supplyLinked:boolean};
 export type BoardBinding={id:string;kegId:string;tap:number;slot:string;paused:boolean;mountedAt:string|null;beer:BoardBeer|null;issue:string};
-export type BoardLiveRow={slot:Slot;current:BoardBinding|null;waiting:{beer:BoardBeer;kegId:string}|null;reserve:{beer:BoardBeer;kegId:string}|null;reserveIds:string[];readySelection:boolean;nextName:string;nextStatus:string;plan:BoardPlan|null;candidates:BoardCandidate[]};
+export type BoardLiveRow={slot:Slot;current:BoardBinding|null;waiting:{beer:BoardBeer;kegId:string}|null;reserve:{beer:BoardBeer;kegId:string}|null;reserveIds:string[];readySelection:boolean;nextName:string;nextStatus:string;plan:BoardPlan|null;candidates:BoardCandidate[];pickBlocked?:boolean};
 export type BoardStock={beer:BoardBeer;kegs:Pick<Keg,'id'|'liters'|'status'|'expires'|'remaining'|'slot'>[];available:number;selectedBy:string[];selectedAt:string|null;review:string[]};
 export type BoardOrderLine=CatalogInventoryLine&{supplierName:string;liters:number;logistics:string;shipmentLabels:string[]};
 export type BoardOrder={beer:BoardBeer;outstanding:number;reserved:number|null;transit:number|null;needsReview:boolean;lines:BoardOrderLine[]};
@@ -75,6 +75,25 @@ function unavailableForPick(rotation:ReturnType<typeof boardRotation>,plans:Succ
  return unavailable;
 }
 
+/** Narrow board operators must not erase a linked supply or an explicit
+ * logistics commitment while replacing an in-store selection. */
+export function protectedBoardPlan(plan:SuccessionPlan|undefined){
+ return !!(plan?.nextBeerId&&(plan.supply||plan.expectedOn||plan.liters!==null||plan.preparationDays!==null));
+}
+export function assertScopedBoardInput(input:unknown){
+ if(!input||typeof input!=='object'||Array.isArray(input))throw new SuccessionError('当前权限仅可办理在库下一款预选',403);
+ const value=input as Record<string,unknown>;
+ const shared=['source','action','revision','slotId','version','confirmed'];
+ if(value.source!=='board'||(value.action!=='save'&&value.action!=='cancel')||
+   Object.keys(value).some(key=>!(value.action==='save'?[...shared,'nextBeerId','expectedOn','liters','preparationDays','supply']:shared).includes(key))||
+   value.action==='save'&&(value.expectedOn!==''||value.liters!==null||value.preparationDays!==null||value.supply!==null)){
+  throw new SuccessionError('当前权限仅可办理在库下一款预选，不可改供给、规格或交期',403);
+ }
+}
+export function assertScopedBoardPlan(plan:SuccessionPlan|undefined){
+ if(protectedBoardPlan(plan))throw new SuccessionError('原安排含供给或交期，请由店长调整',403);
+}
+
 /** Called for the new entry before the shared transaction's revision fence.
  * The original succession entry retains its broader pending/partial workflow. */
 export function assertBoardSelection(input:any,state:Store,plans:SuccessionPlan[],today:string){
@@ -87,7 +106,7 @@ export function assertBoardSelection(input:any,state:Store,plans:SuccessionPlan[
  if(!boardAvailableKegs(state,plans,slot,beer,today,input.liters).some(keg=>!unavailable.has(keg.id)))throw new SuccessionError('可用实物已变化，原意向保留，请刷新核对库存及占用',409);
 }
 
-export function boardOverview(state:Store,plans:SuccessionPlan[],sources:Record<string,any>[]=[],today=dayOf(new Date().toISOString()),options:{canViewPurchases?:boolean;canViewImages?:boolean;preparation?:BoardPreparation}={}):BoardOverview{
+export function boardOverview(state:Store,plans:SuccessionPlan[],sources:Record<string,any>[]=[],today=dayOf(new Date().toISOString()),options:{canViewPurchases?:boolean;canViewImages?:boolean;preparation?:BoardPreparation;scopedPicks?:boolean}={}):BoardOverview{
  const canViewPurchases=options.canViewPurchases===true,images=options.canViewImages===true;
  const inventory=catalogInventoryByBeer(state,sources,today),byId=new Map(state.beers.map(beer=>[beer.id,beer]));
  const rotation=boardRotation(state,boardArrangements(state,plans),today);
@@ -131,7 +150,7 @@ export function boardOverview(state:Store,plans:SuccessionPlan[],sources:Record<
   const selectedAt=stored?boardPreselectedAt(stored):null;
   const readySelection=!!(selectedAt&&stored&&nextBeer&&boardAvailableKegs(state,plans,slot,nextBeer,today,stored.liters).some(keg=>!unavailable.has(keg.id)&&(eligibleForImplicitReserve(keg,lastSelectionSavedAt(stored))||position?.reserve?.id===keg.id)));
   const review=selectedAt&&!readySelection?'已保存意向待核对：在库、规格或占用状态已变化':stored?.reviewReason||'';
-  return {slot,current:current?binding(current):null,waiting:displayKeg(position?.waiting),reserve:displayKeg(position?.reserve),reserveIds,readySelection,nextName,nextStatus,plan:stored?{version:stored.version,nextBeerId:intendedId,nextBeerName:nextName,expectedOn:stored.expectedOn,liters:stored.liters,preparationDays:stored.preparationDays,selectedAt,review,supplyLinked:!!stored.supply}:null,candidates};
+  return {slot,current:current?binding(current):null,waiting:displayKeg(position?.waiting),reserve:displayKeg(position?.reserve),reserveIds,readySelection,nextName,nextStatus,plan:stored?{version:stored.version,nextBeerId:intendedId,nextBeerName:nextName,expectedOn:stored.expectedOn,liters:stored.liters,preparationDays:stored.preparationDays,selectedAt,review,supplyLinked:!!stored.supply}:null,candidates,...(options.scopedPicks&&protectedBoardPlan(stored)?{pickBlocked:true}:{})};
  })}));
  const uncategorizedBeers=state.beers.filter(beer=>!beerBoard(beer,state));
  return {boards,unarranged:state.sessions.filter(session=>!session.end&&!slots.some(slot=>slot.id===session.slot)).map(binding),uncategorized:{count:uncategorizedBeers.length,beers:uncategorizedBeers.map(beer=>displayBeer(beer,false)),stock:stock.filter(row=>!boardOf(row.beer)),ordered:ordered.filter(row=>!boardOf(row.beer))},canViewPurchases};

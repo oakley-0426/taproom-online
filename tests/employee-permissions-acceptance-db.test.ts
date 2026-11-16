@@ -15,7 +15,7 @@ const {actor, createSession, passwordHash} = await import('../lib/auth');
 const {authorizeCommit, PermissionError} = await import('../lib/authorization');
 const {initial, command} = await import('../lib/domain');
 const {readStore, saveStore} = await import('../db/store');
-const {builtInTemplates} = await import('../lib/permissions');
+const {builtInTemplates,staffOperationPermissions,staffOperationsPolicyVersion} = await import('../lib/permissions');
 const team = await import('../app/api/team/route');
 const store = await import('../app/api/store/route');
 const catalog = await import('../app/api/catalog/route');
@@ -195,7 +195,7 @@ try {
   });
   await scenario('Manager ceiling: manager cannot grant beyond own scope, delegate staff management, edit templates or manage seniors', async () => {
     const management: Permission[] = ['employee.view', 'employee.create', 'employee.grant', 'employee.reset', 'employee.disable', 'employee.managers', 'template.edit'];
-    const manager = await user('manager', management, 'manager', {deny: ['inventory.receive']});
+    const manager = await user('manager', [...management,...staffOperationPermissions], 'manager', {deny: ['inventory.receive']});
     await user('subordinate', [], 'staff'); await user('peer', [], 'manager');
     await user('legacy-admin', [], 'staff', {templateId: undefined, role: 'admin'});
     const before = await db.collection('users').countDocuments();
@@ -244,12 +244,23 @@ try {
   await scenario('New template race: concurrent first employee creation and role edit leave the new employee under the final template', async () => {
     const responses = await Promise.all([
       team.POST(req('/api/team', 'POST', {username: 'new-worker', name: 'New Worker', password: randomUUID(), templateId: 'staff', allow: [], deny: []})),
-      patch({action: 'template', templateId: 'staff', version: 0, permissions: ['beer.view']}),
+      patch({action: 'template', templateId: 'staff', version: 0, permissions: ['beer.view'],staffOperationsPolicyVersion}),
     ]);
     for (const response of responses) await expectStatus(response, 200);
     const worker = await db.collection('users').findOne({username: 'new-worker'}); assert(worker);
     const token = await createSession(String(worker._id));
     assert.deepEqual((await actor(req('/api/account', 'GET', undefined, token)))!.permissions, ['beer.view']);
+  });
+  await scenario('Old template clients preserve unseen staff operations; a current client can explicitly remove them', async () => {
+    const token=await user('worker',[],'staff');
+    const oldClient=(version:number)=>patch({action:'template',templateId:'staff',version,permissions:['beer.view']});
+    await expectStatus(await oldClient(0),200);
+    const permissions=async()=>(await actor(req('/api/account','GET',undefined,token)))!.permissions;
+    assert.deepEqual((await permissions()).slice().sort(),[...staffOperationPermissions,'beer.view'].sort(),'an old tab cannot revoke grants it never displayed');
+    await expectStatus(await oldClient(1),200);
+    assert.deepEqual((await permissions()).slice().sort(),[...staffOperationPermissions,'beer.view'].sort(),'repeated old-client saves still preserve these grants');
+    await expectStatus(await patch({action:'template',templateId:'staff',version:2,permissions:['beer.view'],staffOperationsPolicyVersion}),200);
+    assert.deepEqual(await permissions(),['beer.view'],'a current permission editor can deliberately revoke both defaults');
   });
   await scenario('Session lifecycle: disabling and enabling never revives old device sessions; reset invalidates newly created sessions', async () => {
     const old1 = await user('worker', [], 'staff'), old2 = await createSession('worker');

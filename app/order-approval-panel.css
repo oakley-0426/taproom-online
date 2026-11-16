@@ -1,0 +1,121 @@
+.order-approval-panel {
+  margin: 18px 0; padding: 20px; min-width: 0; border: 1px solid #d6d1c4;
+  border-radius: 12px; background: #fffdf8; color: #25342b; scroll-margin-top: 24px;
+}
+/* This programmatically focused section is a reading destination, not a control. */
+.order-approval-panel:focus { outline: none; }
+.order-approval-heading, .order-approval-heading-actions {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+}
+.order-approval-heading h3 { margin: 0; font-size: 1.1rem; }
+.order-approval-heading p { margin: 4px 0 0; color: #697060; font-size: .85rem; }
+.order-approval-heading button { white-space: normal; }
+.order-approval-status { font-size: .8rem; background: #ebece5; padding: 5px 9px; border-radius: 6px; }
+.order-approval-status.status-approved { background: #deeedf; color: #245731; }
+.order-approval-status.status-rejected, .order-approval-status.status-failed { background: #f6e9df; color: #814b2c; }
+.order-approval-body { margin-top: 14px; }
+.order-approval-summary {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px 24px;
+  padding: 12px 14px; border-radius: 8px; background: #f0f0e8;
+}
+.order-approval-summary > div { display: grid; gap: 4px; min-width: 0; }
+.order-approval-summary small, .order-approval-summary span { font-size: .8rem; color: #626b5e; }
+.order-approval-summary strong { overflow-wrap: anywhere; }
+.order-approval-summary .order-approval-amount { flex-shrink: 0; text-align: right; }
+.order-approval-total { font-size: 1.35rem; color: #32523c; font-variant-numeric: tabular-nums; }
+.order-approval-total.is-pending { font-size: 1rem; font-weight: 600; color: #7a5923; }
+.order-approval-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; }
+.order-approval-section-heading h4 { margin: 0; font-size: .95rem; }
+.order-approval-line-head, .order-approval-lines li {
+  display: grid; grid-template-columns: minmax(0,1fr) 76px 120px 90px; gap: 12px; align-items: center;
+}
+.order-approval-line-head { padding: 8px 10px; background: #f7f6ef; color: #68715e; font-size: .8rem; border-bottom: 1px solid #e5e2d8; }
+.order-approval-line-head > :nth-child(n+2) { text-align: right; }
+.order-approval-lines { list-style: none; padding: 0; margin: 0; }
+.order-approval-lines li { padding: 11px 10px; border-bottom: 1px solid #e5e2d8; scroll-margin-top: 24px; }
+.order-approval-lines li.needs-review { background: #fffcf3; }
+.order-approval-lines span { display: grid; gap: 3px; min-width: 0; }
+.order-approval-lines b { overflow-wrap: anywhere; font-size: .92rem; }
+.order-approval-lines small { color: #667061; font-size: .8rem; }
+.order-approval-line-quantity, .order-approval-line-amount { text-align: right; font-variant-numeric: tabular-nums; }
+.order-approval-line-quantity > small, .order-approval-line-amount > small:first-child { display: none; }
+.order-approval-line-amount strong { font-size: .92rem; overflow-wrap: anywhere; }
+.order-approval-line-link { color: #376447; font-size: .85rem; text-decoration: underline; text-underline-offset: 3px; min-height: 44px; display: flex; align-items: center; justify-content: flex-end; }
+.order-approval-panel :is(a, summary, li[tabindex]):focus-visible { outline: 2px solid #396a4b; outline-offset: 3px; border-radius: 3px; }
+.order-approval-warning { padding: 10px 12px; margin: 12px 0; background: #fbf1dc; border: 1px solid #e7d6ad; border-radius: 8px; overflow-wrap: anywhere; font-size: .88rem; }
+.order-approval-warning p { margin: 4px 0; }
+.order-approval-issue { display: flex; justify-content: space-between; align-items: center; gap: 8px 16px; flex-wrap: wrap; }
+.order-approval-checklist button[data-variant=link] { min-height: 36px; padding: 4px 0; }
+.order-approval-configuration summary { cursor: pointer; color: #376447; width: fit-content; min-height: 36px; align-content: center; }
+.order-approval-config-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; margin: 8px 0; }
+.order-approval-config-actions .booking-definition-link { color: #376447; padding: 8px 0; min-height: 44px; align-content: center; }
+.order-approval-fields { border: 0; padding: 0; margin: 18px 0 10px; min-width: 0; }
+.order-approval-fields legend { font-weight: 700; padding: 0; margin-bottom: 10px; font-size: .95rem; }
+.order-approval-applicant { margin: 0 0 10px; color: #626b5e; font-size: .85rem; }
+.order-approval-fields label { display: grid; gap: 6px; min-width: 0; font-size: .9rem; }
+.order-approval-fields input, .order-approval-fields select {
+  width: 100%; min-width: 0; max-width: 100%; min-height: 44px; border: 1px solid #c6cabd;
+  border-radius: 7px; background: #fff; padding: 8px; color: inherit; box-sizing: border-box;
+}
+.order-approval-fields :disabled { background: #efefe9; color: #697060; }
+.order-approval-form-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; }
+.order-approval-help { margin: 8px 0 14px; font-size: .8rem; color: #68715e; }
+.order-approval-evidence-heading { display: flex; gap: 4px 12px; flex-wrap: wrap; align-items: baseline; margin: 14px 0 10px; }
+.order-approval-evidence-heading strong { font-size: .95rem; }
+.order-approval-evidence-heading span { color: #68715e; font-size: .8rem; }
+.order-approval-upload { margin-top: 10px; }
+.order-approval-upload small { color: #68715e; font-size: .8rem; line-height: 1.6; }
+.order-approval-upload-details { margin-top: 8px; }
+.order-approval-upload-details summary { min-height: 44px; width: fit-content; cursor: pointer; align-content: center; color: #376447; font-size: .9rem; }
+.order-approval-attachment { display: flex; align-items: center; gap: 12px; border: 1px solid #deded4; border-radius: 8px; padding: 10px; margin: 8px 0; }
+.order-approval-attachment > div { display: flex; align-items: center; justify-content: space-between; flex: 1; flex-wrap: wrap; gap: 4px 12px; min-width: 0; overflow-wrap: anywhere; }
+.order-approval-attachment strong { font-size: .85rem; overflow-wrap: anywhere; min-width: 0; }
+.order-approval-thumbnail { flex: none; width: 64px; padding: 0; border: 0; background: #eee; cursor: zoom-in; }
+.order-approval-thumbnail img { display: block; width: 64px; height: 64px; object-fit: contain; }
+.order-approval-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 16px 0 0; border-top: 1px solid #e6e3da; padding-top: 14px; }
+.order-approval-action-hint { flex-basis: 100%; margin: 0; color: #626b5e; font-size: .85rem; }
+.order-approval-actions button { min-height: 44px; height: auto; white-space: normal; }
+.order-approval-confirm { display: flex; align-items: flex-start; gap: 8px; flex-basis: 100%; font-size: .9rem; padding-block: 8px; }
+.order-approval-confirm input { width: 18px; height: 18px; flex: none; margin: 2px 0 0; }
+.order-approval-external { font-weight: 600; color: #376447; text-decoration: underline; text-underline-offset: 3px; min-height: 44px; align-content: center; }
+.order-approval-footer { margin: 10px 0 0; font-size: .8rem; color: #66705f; }
+.order-approval-image-dialog { margin: auto; max-width: calc(100vw - 24px); width: 1000px; max-height: calc(100dvh - 24px); padding: 16px; border: 1px solid #babeb1; border-radius: 12px; background: #fffdf8; color: #25342b; }
+.order-approval-image-dialog::backdrop { background: rgb(15 25 17 / .65); }
+.order-approval-image-dialog header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.order-approval-image-dialog header strong { overflow-wrap: anywhere; min-width: 0; }
+.order-approval-image-scroll { overflow: auto; max-height: calc(100dvh - 150px); }
+.order-approval-image-scroll img { display: block; max-width: 100%; max-height: calc(100dvh - 160px); object-fit: contain; margin: auto; }
+.order-approval-image-scroll.is-zoomed img { max-width: none; max-height: none; }
+.order-approval-payment { margin-top: 18px; padding: 16px; background: #f0f3e9; border: 1px solid #cbd5c3; border-radius: 10px; }
+.order-approval-payment form { display: grid; gap: 12px; }
+.order-approval-payment fieldset { min-width: 0; border: 1px solid #ced5c7; border-radius: 8px; padding: 12px; margin: 10px 0; }
+.order-approval-payment label { display: grid; gap: 6px; margin: 12px 0; }
+.order-approval-payment input { width: 100%; min-width: 0; min-height: 44px; padding: 8px; border: 1px solid #c6cabd; border-radius: 6px; box-sizing: border-box; }
+.order-approval-payment input[readonly] { background: #e9ede3; color: #526349; }
+.order-approval-payment button { min-height: 44px; padding: 8px 14px; border-radius: 7px; border: 1px solid #b7c4ae; background: #fffdf8; margin-right: 8px; }
+.order-approval-payment legend { font-weight: 600; }
+.order-approval-panel button, .order-approval-image-dialog button { min-height: 44px; }
+.order-approval-saved { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 14px 16px; margin: 12px 0; border: 1px solid #c9d7c4; border-radius: 10px; background: #eff5eb; }
+.order-approval-saved p { margin: 0; }
+.order-approval-saved small { display: block; color: #626b5e; margin-top: 4px; }
+.order-approval-saved button { min-height: 44px; }
+@media (max-width: 600px) {
+  .order-approval-panel { padding: 14px; margin: 14px 0; }
+  .order-approval-heading { gap: 6px; }
+  .order-approval-heading-actions { width: 100%; }
+  .order-approval-summary { align-items: flex-start; flex-wrap: wrap; padding: 10px; }
+  .order-approval-summary .order-approval-amount { text-align: left; }
+  .order-approval-line-head { display: none; }
+  .order-approval-lines li { grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 8px 12px; padding: 12px 8px; }
+  .order-approval-line-name { grid-column: 1 / -1; }
+  .order-approval-line-quantity, .order-approval-line-amount { text-align: left; }
+  .order-approval-line-quantity > small, .order-approval-line-amount > small:first-child { display: block; }
+  .order-approval-line-link { grid-column: 1 / -1; min-height: 44px; justify-content: flex-start; }
+  .order-approval-form-grid { grid-template-columns: minmax(0,1fr); gap: 12px; }
+  .order-approval-issue { gap: 0; }
+  .order-approval-attachment { align-items: flex-start; gap: 10px; }
+  .order-approval-actions > button, .order-approval-saved > button { width: 100%; }
+  .order-approval-checklist button[data-variant=link], .order-approval-configuration summary { min-height: 44px; }
+  .order-approval-external { display: block; padding: 10px 0; }
+  .order-approval-image-dialog { padding: 12px; }
+}

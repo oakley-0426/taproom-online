@@ -1,3 +1,4 @@
+import {saleCupSpec,uniqueBeerMatch} from './youzan-product-match';
 import {createHash} from 'node:crypto';
 import type {ClientSession, Db} from 'mongodb';
 import {authorizedTransaction, type AuthorizedActor} from './authorization';
@@ -7,7 +8,7 @@ import {SyncProblem, validReportDay, youzanReportWindow} from './youzan-sync';
 export const mappingPermissions = ['report.view','report.update','beer.view'] as const;
 export type MappingPeriod = {fromDay: string; kind: 'beer'|'packaged'|'nonBeer'; beerId: string | null; cupMl: number | null};
 export type MappingRecord = {_id: string; kind: 'mapping'; productId: string; skuId: string | null; version: number; periods: MappingPeriod[]};
-type Product = {key: string; productId: string; skuId: string | null; title: string; sku: string; quantity: number};
+type Product = {key: string; productId: string; skuId: string | null; title: string; sku: string; quantity: number; mixedLabels?: boolean};
 export function salesMappingKey(productId?: string | null, skuId?: string | null) {
   if (typeof productId !== 'string' || !productId.trim()) return null;
   return createHash('sha256').update(JSON.stringify([productId, skuId || null])).digest('hex');
@@ -65,7 +66,10 @@ async function dayProducts(db:Db, day:string,session?:ClientSession){
       // A named variant with no stable variant ID cannot safely share a product-only mapping.
       if(!key || !item.itemId || (!item.skuId && item.skuName)) continue;
       const existing=products.get(key);
-      if(existing) existing.quantity+=item.quantity;
+      if(existing) {
+        existing.quantity+=item.quantity;
+        if(existing.title!==item.title || existing.sku!==(item.skuName??'')) existing.mixedLabels=true;
+      }
       else products.set(key,{key,productId:item.itemId,skuId:item.skuId||null,title:item.title,sku:item.skuName||'',quantity:item.quantity});
     }
   }
@@ -76,9 +80,14 @@ export async function readSalesMappings(db:Db,day:string) {
   const records=await db.collection<MappingRecord>('youzan_sales_records').find({_id:{$in:[...products.keys()].map(k=>'mapping/'+k)},kind:'mapping'}).toArray();
   const byId=new Map(records.map(r=>[r._id,r]));
   const beers=await db.collection<{_id:string;name:string}>('beers').find({},{projection:{name:1}}).sort({name:1,_id:1}).toArray();
-  return {day,canEdit:true,beers:beers.map(r=>({id:r._id,name:r.name})),products:[...products.values()].map(p=>{
+  const choices=beers.map(r=>({id:r._id,name:r.name}));
+  return {day,canEdit:true,beers:choices,products:[...products.values()].map(p=>{
     const record=byId.get('mapping/'+p.key);
-    return {...p,mapping:mappingOnDay(record,day),version:record?.version??0};
+    const mapping=mappingOnDay(record,day);
+    const matched=!mapping && !p.mixedLabels ? uniqueBeerMatch(choices,p.title) : null;
+    const cup=matched ? saleCupSpec(p.sku) : null;
+    const automatic=matched && cup ? {kind:'beer' as const,beerId:matched.id,cupMl:cup.cupMl} : null;
+    return {...p,mapping,automatic,matchedBeerId:matched?.id??null,version:record?.version??0};
   }).sort((a,b)=>a.title.localeCompare(b.title,'zh-CN')||a.sku.localeCompare(b.sku,'zh-CN'))};
 }
 export async function writeSalesMapping(user:AuthorizedActor,command:Command){

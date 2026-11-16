@@ -26,9 +26,9 @@ try{
  assert.equal(failed.status,400);assert.equal(rejected.executionStatus,'rejected');assert.match(rejected.message,/补录原因/);assert.deepEqual(await readStore('admin'),before);
  const received=await success('purchaseReceive',{purchaseId:id,count:1,confirmed:true,correctionReason:'合成闭店补录'});assert.equal(received.result.remainingCount,2);assert.equal(received.result.ids.length,1);
  console.log('PASS usability API: explicit closed-day rejection leaves no writes, corrected receipt succeeds');
- const stable=await readStore('admin'),original=Collection.prototype.replaceOne;
- Collection.prototype.replaceOne=async function(this:Collection,...args:any[]){if(this.dbName===database&&this.collectionName==='kegs')throw Error('synthetic transaction interruption');return original.apply(this,args as any);} as typeof original;
- let interrupted:Response;try{interrupted=await send('purchaseReceive',{purchaseId:id,count:1,confirmed:true,correctionReason:'合成事务中断'});}finally{Collection.prototype.replaceOne=original;}
+ const stable=await readStore('admin'),original=Collection.prototype.bulkWrite;
+ Collection.prototype.bulkWrite=async function(this:Collection,...args:any[]){if(this.dbName===database&&this.collectionName==='kegs')throw Error('synthetic transaction interruption');return original.apply(this,args as any);} as typeof original;
+ let interrupted:Response;try{interrupted=await send('purchaseReceive',{purchaseId:id,count:1,confirmed:true,correctionReason:'合成事务中断'});}finally{Collection.prototype.bulkWrite=original;}
  const uncertain=await interrupted!.json();assert.equal(uncertain.executionStatus,'unknown');assert.deepEqual(await readStore('admin'),stable);
  const key=randomUUID(),reopen={day:stable.state.businessDay,confirmed:true};
  const originalReports=stable.state.reports;

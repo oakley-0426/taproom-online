@@ -9,11 +9,12 @@ import {sameOrigin} from './auth';
 import {identity,transaction} from './supplier-settlement-db';
 import {SupplierIntakeError} from './supplier-intake';
 import {readPurchaseImportBody,validatePurchaseImportImage,PURCHASE_IMPORT_IMAGE_LIMIT,recognizePurchaseImport,PurchaseImportError} from './purchase-import-db';
-import {withProviderBudget} from './provider-budget';
+import {withProviderBudget,ProviderBudgetError} from './provider-budget';
 import {can} from './permissions';
 import {canReviewPurchaseDocument} from './purchase-document';
 import {checkRows,invoiceTotals,invoiceFail,type BookingInvoice,type InvoiceRow} from './booking-invoice';
 import {bookingApprovalProvider,SubmissionRejected} from './booking-approval-client';
+import {resolveFeishuApplicant} from './feishu-identity';
 
 const pay=['purchase.view','purchase.pay','supplier.view'] as const;
 const updated=()=>new Date().toISOString();
@@ -23,7 +24,7 @@ type PrivateFile={_id:string;dataBase64:string};
 const files=(db:Db)=>db.collection<PrivateFile>('booking_payment_files');
 const isId=(v:unknown):v is string=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
 function view(doc:BookingInvoice) {
-  const {_id,requestId,sha256,...rest}=doc;
+  const {_id,requestId,sha256,orderPaymentMutations,orderPaymentAttempts,...rest}=doc;
   return {...rest,id:_id,attachmentUrl:'/api/procurement/booking-invoices/'+_id+'/file'};
 }
 async function get(db:Db,id:unknown,session?:ClientSession) {
@@ -38,6 +39,7 @@ function parseSupplier(value:unknown):string {
 }
 const response=(data:unknown,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
 export function invoiceError(e:unknown) {
+  if(e instanceof ProviderBudgetError)return response({message:e.message},429);
   if(e instanceof PermissionError)return response({message:e.message},403);
   if(e instanceof SupplierIntakeError||e instanceof PurchaseImportError||e instanceof FeishuApprovalError)return response({message:e.message},e.status);
   if(e instanceof SubmissionRejected)return response({message:e.message},502);
@@ -116,7 +118,7 @@ async function validateAllocations(db:Db,session:ClientSession,doc:BookingInvoic
     if(!targets.length||!targets[0]?.beerId||new Set(targets.map(p=>p?.beerId)).size!==1||targets.some(p=>p?.liters!==row.liters))invoiceFail('确认别名前请核对同一酒款和桶规格');
   }
   if(complete){
-    const others=await invoices(db).find({_id:{$ne:doc._id},supplierId:doc.supplierId,status:{$ne:'draft'},'rows.allocations.purchaseId':{$in:ids}},{session,projection:{rows:1}}).toArray();
+    const others=await invoices(db).find({_id:{$ne:doc._id},supplierId:doc.supplierId,$and:[{status:{$ne:'draft'}},{$or:[{status:{$nin:['rejected','canceled']}},{'payments.0':{$exists:true}}]}],'rows.allocations.purchaseId':{$in:ids}},{session,projection:{rows:1}}).toArray();
     const reserved=invoiceTotals(others.flatMap(d=>d.rows));
     for(const p of purchases) {
       const requested=sums.get(p.id)!;
@@ -130,6 +132,7 @@ async function saveMatch(user:AuthorizedActor,input:any,complete:boolean){
   const rows=checkRows(input.rows,complete);
   return transaction(user,pay,async(db,session)=>{
     const doc=await get(db,input.id,session),status=complete?'matched':'draft';
+    if(doc.orderPayment)invoiceFail('整单付款申请请从原订购单核对，不能拆分或修改分配',409);
     if(doc.status===status&&JSON.stringify(rows)===JSON.stringify(doc.rows))return doc;
     if(input.version!==doc.version||!['draft','matched','failed'].includes(doc.status)||doc.payments?.length)invoiceFail('单据已变化或已有付款/审批，请重新核对',409);
     await validateAllocations(db,session,doc,rows,complete);
@@ -139,7 +142,7 @@ async function saveMatch(user:AuthorizedActor,input:any,complete:boolean){
     return get(db,doc._id,session);
   });
 }
-async function syncSubmission(user:AuthorizedActor,doc:BookingInvoice,provider:ReturnType<typeof bookingApprovalProvider>){
+export async function syncBookingSubmission(user:AuthorizedActor,doc:BookingInvoice,provider:ReturnType<typeof bookingApprovalProvider>){
   const result=await provider.read(doc);
   return transaction(user,pay,async(db,session)=>{
     const current=await get(db,doc._id,session);
@@ -154,20 +157,32 @@ async function syncSubmission(user:AuthorizedActor,doc:BookingInvoice,provider:R
     return get(db,current._id,session);
   });
 }
-async function submit(user:AuthorizedActor,input:any,provider:ReturnType<typeof bookingApprovalProvider>){
+export async function submitBookingInvoice(user:AuthorizedActor,input:any,provider:ReturnType<typeof bookingApprovalProvider>,resolve:typeof resolveFeishuApplicant=resolveFeishuApplicant){
   const db:Db=await getDb();let original=await get(db,input.id);
+  const recoveringUnknown=['unknown','submitting'].includes(original.status);
+  if(original.orderPayment&&input.confirmed!==true)invoiceFail('请核对并明确确认本次整单付款审批');
+  if(original.orderPayment&&original.orderPayment.applicantId!==user.id)invoiceFail('请由原发起人提交或重试本次付款申请',403);
   if(['submitted','approved','rejected','canceled'].includes(original.status))return original;
   if(original.status==='submitting'&&Date.now()-Date.parse(original.updatedAt)<90000)return original;
   if(['submitting','unknown'].includes(original.status)){
-    original=await syncSubmission(user,original,provider);
+    original=await syncBookingSubmission(user,original,provider);
     if(!['submitting','unknown'].includes(original.status))return original;
   }
-  if(!provider.capability.ready)invoiceFail(provider.capability.message,503);
+  if(original.orderPayment){
+    const applicant=await resolve(user.id);
+    const preflight=await provider.inspectOrderPayment(applicant,{id:original.supplierId,name:original.supplierName});
+    if(!preflight.ready)invoiceFail(preflight.message,503);
+    if(preflight.formFingerprint!==original.orderPayment.definitionFingerprint)invoiceFail('付款表单已变化，请重新保存核对',409);
+  }else if(!provider.capability.ready)invoiceFail(provider.capability.message,503);
   const locked=await transaction(user,pay,async(db,session)=>{
     const doc=await get(db,input.id,session);
     if(doc.version!==original.version)return {doc};
     if(doc.version!==input.version)invoiceFail('单据版本已变化，请刷新后核对',409);
     if(!['matched','failed','unknown','submitting'].includes(doc.status)||doc.payments?.length)invoiceFail('请先保存完整匹配，核对后提交付款审批',409);
+    if(doc.orderPayment){
+      const {validateOrderPaymentSubmission}=await import('./order-payment-db');
+      await validateOrderPaymentSubmission(db,session,user,doc,resolve);
+    }
     const numbers=await validateAllocations(db,session,doc,checkRows(doc.rows,true),true);
     const file=await files(db).findOne({_id:doc.sha256},{session});
     if(!file)invoiceFail('申请原件不存在',409);
@@ -182,7 +197,7 @@ async function submit(user:AuthorizedActor,input:any,provider:ReturnType<typeof 
   try{
     const instanceCode=await provider.create(locked.doc,locked.bytes,locked.numbers);
     next={status:'submitted',instanceCode,message:''};
-  }catch(error){next=error instanceof SubmissionRejected?{status:'failed',message:error.message}:{status:'unknown',message:'发起结果待查询，请刷新原申请后重试'};}
+  }catch(error){next=error instanceof SubmissionRejected&&!recoveringUnknown?{status:'failed',message:error.message}:{status:'unknown',message:'发起结果待查询，请刷新原申请后重试'};}
   // Persist the external outcome even if the initiating session expired during the call.
   await invoices(db).updateOne({_id:locked.doc._id,requestId:locked.doc.requestId,status:'submitting'},{$set:{...next,updatedAt:updated()},$inc:{version:1}});
   return get(db,locked.doc._id);
@@ -194,16 +209,25 @@ export async function mutateBookingInvoice(request:Request,deps:Dependencies={})
   const input=JSON.parse((await readPurchaseImportBody(request,256*1024)).toString());
   if(input?.action==='inspectDefinition'&&Object.keys(input).length===1){
     const p=(deps.provider||bookingApprovalProvider)(user.id);
-    return response({definition:await withProviderBudget(request,'employee:'+user.id,()=>p.inspectDefinition())});
+    return response({definition:await withProviderBudget(request,'employee:'+user.id,async()=>p.inspectDefinition(await resolveFeishuApplicant(user.id)))});
   }
   if(!input||!isId(input.id)||!Number.isSafeInteger(input.version)||input.version<1)invoiceFail('请重新读取付款单后操作');
   if(input.action==='save'||input.action==='saveDraft')return response({invoice:view(await saveMatch(user,input,input.action==='save'))});
-  const provider=(deps.provider||bookingApprovalProvider)(user.id);
-  if(input.action==='submit')return response({invoice:view(await submit(user,input,provider))});
+  let provider=(deps.provider||bookingApprovalProvider)(user.id);
+  const currentInvoice=await get(await getDb(),input.id);
+  if(currentInvoice.orderPayment){
+    const raw=provider;
+    provider={...raw,
+      inspectOrderPayment:(...args:Parameters<typeof raw.inspectOrderPayment>)=>withProviderBudget(request,'employee:'+user.id,()=>raw.inspectOrderPayment(...args)),
+      create:(...args:Parameters<typeof raw.create>)=>withProviderBudget(request,'employee:'+user.id,()=>raw.create(...args)),
+      read:(...args:Parameters<typeof raw.read>)=>withProviderBudget(request,'employee:'+user.id,()=>raw.read(...args)),
+    };
+  }
+  if(input.action==='submit')return response({invoice:view(await submitBookingInvoice(user,input,provider))});
   if(input.action==='refresh'){
     const doc=await get(await getDb(),input.id);
     if(['draft','matched','failed'].includes(doc.status))return response({invoice:view(doc)});
-    return response({invoice:view(await syncSubmission(user,doc,provider))});
+    return response({invoice:view(await syncBookingSubmission(user,doc,provider))});
   }
   invoiceFail('不支持的付款单操作');
 }

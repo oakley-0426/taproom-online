@@ -1,0 +1,14 @@
+.panel{margin:1.5rem 0;padding:1.25rem;border:1px solid var(--border,#ddd8cc);border-radius:1rem;background:var(--card,#fff);scroll-margin-top:1.5rem}
+.heading{display:flex;align-items:flex-start;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+.heading h2{margin:0}.heading p{margin:.5rem 0 0}
+.accounts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:.75rem;margin:1rem 0}
+.accounts button{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:.35rem;padding:.85rem;border:1px solid var(--border,#ddd8cc);border-radius:.75rem;min-height:6rem;background:transparent;overflow-wrap:anywhere}
+.accounts button.selected{outline:2px solid var(--primary,#936214);outline-offset:1px}
+.accounts button span{font-size:.875rem}
+.editor{display:grid;gap:.9rem;border-top:1px solid var(--border,#ddd8cc);padding-top:1rem}
+.editor h3,.editor p{margin:0}.editor label{display:grid;gap:.4rem}
+.editor select{max-width:100%;width:100%;min-height:2.75rem;padding:.6rem;border:1px solid var(--border,#ddd8cc);border-radius:.5rem;background:var(--background,#fff)}
+.editor label.confirm{display:flex;align-items:flex-start;gap:.6rem}.confirm input{width:1.2rem;height:1.2rem;flex-shrink:0;margin-top:.15rem}
+.actions{display:flex;gap:.6rem;flex-wrap:wrap}.actions button{min-height:2.75rem;white-space:normal}
+.error{color:var(--destructive,#a32d2d)}.pending{border-top:1px solid var(--border,#ddd8cc);margin-top:1rem;padding-top:.75rem}
+@media(max-width:600px){.panel{padding:1rem}.heading>button{width:100%}.actions>button{flex:1 1 8rem}}

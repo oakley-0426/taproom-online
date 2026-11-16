@@ -17,6 +17,7 @@ const statusNames:Record<string,string>={ACTIVE:'启用',INACTIVE:'停用',DELET
 function focusDefinitionPanel(){
   const panel=document.getElementById(panelId);
   if(!panel)return;
+  for(let parent:HTMLElement|null=panel.parentElement;parent;parent=parent.parentElement){if(parent instanceof HTMLDetailsElement)parent.open=true;}
   panel.scrollIntoView({block:'start',behavior:'instant'});
   panel.querySelector<HTMLButtonElement>('button')?.focus({preventScroll:true});
 }
@@ -40,9 +41,10 @@ export function BookingDefinitionAccessNotice({missing}:{missing:Permission[]}){
   </section>;
 }
 
-export function BookingDefinitionLink(){
+export function BookingDefinitionLink({onConfigure}:{onConfigure?:()=>boolean}={}){
   function follow(event:MouseEvent<HTMLAnchorElement>){
     if(event.button!==0||event.metaKey||event.ctrlKey||event.altKey||event.shiftKey)return;
+    if(onConfigure&&!onConfigure()){event.preventDefault();return;}
     // Clicking the same fragment a second time doesn't fire hashchange.
     if(window.location.hash==='#'+panelId){
       event.preventDefault();

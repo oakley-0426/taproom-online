@@ -1,13 +1,17 @@
+import {salesBoardHref,validSalesSlot} from '../lib/sales-board-link';
 import assert from 'node:assert/strict';
-import {allPermissions,builtInTemplates,type Permission} from '../lib/permissions';
+import {allPermissions,builtInTemplates,canOperateSalesSlots,effectivePermissions,permissionTemplateBase,requiredCommandPermissions,staffOperationsPolicyVersion,type Permission} from '../lib/permissions';
 import {canOpenManagementHub,canNavigateTo,compatibleWorkspaceView,navigationParent,preparationHref,primaryNavigation,systemNavigation,systemNavigationGroups,workspaceViews} from '../lib/system-navigation';
 import {initial,command} from '../lib/domain';
 import {visibleStore} from '../lib/visibility';
 
 const entries=(permissions:Permission[],mustChangePassword=false,isOwner=false)=>systemNavigation.filter(entry=>canNavigateTo({permissions,mustChangePassword,isOwner},entry.id)).map(entry=>entry.id);
-assert.equal(new Set(systemNavigation.map(entry=>entry.id)).size,23,'existing modules and the owner management entry retain stable routes');
-assert.deepEqual(entries([...allPermissions],false,true),systemNavigation.filter(entry=>!['developer-feedback','monthly-report'].includes(entry.id)).map(entry=>entry.id));
+assert.equal(new Set(systemNavigation.map(entry=>entry.id)).size,23,'retain other navigation routes after retiring standalone succession');
+assert.deepEqual(entries([...allPermissions],false,true),systemNavigation.filter(entry=>!['developer-feedback','monthly-report','counter-orders'].includes(entry.id)).map(entry=>entry.id));
 assert(canNavigateTo({permissions:[],isDeveloper:true},'monthly-report'));
+assert(canNavigateTo({permissions:[],isDeveloper:true},'counter-orders'));
+assert(!canNavigateTo({permissions:allPermissions,isOwner:true},'counter-orders'));
+assert(!canNavigateTo({permissions:allPermissions,mustChangePassword:true,isDeveloper:true},'counter-orders'));
 assert(!canNavigateTo({permissions:allPermissions,isDeveloper:true,mustChangePassword:true},'monthly-report'));
 assert(!canNavigateTo({permissions:allPermissions},'monthly-report'));
 assert(systemNavigation.every(entry=>canNavigateTo({permissions:allPermissions,isDeveloper:true},entry.id)));
@@ -34,7 +38,7 @@ assert.equal(systemNavigation.find(entry=>entry.id==='taps')?.label,'酒头与�
 for(const [page,parent] of [['catalog','beers'],['procurement','orders'],['boards','taps']] as const)assert.equal(navigationParent(page),parent,'nested pages keep their business parent');
 for(const page of ['account','team','pricing','posters','feedback'] as const)assert.equal(navigationParent(page),page);
 assert.deepEqual(primaryNavigation({permissions:['catalog.view']}).map(entry=>entry.id),['tap-control'],'catalog is available through More');
-assert.deepEqual(entries(builtInTemplates.staff.permissions),['tap-control','succession','board-overview','beers','stock','taps','boards','count','pricing','posters','feedback','account']);
+assert.deepEqual(entries(builtInTemplates.staff.permissions),['tap-control','preparation','board-overview','beers','stock','taps','boards','count','pricing','posters','feedback','account']);
 assert.deepEqual(entries(['beer.view']),['tap-control','beers','pricing','posters','feedback','account']);
 assert.deepEqual(entries(['employee.view']),['tap-control','team','feedback','account']);
 assert.deepEqual(entries(['purchase.view']),['tap-control','orders','procurement','feedback','account']);
@@ -44,7 +48,22 @@ assert(!canNavigateTo({permissions:['inventory.view']},'succession'));
 assert(canNavigateTo({permissions:['inventory.view','beer.view']},'succession'));
 assert(!canNavigateTo({permissions:['purchase.view']},'preparation'),'preparation navigation reflects all four actual read dependencies');
 assert(canNavigateTo({permissions:['purchase.view','beer.view','catalog.view','supplier.view']},'preparation'));
-for(const permission of ['purchase.view','beer.view','catalog.view','supplier.view'] as const)assert(!canNavigateTo({permissions:allPermissions.filter(item=>item!==permission)},'preparation'),'missing '+permission+' does not expose an unusable preparation entry');
+for(const permission of ['purchase.view','beer.view','catalog.view','supplier.view'] as const)assert(!canNavigateTo({permissions:allPermissions.filter(item=>item!==permission&&item!=='prep.order')},'preparation'),'missing '+permission+' does not expose an unusable preparation entry');
+const scopedStaff={permissions:builtInTemplates.staff.permissions};
+for(const page of ['orders','order-calendar','procurement','catalog','suppliers','reports','team','system-management'] as const)assert(!canNavigateTo(scopedStaff,page),'scoped staff do not get '+page);
+assert(!canNavigateTo({permissions:effectivePermissions(scopedStaff.permissions,[],['prep.order'])},'preparation'));
+assert(canOperateSalesSlots(scopedStaff));
+assert(!canOperateSalesSlots({permissions:effectivePermissions(scopedStaff.permissions,[],['board.operate'])}));
+const customized=['inventory.view','beer.view','inventory.print'] as const;
+assert.deepEqual(permissionTemplateBase('staff',{permissions:customized}),[...customized,'board.operate','prep.order']);
+assert.deepEqual(permissionTemplateBase('staff',{permissions:customized,staffOperationsPolicyVersion}),customized,'once set, explicit role settings are respected');
+assert.deepEqual(permissionTemplateBase('legacy-staff',{permissions:customized}),customized);
+assert(!builtInTemplates['legacy-staff'].permissions.includes('board.operate'),'protected legacy role stays unchanged');
+const commandScope={closedDays:[],businessDay:'2026-11-01'};
+assert.deepEqual(requiredCommandPermissions('assign',{},commandScope,scopedStaff),['board.operate']);
+assert.deepEqual(requiredCommandPermissions('mount',{assignForBoard:true},commandScope,scopedStaff),['tap.mount','board.operate']);
+assert.deepEqual(requiredCommandPermissions('assign',{},commandScope,{permissions:['inventory.assign','board.operate']}),['inventory.assign']);
+assert.deepEqual(requiredCommandPermissions('purchaseReceive',{slot:'A1'},commandScope,scopedStaff),['purchase.view','purchase.receive','inventory.receive','inventory.assign']);
 assert(!canNavigateTo({permissions:['purchase.view']},'stock'));
 assert(!canNavigateTo({permissions:['inventory.view']},'orders'));
 assert(canNavigateTo({permissions:['purchase.view']},'orders'));
@@ -55,7 +74,7 @@ assert.equal(compatibleWorkspaceView(null,'stock'),'stock');
 for(const view of workspaceViews.filter(view=>view!=='stock'))assert.equal(compatibleWorkspaceView({permissions:['purchase.view']},view),view);
 for(const view of workspaceViews)assert(systemNavigation.some(entry=>entry.id===view));
 for(const id of ['stock','taps','boards','beers','count','reports'] as const)assert.equal(systemNavigation.find(entry=>entry.id===id)?.href,'/?view='+id,'old bookmarks remain valid');
-for(const id of ['orders','procurement','tap-control','catalog','pricing','posters','account','team','succession','preparation'] as const)assert.equal(systemNavigation.find(entry=>entry.id===id)?.href,'/'+id);
+for(const id of ['orders','procurement','tap-control','catalog','pricing','posters','account','team','preparation'] as const)assert.equal(systemNavigation.find(entry=>entry.id===id)?.href,'/'+id);
 const linked=new URL(preparationHref('purchase 1','beer/one','plan?2'),'https://example.invalid');
 assert.equal(linked.pathname,'/preparation');assert.equal(linked.searchParams.get('purchaseId'),'purchase 1');assert.equal(linked.searchParams.get('beerId'),'beer/one');assert.equal(linked.searchParams.get('planId'),'plan?2');
 // Viewing the new route must not expand the Store projection or mutation grants.
@@ -71,3 +90,8 @@ for(const key of ['beers','kegs','sessions','events','counts','reports'])assert.
 for(const type of ['purchaseCreate','purchaseUpdate','purchasePayment','purchaseReceive'])assert.throws(()=>command(physical,type,{purchaseId:ordered.purchases[0].id,confirmed:true},viewer),/权限/,'view permission cannot authorize '+type);
 assert.equal(physical.beers.length,4);assert.equal(physical.kegs.length,1,'projecting orders does not change actual inventory');
 console.log('System navigation groups, permissions and shared entry points passed');
+
+assert.equal(salesBoardHref(),'/?view=boards');
+assert.equal(salesBoardHref('C3'),'/?view=boards&slotId=C3');
+for(const slot of ['A0','E1','a1','A1&slotId=B2',['A1','B2']]){assert(!validSalesSlot(slot));assert.equal(salesBoardHref(slot),'/?view=boards');}
+assert(!systemNavigation.some(entry=>entry.id==='succession'),'standalone succession entry is removed');

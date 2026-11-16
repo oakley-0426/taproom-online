@@ -9,7 +9,6 @@ import './youzan-sales-analysis.css';
 export type SalesSource = {
   orderCoverage: boolean;
   refundCoverage: boolean;
-  unknownTimeLines: number;
   unmatchedLines: number;
   syncStart: string | null;
   syncEnd: string | null;
@@ -192,7 +191,7 @@ function AnalysisBody({analysis, day, source, canViewCosts, paymentSnapshot, ope
     <h5>单桶售罄结算</h5>
     {analysis.settlements.length ? analysis.settlements.map(row=><Settlement key={row.kegId} row={row} canViewCosts={canViewCosts}/>)
       : <p className="muted">该营业日没有已记录售罄的酒桶。</p>}
-    {(source.unknownTimeLines > 0 || source.unmatchedLines > 0) && <p className="youzan-hint">点酒时间待核对 {source.unknownTimeLines} 行 · 商品匹配待核对 {source.unmatchedLines} 行</p>}
+    {source.unmatchedLines > 0 && <p className="youzan-hint">商品匹配待核对 {source.unmatchedLines} 行</p>}
   </>;
 }
 

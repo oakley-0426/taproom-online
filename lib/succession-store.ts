@@ -6,24 +6,39 @@ import {claimKeys,resolvedKegId,SuccessionError,type SuccessionPlan} from './suc
  * state writer and its authorization callback commit or roll back together. */
 export async function reconcileSuccession(db:Db,session:ClientSession,state:Store,oldSessions:any[],oldKegs:any[]){
  const plans=await db.collection<SuccessionPlan>('succession_plans').find({},{session}).toArray();if(!plans.length)return;
+ const kegById=new Map(state.kegs.map(keg=>[keg.id,keg])),oldKegById=new Map(oldKegs.map(keg=>[keg.id,keg]));
+ const oldSessionById=new Map(oldSessions.map(binding=>[binding.id,binding]));
+ const oldAssignedSlots=new Map<string,Set<string>>(),oldSessionsBySlot=new Map<string,any[]>();
+ for(const binding of oldSessions){
+  const atSlot=oldSessionsBySlot.get(binding.slot)||[];atSlot.push(binding);oldSessionsBySlot.set(binding.slot,atSlot);
+  if(binding.slot){const assigned=oldAssignedSlots.get(binding.kegId)||new Set<string>();assigned.add(binding.slot);oldAssignedSlots.set(binding.kegId,assigned);}
+ }
+ const latestSessionBySlot=new Map<string,Store['sessions'][number]>();
  const used=new Map<string,string>();for(const plan of plans.filter(p=>p.nextBeerId))for(const key of claimKeys(plan,state)){const other=used.get(key);if(other&&other!==plan.slotId)throw new SuccessionError('接续保障存在重复分配，请先核对原计划',409);used.set(key,plan.slotId);}
- for(const plan of plans){if(!plan.nextBeerId)continue;const target=resolvedKegId(plan,state),keg=state.kegs.find(k=>k.id===target),before=oldKegs.find(k=>k.id===target);if(keg&&before&&keg.slot!==before.slot&&keg.slot!==plan.slotId)throw new SuccessionError('该实物已保障'+plan.slotId+'，请先在接续计划明确释放再转分配',409);}
- for(const binding of state.sessions.filter(row=>!oldSessions.some(old=>old.id===row.id)||!!row.slot&&oldSessions.some(old=>old.id===row.id&&!old.slot&&!old.end))){
-  const keg=state.kegs.find(k=>k.id===binding.kegId),plan=plans.find(p=>p.slotId===binding.slot&&p.nextBeerId&&hasSelectionHistory(p));if(!keg||!plan)continue;
+ for(const plan of plans){if(!plan.nextBeerId)continue;const target=resolvedKegId(plan,state),keg=target===undefined?undefined:kegById.get(target),before=oldKegById.get(target);if(keg&&before&&keg.slot!==before.slot&&keg.slot!==plan.slotId)throw new SuccessionError('该实物已保障'+plan.slotId+'，请先在接续计划明确释放再转分配',409);}
+ for(const binding of state.sessions){
+  const priorAtSlot=latestSessionBySlot.get(binding.slot);latestSessionBySlot.set(binding.slot,binding);
+  const oldBinding=oldSessionById.get(binding.id);
+  if(oldBinding&&(!binding.slot||oldBinding.slot||oldBinding.end))continue;
+  const keg=kegById.get(binding.kegId),plan=plans.find(p=>p.slotId===binding.slot&&p.nextBeerId&&hasSelectionHistory(p));if(!keg||!plan)continue;
   // A successor already moved into the vacant position at sell-out. Later edits
   // to its backup belong to the following keg, even when both beers are alike.
-  const priorAtSlot=state.sessions.slice(0,state.sessions.indexOf(binding)).findLast(row=>row.slot===binding.slot);
   if(priorAtSlot?.successorKegId===keg.id&&priorAtSlot.successorPlanVersion!==plan.version&&resolvedKegId(plan,state)!==keg.id)continue;
-  const supplemented=oldSessions.some(old=>old.id===binding.id&&!old.slot);
+  const supplemented=!!oldBinding&&!oldBinding.slot;
   const event=supplemented?state.events.findLast(e=>e.type==='assign'&&e.kegId===keg.id):state.events.find(e=>e.type==='mount'&&e.kegId===keg.id&&e.occurredAt===binding.start);if(binding.historical||!event||event.occurredAt!==event.recordedAt)continue; // historical entry is not a present-day succession
-  if(oldSessions.some(old=>old.kegId===keg.id&&!!old.slot&&old.slot===binding.slot))continue; // temporary off/on of the same physical keg
+  if(oldAssignedSlots.get(keg.id)?.has(binding.slot))continue; // temporary off/on of the same physical keg
   if(plan.history.some(h=>h.sessionId===binding.id))continue;
   const linked=resolvedKegId(plan,state);
-  const waiting=binding.previousWaitingKegId&&state.kegs.find(row=>row.id===binding.previousWaitingKegId);
+  const waiting=binding.previousWaitingKegId&&kegById.get(binding.previousWaitingKegId);
   if(waiting&&(linked===waiting.id||waiting.beerId===plan.nextBeerId&&keg.beerId!==plan.nextBeerId))continue;
 
-  const previous=oldSessions.filter(old=>old.kegId!==keg.id&&old.slot===binding.slot&&old.start<=binding.start).sort((a,b)=>b.start.localeCompare(a.start)||oldSessions.indexOf(b)-oldSessions.indexOf(a))[0];
-  const sameBeerRenewal=previous&&oldKegs.find(old=>old.id===previous.kegId)?.beerId===keg.beerId;
+  // Preserve the latest start and, on ties, the last original history entry.
+  let previous:any;
+  for(const old of oldSessionsBySlot.get(binding.slot)||[]){
+   if(old.kegId===keg.id||!(old.start<=binding.start))continue;
+   if(!previous||old.start.localeCompare(previous.start)>=0)previous=old;
+  }
+  const sameBeerRenewal=previous&&oldKegById.get(previous.kegId)?.beerId===keg.beerId;
   // A routine fresh keg keeps the next different beer and its guarantee untouched.
   // A same-beer plan advances only when its supply names this actual new keg.
   const usesBoardPick=binding.boardReserveMount&&plan.boardSelection&&plan.nextBeerId===keg.beerId&&!plan.supply;

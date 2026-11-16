@@ -6,8 +6,8 @@ import SuccessionDeliveryReference from '../app/succession/succession-delivery-r
 import {canNavigateTo,primaryNavigation} from '../lib/system-navigation';
 const rows:SuccessionSummaryRow[]=[{slot:{id:'C3'},current:{beer:{id:'current',name:'长酒名甲'}},nextBeer:{id:'next',name:'接续乙'},status:'待到货',supplyStatus:'已关联待收',plan:{expectedOn:'',reviewReason:''}},{slot:{id:'C4'},current:{beer:{id:'current',name:'长酒名甲'}},nextBeer:null,status:'待选款',supplyStatus:'待选款',plan:null}];
 const html=renderToStaticMarkup(<SuccessionBeerSummary rows={rows} beerId="current" legacyText="旧备用候选" ready error=""/>);
-assert(html.includes('/succession?slotId=C3'));assert(html.includes('/succession?slotId=C4'),'every associated position is displayed');assert(html.includes('接续乙'));assert(html.includes('下一款待安排'));assert(html.includes('历史备用文字（待核对）'));assert(!html.includes('销售位接续计划待完善'));
-const next=renderToStaticMarkup(<SuccessionBeerSummary rows={rows} beerId="next" ready error=""/>);assert(next.includes('/succession?slotId=C3'));assert(!next.includes('/succession?slotId=C4'));
+assert(html.includes('/?view=boards&amp;slotId=C3'));assert(html.includes('/?view=boards&amp;slotId=C4'),'every associated position is displayed');assert(html.includes('接续乙'));assert(html.includes('下一款待安排'));assert(html.includes('历史备用文字（待核对）'));assert(!html.includes('销售位接续计划待完善'));
+const next=renderToStaticMarkup(<SuccessionBeerSummary rows={rows} beerId="next" ready error=""/>);assert(next.includes('/?view=boards&amp;slotId=C3'));assert(!next.includes('/?view=boards&amp;slotId=C4'));
 const unavailable=renderToStaticMarkup(<SuccessionBeerSummary rows={[]} beerId="current" ready={false} error="权限变化"/>);assert(unavailable.includes('接续摘要待重读'));assert(!unavailable.includes('暂无关联接续安排'),'failed reads do not claim there are no plans');
 assert(canNavigateTo({permissions:['inventory.view','beer.view']},'succession'));assert(!canNavigateTo({permissions:['inventory.view']},'succession'));assert(!canNavigateTo({permissions:['inventory.view','beer.view'],mustChangePassword:true},'succession'));
 assert(!primaryNavigation({permissions:['inventory.view','beer.view']}).some(entry=>entry.id==='succession'));

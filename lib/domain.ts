@@ -130,6 +130,7 @@ function date(v:any,label:string){if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}$/
 export function validate(s:Store){
  const uniqueIds=(rows:{id:string}[],label:string)=>{const ids=new Set<string>();for(const row of rows){if(typeof row.id!=='string'||!row.id.trim()||ids.has(row.id))fail(`${label}编号缺失或重复`);ids.add(row.id);}return ids;};
  const beerIds=uniqueIds(s.beers,'酒款'),kegIds=uniqueIds(s.kegs,'酒桶');uniqueIds(s.sessions,'绑定');
+ const kegById=new Map(s.kegs.map(keg=>[keg.id,keg]));
  for(const beer of s.beers)optionalBeerBoard(beer.board);
  if(s.purchases){const purchaseIds=uniqueIds(s.purchases,'采购'),received=new Set<string>();for(const purchase of s.purchases){
   purchaseOrderReference(purchase.orderRef);
@@ -146,7 +147,7 @@ export function validate(s:Store){
   purchasePaymentProgress(purchase);
   const progress=purchaseReceiptProgress(purchase);
   if(progress.received>progress.ordered||(progress.remaining===0&&progress.received>0)!==(purchase.logistics==='arrived')||(progress.received===0?purchase.receivedAt!==null:!purchase.receivedAt))fail('采购收货状态不一致');
-  for(const id of purchase.receiptIds){const item=s.kegs.find(k=>k.id===id);if(received.has(id)||!item||item.purchaseId!==purchase.id||item.beerId!==purchase.beerId||item.liters!==purchase.liters)fail('采购收货酒桶缺失、重复或引用不一致');received.add(id);}
+  for(const id of purchase.receiptIds){const item=kegById.get(id);if(received.has(id)||!item||item.purchaseId!==purchase.id||item.beerId!==purchase.beerId||item.liters!==purchase.liters)fail('采购收货酒桶缺失、重复或引用不一致');received.add(id);}
  }
  const orderLines=new Set<string>(),orderHeads=new Map<string,string>();for(const item of s.purchases){if(!item.orderRef)continue;const key=JSON.stringify([item.orderRef.id,item.orderRef.lineId]);if(orderLines.has(key)||orderHeads.has(item.orderRef.id)&&orderHeads.get(item.orderRef.id)!==item.orderRef.number)fail('订购单头或明细编号冲突');orderLines.add(key);orderHeads.set(item.orderRef.id,item.orderRef.number);}
  for(const item of s.kegs)if(item.purchaseId&&(!purchaseIds.has(item.purchaseId)||!received.has(item.id)))fail('酒桶采购引用不一致，请管理员核查');}
@@ -159,14 +160,17 @@ export function validate(s:Store){
  const slotIds=new Set(slots.map(x=>x.id));
  for(const k of s.kegs){if(!beerIds.has(k.beerId))fail('酒桶关联酒款不存在，请管理员核查');if(k.slot!==''&&!slotIds.has(k.slot))fail('酒桶销售位无效，请管理员核查');}
  for(const x of s.sessions){if(!kegIds.has(x.kegId))fail('绑定关联酒桶不存在，请管理员核查');if((x.slot!==''&&!slotIds.has(x.slot))||!Number.isInteger(x.tap)||x.tap<1||x.tap>20)fail('绑定酒头或销售位无效，请管理员核查');}
- const taps=new Set(),kegs=new Set(),beers=new Set(),positions=new Set();for(const x of s.sessions.filter(x=>!x.end)){const k=s.kegs.find(k=>k.id===x.kegId);if(!k||k.status!=='active'||k.slot!==x.slot)fail('绑定数据不一致');for(const [set,value] of [[taps,x.tap],[kegs,k.id],[beers,k.beerId],[positions,x.slot]] as [Set<any>,any][]){if(set===positions&&value==='')continue;if(set.has(value))fail('酒头、销售位或同款酒重复绑定');set.add(value);}}for(const k of s.kegs)if(k.status==='active'&&!kegs.has(k.id))fail('在售桶缺少绑定');
+ const taps=new Set(),kegs=new Set(),beers=new Set(),positions=new Set();for(const x of s.sessions.filter(x=>!x.end)){const k=kegById.get(x.kegId);if(!k||k.status!=='active'||k.slot!==x.slot)fail('绑定数据不一致');for(const [set,value] of [[taps,x.tap],[kegs,k.id],[beers,k.beerId],[positions,x.slot]] as [Set<any>,any][]){if(set===positions&&value==='')continue;if(set.has(value))fail('酒头、销售位或同款酒重复绑定');set.add(value);}}for(const k of s.kegs)if(k.status==='active'&&!kegs.has(k.id))fail('在售桶缺少绑定');
  if(s.nextKeg!==undefined){const largest=s.kegs.reduce((max,k)=>{const number=/^K-(\d+)$/.exec(k.id);return Math.max(max,number?Number(number[1]):0);},0);if(!Number.isSafeInteger(s.nextKeg)||s.nextKeg<1||s.nextKeg<=largest)fail('桶号序列无效或会重复使用已有编号，请管理员核查');}
 }
 export function command(original:Store,type:string,p:any,actor:{id:string;name:string;permissions?:Permission[];mustChangePassword?:boolean},now=new Date().toISOString(),options:{bookingPayment?:boolean;beerInformation?:'draft';supplierOrder?:boolean;parentCommand?:'boardReserveMount';inheritedTapSource?:Session['tapSource']}={}):{state:Store;result:any}{
  validate(original);
- const required=requiredCommandPermissions(type,p,original,actor.permissions?{...actor,permissions:actor.permissions}:undefined,options.parentCommand);if(actor.permissions&&required.some(permission=>!can({...actor,permissions:actor.permissions!},permission)))fail('权限不足或已被撤销');
+ const subject=actor.permissions?{...actor,permissions:actor.permissions}:undefined;
+ const required=requiredCommandPermissions(type,p,original,subject,options.parentCommand);if(subject&&required.some(permission=>!can(subject,permission)))fail('权限不足或已被撤销');
+ const scopedBoard=can(subject,'board.operate')&&!can(subject,'inventory.assign');
  if(type==='boardReserveMount'){
   const target=boardReserveTarget(original,p.boardSlot,p.kegId,p.sessionId,p.boardWaitingId,dayOf(now));
+  if(scopedBoard&&target.assign&&target.incoming.status==='partial')fail('余酒须由店长明确采用');
   if(target.assign&&(p.assignForBoard!==true||!actor.permissions&&original.owner!==actor.id))fail('未分配的酒桶须有销售位分配授权');
   if(target.current&&(p.soldOutConfirmed!==true||tapProvided(p.tap)&&Number(p.tap)!==target.current.tap))fail('换桶须确认原桶已售罄并沿用原酒头');
   // Both ordinary commands are evaluated privately. A failed mount discards
@@ -312,12 +316,19 @@ export function command(original:Store,type:string,p:any,actor:{id:string;name:s
  }else if(type==='kegEdit'){
   needAdmin();const k=keg(),produced=optionalCalendarDate(p.produced,'生产日期'),expires=optionalCalendarDate(p.expires,'到期日期');text(p.reason,'更正原因');const arrived=p.arrived===undefined?k.arrived:optionalCalendarDate(p.arrived,'实际到货日期');checkBatchDates(produced,expires,arrived,today);if(k.status==='active'&&expires&&expires<today)fail('在售桶不能更正为已过期，请先异常下枪');const old=`${k.produced||'未填'} / ${k.expires||'未填'} / 到货${k.arrived||'未知'}`;k.produced=produced;k.expires=expires;k.arrived=arrived;event(`更正批次日期 ${k.id}：${old} → ${produced||'未填'} / ${expires||'未填'} / 到货${arrived||'未知'}`,k);
  }else if(type==='assign'){
-  needAdmin();const k=keg(),slot=slots.find(x=>x.id===p.slot)||fail('请选择销售位');const binding=current(s,k.id);if(!['ready','partial'].includes(k.status)&&!(k.status==='active'&&binding&&binding.slot===''))fail('仅可用备用桶或待安排的在枪桶能分配');if(binding&&s.sessions.some(x=>!x.end&&x.id!==binding.id&&x.slot===slot.id))fail('销售位已有酒在枪上');if(!binding&&!isAvailableReserve(k,today))fail('此桶已超过到期日期，不能分配为可用备用');const old=k.slot;k.slot=slot.id;if(binding)binding.slot=slot.id;event(`${binding?'补充在枪销售位':'备用分配'} ${old||'待安排'} → ${slot.id}`,k);
+  needAdmin();const k=keg(),slot=slots.find(x=>x.id===p.slot)||fail('请选择销售位');const binding=current(s,k.id);if(!['ready','partial'].includes(k.status)&&!(k.status==='active'&&binding&&binding.slot===''))fail('仅可用备用桶或待安排的在枪桶能分配');if(binding&&s.sessions.some(x=>!x.end&&x.id!==binding.id&&x.slot===slot.id))fail('销售位已有酒在枪上');if(!binding&&!isAvailableReserve(k,today))fail('此桶已超过到期日期，不能分配为可用备用');
+  if(scopedBoard){
+   if(k.status==='partial')fail('余酒须由店长明确采用');
+   const protectedPlan=(s.mountArrangements||[]).find(plan=>plan.nextBeerId&&plan.supplyKind&&
+    (plan.kegId===k.id||plan.supplyKind==='purchase'&&!!k.purchaseId&&k.purchaseId===plan.purchaseId&&(!plan.shipmentId||plan.shipmentKegIds?.includes(k.id)))&&plan.slotId!==slot.id);
+   if(protectedPlan)fail('此桶已关联原接续安排，请由店长调整');
+  }
+  const old=k.slot;k.slot=slot.id;if(binding)binding.slot=slot.id;event(`${binding?'补充在枪销售位':'备用分配'} ${old||'待安排'} → ${slot.id}`,k);
  }else if(type==='mount'){
   const k=keg();if(!['ready','partial'].includes(k.status))fail('该桶当前不能上枪');const tap=resolveMountTap(s,p);
   const arrangement=mountArrangement(s,k,p.renewalSessionId?{sessionId:p.renewalSessionId,tap}:undefined);if(p.boardSlot!==undefined){
    const target=boardMountTarget(s,k,p.boardSlot,p.boardWaitingId,today);
-   if(target.assign){if(p.assignForBoard!==true)fail('未分配的酒桶须有销售位分配授权');needAdmin();}
+   if(target.assign){if(scopedBoard&&k.status==='partial')fail('余酒须由店长明确采用');if(p.assignForBoard!==true)fail('未分配的酒桶须有销售位分配授权');needAdmin();}
    k.slot=target.slot;
   }else k.slot=arrangement.slot;
   optionalCalendarDate(k.expires,'到期日期');if(k.expires&&k.expires<today)fail('此桶已超过到期日期');if(s.sessions.some(x=>!x.end&&x.tap===tap))fail('酒头已被占用');if(k.slot&&s.sessions.some(x=>!x.end&&x.slot===k.slot))fail('销售位已有酒在枪上');if(s.sessions.some(x=>!x.end&&s.kegs.find(y=>y.id===x.kegId)?.beerId===k.beerId))fail('同款酒不能同时占用两个酒头');if(p.scannedCode!==undefined&&p.scannedCode!==k.id)fail('辅助核对的桶号与所选酒桶不一致');if(p.connectionConfirmed!==true)fail(p.liveMount===true?'请先核对酒桶和销售位安排':'请确认实际接桶与管路处理');const prior=mountReservePriority(s,k,today);if(prior?.expires&&k.expires&&prior.expires<k.expires)text(p.reason,`跳过较早到期桶 ${prior.id} 的原因`);const latest=s.sessions.filter(x=>x.kegId===k.id).map(x=>x.end||x.start).sort().at(-1);if(latest&&occurredAt<latest)fail('时间不能早于上一段记录');k.status='active';k.firstAt=k.firstAt||occurredAt;const previous=p.renewalSessionId?s.sessions.find(row=>row.id===p.renewalSessionId):undefined;

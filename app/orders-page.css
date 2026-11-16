@@ -1,0 +1,17 @@
+/* One order workspace; registration and exceptional workflows retain their original components. */
+.orders-workspace .orders-page-actions{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:20px}
+.orders-workspace .orders-page-actions .preorder-create-area{margin:0;min-width:0;container-type:normal;flex:0 1 auto}
+.orders-workspace .orders-page-actions.is-creating .preorder-create-area{width:100%;container-type:inline-size}
+.orders-workspace .orders-page-secondary{display:flex;flex-wrap:wrap;align-items:flex-start;gap:10px;min-width:0}
+.orders-workspace .orders-page-secondary .supplier-catalog-entry{margin:0}
+.orders-workspace #orders-import-tools[hidden]{display:none}
+.orders-workspace .orders-page-extras{display:grid;gap:10px;margin-top:20px;border-top:1px solid var(--line,#deded3);padding-top:14px}
+.orders-workspace .orders-page-extras .supplier-payment-batch{margin:0}
+.orders-workspace .orders-definition-settings>summary{cursor:pointer;padding:12px 0;font-weight:600}
+.orders-workspace .orders-page-extras summary{font-size:14px}
+.orders-workspace .preorder-payment-next{margin:0 0 12px;max-width:560px}
+.orders-workspace #procurement-stage-content:empty{display:none}
+.orders-workspace .orders-page-secondary:has(.supplier-catalog-picker){width:100%}
+@media(max-width:640px){.orders-workspace .orders-page-actions{gap:10px;margin-bottom:16px}.orders-workspace .orders-page-secondary{width:100%;gap:8px}.orders-workspace .orders-page-secondary>button{flex:1;min-height:44px}.orders-workspace .orders-page-extras{margin-top:14px}.orders-workspace .preorder-create-area{width:100%}.orders-workspace #preorder-create{width:100%}}
+
+.orders-workspace #preorder-create{white-space:nowrap;min-width:150px}

@@ -1,9 +1,9 @@
 export type InvoiceAllocation={purchaseId:string;quantity:number;amountCents:number};
 type PaidAllocation={purchaseId:string;settled:number;amountCents:number};
-export type InvoiceLedger={_id:string;supplierId:string;version:number;status:string;rows:{allocations:InvoiceAllocation[]}[];payments?:{id:string;amountCents:number;allocations:PaidAllocation[];proofId:string;occurredAt?:string;at:string;by:string}[]};
+export type InvoiceLedger={orderPayment?:import('./booking-invoice').OrderPaymentSnapshot;_id:string;supplierId:string;version:number;status:string;rows:{allocations:InvoiceAllocation[]}[];payments?:{id:string;amountCents:number;allocations:PaidAllocation[];proofId:string;occurredAt?:string;at:string;by:string}[]};
 export function invoiceBalances(invoice:InvoiceLedger){
  const byPurchase=new Map<string,{purchaseId:string;quantity:number;amountCents:number;settled:number;paidCents:number}>();
- if(invoice.status==='draft')return [...byPurchase.values()];
+ if(invoice.status==='draft'||(['rejected','canceled'].includes(invoice.status)&&!invoice.payments?.length))return [...byPurchase.values()];
  for(const row of invoice.rows)for(const a of row.allocations){
    const total=byPurchase.get(a.purchaseId)||{purchaseId:a.purchaseId,quantity:0,amountCents:0,settled:0,paidCents:0};
    total.quantity+=a.quantity;total.amountCents+=a.amountCents;byPurchase.set(a.purchaseId,total);

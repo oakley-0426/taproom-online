@@ -18,6 +18,7 @@ export type YouzanOrder = {
   paymentFen: number;
   refundState: number | null;
   createdAt?: string | null;
+  succeededAt?: string | null;
   items: YouzanSaleItem[];
 };
 
@@ -138,6 +139,7 @@ function orderFromRow(value: unknown, grantId: string): YouzanSalesOrder {
     shopId: grantId,
     paidAt,
     createdAt: info.created ? providerTime(info.created) : null,
+    ...(info.success_time ? {succeededAt:providerTime(info.success_time)} : {}),
     updatedAt: providerTime(info.update_time),
     status: requiredString(info.status),
     paymentFen: yuanToFen(record(full.pay_info).payment),

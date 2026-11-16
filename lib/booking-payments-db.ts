@@ -1,3 +1,5 @@
+import {requireOrderApprovalPaymentEntry} from './order-payment-guard';
+import {orderPaymentSnapshot,assertApprovedWholeOrderPayment} from './order-payment';
 import {sourceMarkedPaid} from './booking-lines';
 import {randomUUID} from 'node:crypto';
 import {identity,normalizeSettlementProof} from './supplier-settlement-db';
@@ -27,7 +29,7 @@ export async function readBookingPayments(request:Request){
     const bytes=Buffer.from(proof.dataBase64,'base64');if(bytes.length!==proof.size||settlementHash(proof.dataBase64)!==proof.sha256)fail('水单完整性校验失败',409);
     return new Response(bytes,{headers:{'Content-Type':'image/png','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; sandbox"}});
   }
-  const snap=await readStoreWithRelated(user.id,(db,session)=>db.collection<InvoiceLedger>(invoiceCollection).findOne({_id:id},{session,projection:{supplierId:1,status:1,version:1,rows:1,payments:1}}));
+  const snap=await readStoreWithRelated(user.id,(db,session)=>db.collection<InvoiceLedger>(invoiceCollection).findOne({_id:id},{session,projection:{supplierId:1,status:1,version:1,rows:1,payments:1,orderPayment:1}}));
   const doc=snap.related;if(!doc)fail('付款单不存在',404);
   const fresh=await identity(request,true);if(fresh.authSessionId!==user.authSessionId)fail('登录已变化',401);
   return supplierReply({revision:snap.revision,version:doc.version,payments:doc.payments||[],lines:invoiceBalances(doc).map(line=>{
@@ -42,10 +44,10 @@ export async function recordBookingPayment(request:Request){
   if(!/^[a-f0-9]{64}$/.test(input.id)||input.confirmed!==true||!Number.isSafeInteger(input.revision)||!Number.isSafeInteger(input.version)||!Array.isArray(input.allocations)||!input.allocations.length||input.allocations.length>100||typeof input.note!=='string'||input.note.length>300||/[\u0000-\u001f]/.test(input.note))fail('请核对水单、付款说明与逐行分配');
   const hash=settlementHash(input),token=user.id+':booking-pay:'+key;
   const snap=await readStoreWithRelated(user.id,async(db,session)=>{
-    const doc=await db.collection<InvoiceLedger>(invoiceCollection).findOne({_id:input.id},{session,projection:{supplierId:1,status:1,version:1,rows:1,payments:1}});
+    const doc=await db.collection<InvoiceLedger>(invoiceCollection).findOne({_id:input.id},{session,projection:{supplierId:1,status:1,version:1,rows:1,payments:1,orderPayment:1}});
     if(!doc)fail('付款单不存在',404);
     const ids=input.allocations.map((a:any)=>a?.purchaseId);
-    const related=await db.collection<InvoiceLedger>(invoiceCollection).find({supplierId:doc.supplierId,'rows.allocations.purchaseId':{$in:ids},status:{$ne:'draft'}},{session,projection:{supplierId:1,status:1,version:1,rows:1,payments:1}}).toArray();
+    const related=await db.collection<InvoiceLedger>(invoiceCollection).find({supplierId:doc.supplierId,'rows.allocations.purchaseId':{$in:ids},status:{$ne:'draft'}},{session,projection:{supplierId:1,status:1,version:1,rows:1,payments:1,orderPayment:1}}).toArray();
     return {doc,related};
   });
   const old=snap.state.processed.find(r=>r.key===token);
@@ -53,6 +55,14 @@ export async function recordBookingPayment(request:Request){
   const {doc,related}=snap.related;
   if(doc.version!==input.version||snap.revision!==input.revision)fail('订单或付款单已变化，请刷新核对',409);
   const balances=invoiceBalances(doc);
+  if(doc.orderPayment){
+    assertApprovedWholeOrderPayment(doc,input.allocations);
+    const explicit=snap.state.purchases.filter(p=>p.orderRef?.id===doc.orderPayment!.orderId);
+    const order=explicit.length?explicit:snap.state.purchases.filter(p=>(doc.orderPayment!.purchaseIds||balances.map(line=>line.purchaseId)).includes(p.id));
+    const check=orderPaymentSnapshot(order,new Map(snap.state.beers.map(beer=>[beer.id,beer.name])));
+    if(check.snapshotHash!==doc.orderPayment.snapshotHash||check.blockers.length)fail('审批后订购内容或金额已变化，请先核对原审批',409);
+  }
+  await requireOrderApprovalPaymentEntry(await getDb(),input.allocations.map((a:any)=>a.purchaseId),undefined,doc.orderPayment?doc._id:undefined);
   const proof=await normalizeSettlementProof(input.proof||{},user);
   const now=new Date().toISOString(),payId='booking-pay-'+randomUUID(),allocations:{purchaseId:string;amountCents:number;settled:number;paymentRecordId:string}[]=[],seen=new Set<string>();
   let state=snap.state,total=0;
@@ -93,6 +103,7 @@ export async function recordBookingPayment(request:Request){
   state.processed.push({key:token,hash,result});
   const saved=await saveStore(state,snap.revision,async(db,session)=>{
     await authorizeCommit(db,session,user,required);
+    await requireOrderApprovalPaymentEntry(db,[...seen],session,doc.orderPayment?doc._id:undefined);
     const invoices=db.collection<InvoiceLedger>(invoiceCollection);
     const current=await invoices.find({supplierId:doc.supplierId,'rows.allocations.purchaseId':{$in:[...seen]},status:{$ne:'draft'}},{session,projection:{status:1,version:1}}).toArray();
     if(current.length!==related.length||current.some(d=>!related.some(r=>String(r._id)===String(d._id)&&r.version===d.version)))fail('匹配或审批已变化，请刷新核对',409);

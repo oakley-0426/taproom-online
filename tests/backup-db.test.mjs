@@ -221,16 +221,95 @@ try {
     {_id: 'changes/orders', kind: 'cursor', until: day + ' 23:59:59'},
     {_id: 'changes/refunds', kind: 'cursor', until: day + ' 23:59:59'},
   ]);
+  // Create both closed and active table orders through their normal transaction
+  // boundary so the archive includes real cancellation and retry records.
+  const {importOrderTables,changeTableOrder,getTableOrders}=await import('../lib/table-orders.ts');
+  const {menuCommand,saveMenuProduct,lookupOrderSku}=await import('../lib/table-order-catalog.ts');
+  await db.collection('users').insertOne({
+    _id:'restore-developer',username:'restore-developer',role:'staff',accountType:'developer',
+    passwordHash:passwordHash(password),passwordVersion:0,permissionVersion:0,
+  });
+  const orderingActor=await resolveUser(db,await db.collection('users').findOne({_id:'restore-developer'}));
+  const menuGroup={_id:'restore-menu-group',name:'恢复测试生啤',position:0};
+  await db.collection('table_order_groups').insertOne(menuGroup);
+  const menuInput=menuCommand({
+    id:randomUUID(),version:0,name:'恢复测试啤酒',groups:[menuGroup.name],status:'active',
+    variants:[
+      {id:'standard',name:'标准杯（400）',priceCents:4500,available:true},
+      {id:'member',name:'会员杯（440）',priceCents:4800,available:true},
+      {id:'member-discount',name:'会员折扣440',priceCents:4800,available:true},
+    ],
+  });
+  const menuSession=client.startSession();
+  try{await menuSession.withTransaction(()=>saveMenuProduct(db,menuSession,menuInput));}
+  finally{await menuSession.endSession();}
+  const tableImport=await importOrderTables(orderingActor,[{area:'恢复测试外摆区',name:'外摆01'}]);
+  const tableId=tableImport.tables[0].id;
+  const orderAdd={
+    action:'add',tableId,orderId:null,revision:0,requestId:randomUUID(),
+    items:[
+      {productId:menuInput.id,skuId:'standard',quantity:2,unitPriceCents:4500},
+      {productId:menuInput.id,skuId:'member',quantity:1,unitPriceCents:4800},
+    ],
+  };
+  const tableAdded=(await changeTableOrder(orderingActor,orderAdd)).order;
+  const orderCancel={action:'cancel',tableId,orderId:tableAdded.id,revision:1,requestId:randomUUID(),lineId:tableAdded.lines[0].id,quantity:1};
+  await changeTableOrder(orderingActor,orderCancel);
+  const orderClose={
+    action:'close',tableId,orderId:tableAdded.id,revision:2,requestId:randomUUID(),
+    payments:[
+      {payer:'付款人甲',items:[{lineId:tableAdded.lines[0].id,quantity:1}]},
+      {payer:'付款人乙',items:[{lineId:tableAdded.lines[1].id,quantity:1}]},
+    ],
+  };
+  const tableClosed=(await changeTableOrder(orderingActor,orderClose)).order;
+  const tableActive=(await changeTableOrder(orderingActor,{
+    ...orderAdd,requestId:randomUUID(),
+    items:[{productId:menuInput.id,skuId:'member-discount',quantity:1,unitPriceCents:4800}],
+  })).order;
+  assert.equal(tableClosed.totalCents,9300);
+  assert.equal(tableClosed.paymentStatus,'unconfirmed');
+  assert.equal(tableActive.status,'open');
   const payload = await captureBackup(db, client);
   assert.equal(validateBackup(payload).legacy, false);
   assert.equal(payload.format,'taproom-mongo-backup-v3');assert.equal(payload.collections,undefined);
-  assert.ok(backupCollections.filter(name=>name!=='supplier_direct_logistics').every(name => payload.manifest.counts[name] > 0));
+  assert.ok(backupCollections.filter(name=>!['supplier_direct_logistics','purchase_order_trash'].includes(name)).every(name => payload.manifest.counts[name] > 0));
+  assert.equal(payload.manifest.counts.purchase_order_trash,0,'This pre-recycle fixture has no archived order; nonempty archive round trips are covered by order-management-db.test.ts');
   const path = await writeBackup(payload, directory), decoded = await readBackup(path);
   const report = await restoreBackup(client, decoded, target);
   const restored = client.db(target);
   for (const name of backupCollections) assert.deepEqual(await restored.collection(name).find({}).sort({_id: 1}).toArray(), await db.collection(name).find({}).sort({_id: 1}).toArray());
+  for(const [name,count] of [['table_order_tables',1],['table_orders',2],['table_order_requests',4],['table_order_products',2],['table_order_groups',1]]) {
+    assert.equal(payload.manifest.counts[name],count);
+    assert.equal(report.counts[name],count);
+  }
+  const orderReadSession=client.startSession();
+  try{
+    const tableView=await orderReadSession.withTransaction(async()=>{
+      const result=await getTableOrders(restored,tableId,orderReadSession);
+      assert.deepEqual(await lookupOrderSku(restored,orderReadSession,menuInput.id,'member-discount'),{
+        name:menuInput.name,spec:'会员折扣440',unitPriceCents:4800,
+      });
+      return result;
+    });
+    assert.deepEqual(tableView,{order:tableActive,lastClosed:tableClosed});
+    assert.equal(tableView.lastClosed.lines[0].cancelled,1);
+    assert.deepEqual(tableView.lastClosed.payments.map(payment=>payment.sumCents),[4500,4800]);
+    assert.equal(tableView.lastClosed.paymentStatus,'unconfirmed');
+  }finally{await orderReadSession.endSession();}
+  assert.deepEqual(await restored.collection('table_order_groups').findOne({_id:menuGroup._id}),menuGroup);
+  const restoredPreparedMenu=await restored.collection('table_order_products').findOne({beerId:lifecyclePurchase.beerId,source:'prepared'});
+  assert(restoredPreparedMenu);
+  assert.equal(restoredPreparedMenu.variants[0].priceCents,Math.round(Number(prepared.plan.pricing.storePrice)*100));
+
+  const cancellationReceipt=await restored.collection('table_order_requests').findOne({
+    _id:createHash('sha256').update(JSON.stringify([orderingActor.id,orderCancel.requestId])).digest('hex'),
+  });
+  assert.equal(cancellationReceipt.orderId,tableClosed.id);
+  assert.equal(cancellationReceipt.actorId,orderingActor.id);
+  assert.deepEqual(cancellationReceipt.cancelled,{lineId:tableAdded.lines[0].id,quantity:1});
   assert.equal(payload.manifest.counts.permission_templates, 1);
-  assert.equal(payload.manifest.counts.permission_audit, 5);
+  assert.equal(payload.manifest.counts.permission_audit, 10);
   assert.equal(payload.manifest.counts.lifecycle_plans,1);assert.equal(payload.manifest.counts.lifecycle_versions,3);assert.equal(payload.manifest.counts.lifecycle_assets,2);assert.equal(payload.manifest.counts['lifecycle_asset_data.files'],2);assert.equal(payload.manifest.counts['lifecycle_asset_data.chunks'],2);
   const restoredPlan=await restored.collection('lifecycle_plans').findOne({_id:prepared.plan.id});assert.equal(restoredPlan.poster.templateId,template.id);assert.deepEqual(restoredPlan.poster.templateSnapshot,template);assert.equal(restoredPlan.poster.draft.edits.attributes.text,priceText);assert.equal(restoredPlan.beerConfirmation.snapshot.id,lifecyclePurchase.beerId);
   for(const [asset,expectedBytes] of [[stagedPng,feedbackBytes],[stagedPsd,psdBytes]]){const chunks=[];for await(const chunk of new GridFSBucket(restored,{bucketName:'lifecycle_asset_data'}).openDownloadStream(asset.document.fileId))chunks.push(chunk);const bytes=Buffer.concat(chunks);assert.deepEqual(bytes,expectedBytes);assert.equal(createHash('sha256').update(bytes).digest('hex'),asset.asset.sha256);}
@@ -257,7 +336,9 @@ try {
   assert.deepEqual(await restored.collection('employee_feedback_notifications').find({feedbackId:feedback._id}).sort({_id:1}).toArray(),feedbackNotifications);
   assert.deepEqual(await restored.collection('permission_audit').findOne({_id:feedbackAudit._id}),feedbackAudit);
   const restoredStaff = await resolveUser(restored, await restored.collection('users').findOne({_id: 'staff'}));
-  assert.deepEqual(restoredStaff.permissions, ['inventory.view', 'beer.view', 'catalog.view']);
+  assert.deepEqual(restoredStaff.permissions, ['board.operate', 'prep.order', 'inventory.view', 'beer.view', 'catalog.view'], 'legacy staff backup retains raw template while resolving current default scoped operations');
+  const deniedRestoredStaff=await resolveUser(restored,{...await restored.collection('users').findOne({_id:'staff'}),deny:['board.operate','prep.order']});
+  assert(!deniedRestoredStaff.permissions.includes('board.operate')&&!deniedRestoredStaff.permissions.includes('prep.order'),'personal denies remain stronger than compatible legacy defaults');
   assert.equal(restoredStaff.permissionVersion, 4);
   assert.equal(restoredStaff.templateId, 'staff');
   assert.equal(await restored.collection('auth_sessions').countDocuments(), 0);
@@ -384,6 +465,14 @@ try {
   assert.equal(cli.status, 0, cli.stderr); assert.match(cli.stdout, /restored/);
 
   process.env.MONGODB_DB = target;
+  const restoredOrderingActor=await resolveUser(restored,await restored.collection('users').findOne({_id:orderingActor.id}));
+  const replayed=(await changeTableOrder(restoredOrderingActor,orderCancel)).order;
+  assert.deepEqual(replayed,tableClosed);
+  assert.equal(await restored.collection('table_order_requests').countDocuments(),4);
+  assert.equal((await restored.collection('table_order_tables').findOne({_id:tableId})).activeId,tableActive.id);
+  await assert.rejects(()=>changeTableOrder(restoredOrderingActor,{...orderCancel,quantity:2}),/同一提交编号/);
+  assert.equal((await restored.collection('table_orders').findOne({_id:tableClosed.id})).totalCents,9300);
+  console.log('PASS: table order catalog/group identities, same-price member SKUs, active table and closed receipt, partial cancellation, split amounts and unconfirmed payment round-trip; restored retry receipts prevent duplicate cancellation.');
   assert.equal(await actor(new Request('http://localhost/', {headers: {Cookie: 'taproom_session=' + oldToken}})), null);
   assert.equal(verifyPassword(password, (await restored.collection('users').findOne({_id: 'admin'})).passwordHash), true);
   const auth = await import('../app/api/auth/route.ts');

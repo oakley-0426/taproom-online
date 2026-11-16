@@ -48,7 +48,7 @@ try{
  await scenario('six primary entries and more retain every authorized module',async()=>{
   assert.equal(await page.locator('.system-navigation-primary > .nav-item').count(),6);assert.equal(await nav.getByRole('button',{name:'周盘点',exact:true}).count(),0);
   assert.equal(await nav.getByRole('link',{name:'酒板概况',exact:true}).getAttribute('href'),'/boards');
-  await nav.getByRole('button',{name:'更多',exact:true}).click();await nav.getByRole('button',{name:'周盘点',exact:true}).waitFor();await nav.getByRole('link',{name:'我的账号',exact:true}).waitFor();assert.equal(await nav.getByRole('link',{name:'接续准备',exact:true}).getAttribute('href'),'/succession');
+  await nav.getByRole('button',{name:'更多',exact:true}).click();await nav.getByRole('button',{name:'周盘点',exact:true}).waitFor();await nav.getByRole('link',{name:'我的账号',exact:true}).waitFor();assert.equal(await nav.getByRole('link',{name:'接续准备',exact:true}).count(),0,'next-beer operations no longer have a standalone menu');
   await nav.getByRole('button',{name:'更多',exact:true}).click();assert.equal((await snapshot()).state.kegs.length,0);assert.equal((await snapshot()).posts.length,0);
  });
  async function secondary(label){

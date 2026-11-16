@@ -51,6 +51,12 @@ try{
   const two=order('synthetic-day-2',iso(tomorrow,'19:00'),iso(tomorrow,'21:00'),18,60000,iso(tomorrow,'20:00'));
   await records.insertMany([one,two].map(o=>({_id:'order/'+o.tid,kind:'order',order:o})));
   const key=salesMappingKey('9901','311');assert(key);
+  // The provider title and SKU alone suffice before any staff mapping exists.
+  await records.updateOne({_id:'order/'+tid},{$set:{'order.items.0.title':'历史桶装酒','order.items.0.skuName':'直筒高脚杯355'}});
+  const automatic=await view(day);
+  assert.deepEqual([automatic.analysis.totals.cups,automatic.analysis.totals.litres,automatic.source.unmatchedLines],[30,10.65,0]);
+  assert.equal(await records.countDocuments({kind:'mapping'}),0);
+  await records.updateOne({_id:'order/'+tid},{$set:{order:one}});
   const map={day,key,version:0,kind:'beer',beerId:beer,cupMl:null};
   assert.equal((await mappingApi.POST(post('mappings',day,owner,map))).status,200);
   const first=await view(day),second=await view(tomorrow);
@@ -107,14 +113,20 @@ try{
   await db.collection('kegs').updateOne({_id:k},{$set:{purchasePrice:'600.00'}});
   // Items from 18:00 exactly and 01:59:59 belong to the day, 02:00 is excluded.
   const mystery=order('unknown-time',iso(day,'21:05'),iso(tomorrow,'02:10'),1,2500,null);
+  mystery.paidAt=iso(day,'21:10'); // Later order updates do not move this sale.
   const last=order('last',iso(tomorrow,'01:59'),tomorrow+' 01:59:59',1,1000,tomorrow+' 01:59:59');
   const out=order('outside',iso(tomorrow,'02:00'),iso(tomorrow,'02:00'),1,1000,iso(tomorrow,'02:00'));
   await records.insertMany([mystery,last,out].map(o=>({_id:'order/'+o.tid,kind:'order',order:o})));
-  let r=await view(day);assert.equal(r.analysis.totals.cups,null);assert.equal(r.analysis.totals.knownCups,31);
+  let r=await view(day);assert.equal(r.analysis.totals.cups,32);assert.equal(r.analysis.totals.knownCups,32);
   assert(r.analysis.issues.some((x:{orderId:string})=>x.orderId==='unknown-time'));
   await records.updateOne({_id:'order/unknown-time'},{$set:{lineSeen:[{oid:'1',quantity:1,latestAt:iso(day,'21:10')}]}});
-  r=await view(day);assert.equal(r.analysis.totals.cups,32);assert.equal(r.source.unknownTimeLines,1);
-  assert.equal((await view(tomorrow)).analysis.settlements[0].cups,null,'有日归属仍不能猜单桶归属');
+  r=await view(day);assert.equal(r.analysis.totals.cups,32);assert(r.analysis.issues.some((x:{orderId:string})=>x.orderId==='unknown-time'));
+  assert.equal((await view(tomorrow)).analysis.settlements[0].cups,null,'交易行首次出现不能证明此前开台和点酒时间');
+  // The same sale falls before the pause when the provider payment is earlier.
+  await records.updateOne({_id:'order/unknown-time'},{$set:{'order.paidAt':iso(day,'19:45')}});
+  r=await view(day);
+  assert.equal(r.analysis.totals.cups,32);
+  assert(!r.analysis.issues.some((x:{orderId:string})=>x.orderId==='unknown-time'),'付款后的暂停及下枪不影响已结订单');
   assert.deepEqual([(await view(empty)).analysis.totals.cups,(await view(noWindow)).analysis.totals.cups],[0,null]);
   assert.equal(await db.collection('kegs').countDocuments(),1);
   console.log('端到端营业日边界、跨日两段供酒及暂停、历史杯型、退款晚到及原桶毛利、待核对、权限与有无覆盖的空日验证通过');

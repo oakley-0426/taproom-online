@@ -6,7 +6,7 @@ import {Input} from '@/components/ui/input';
 import {Printer,ScanLine} from 'lucide-react';
 import {BeerArtwork} from './brand';
 import {boardRotation} from '@/lib/board-rotation';
-import {kegLocationLabel,kegStatusTone,kegMountBlockers} from '@/lib/keg-presentation';
+import {kegLocationLabel,kegMissingFirstMountLabel,kegStatusTone,kegMountBlockers} from '@/lib/keg-presentation';
 import {current,dayOf,firstAvailableTap,isAvailableReserve,mountArrangement,boardMountTarget,boardReserveTarget,mountReservePriority,statusNames,type Store,type Keg} from '@/lib/domain';
 import {requiredCommandPermissions,type Permission} from '@/lib/permissions';
 export const fmt=(x:string|null)=>x?new Date(x).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}):'尚未上枪';
@@ -37,17 +37,32 @@ export function KegOperationBody(props:ModalProps){
  const [p,P]=useState<any>({day:s.businessDay,destination:'discarded'});
  const put=(key:string,value:any)=>P((old:any)=>({...old,[key]:value}));
  const k=s.kegs.find(keg=>keg.id===m.id),b=k&&s.beers.find(beer=>beer.id===k.beerId),session=k&&current(s,k.id);
+ const canAssign=allowed('inventory.assign')||allowed('board.operate');
  const mountBlockers=k?kegMountBlockers(s,k,dayOf(new Date().toISOString()),allowed('tap.mount')):[];
  if(m.boardSession&&(!session||session.id!==m.boardSession||session.slot!==m.boardSlot))return <p role="alert">原酒桶绑定已变化，请重新核对酒板。</p>;
  if(m.type==='mount')return <Mount {...props}/>;
  if(m.type==='detail'&&k&&b)return <><div className="detail-hero"><BeerArtwork beer={b} className="detail-art"/><div className="keg-detail-statuses" role="group" aria-label="酒桶与供应状态"><div className="keg-detail-status"><span>酒桶状态</span><span className={'pill '+kegStatusTone(k.status)}>{statusNames[k.status]}</span></div>{session&&<div className="keg-detail-status"><span>供应状态</span><span className={'pill '+(session.paused?'neutral':'green')}>{session.paused?'暂停供应':'供应中'}</span></div>}</div><h2>{b.name}</h2><p>{b.brewery} · {b.styleLabel||b.style} · {b.originLabel||b.origin}</p><strong>{k.id} · {k.liters} L</strong>
   {m.boardSlot&&allowed('beer.view')&&<Button asChild variant="outline" className="mt-3"><a href={beerMasterHref(b.id,allowed('catalog.view'))}>查看酒款主档</a></Button>}
- </div><div className="detail-grid"><div>{['empty','discarded','returned'].includes(k.status)?'原销售位':'销售位'}<b>{k.slot||'待安排销售位'}</b></div><div>位置 / 记录<b>{kegLocationLabel(k,session)}</b></div><div>生产日期<b>{k.produced||'未填写'}</b></div><div>到期日期<b>{k.expires||'未填写'}</b></div><div>到货日期<b>{k.arrived||'未填写'}</b></div><div>进货价格（元／桶）<b>{k.purchasePrice||'未填写'}</b></div><div>首次上枪<b>{k.firstAt?new Date(k.firstAt).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai'}):'尚未上枪'}</b></div><div>距首次上枪<b>{age(k.firstAt)||'—'}</b></div></div>{k.status==='partial'&&<p>人工估计余量：{k.remaining}。再次上枪延续首次时间。</p>}<div className="keg-detail-actions">
-  {(session||['ready','partial'].includes(k.status))&&<section className="keg-detail-action-section" aria-label="常用操作"><h3>常用操作</h3><div className="action-grid">
-   {session?<>{!session.slot&&allowed('inventory.assign')&&<Button variant="outline" onClick={()=>show('assign',{id:k.id})}>补充销售位安排</Button>}<Button disabled={!allowed('tap.finish')} onClick={()=>show('finish',{id:k.id})}>售罄下枪</Button><Button variant="outline" disabled={!allowed('tap.pause')} onClick={()=>show(session.paused?'resume':'pause',{id:k.id})}>{session.paused?'恢复供应':'暂停酒枪'}</Button><Button variant="outline" disabled={!allowed('tap.temporary')} onClick={()=>show('temporary',{id:k.id})}>临时下枪 · 酒可再售</Button></>:<><Button disabled={mountBlockers.length>0} aria-describedby={mountBlockers.length?`mount-blockers-${k.id}`:undefined} onClick={()=>show('mount',{id:k.id})}>核对并上枪</Button>{allowed('inventory.assign')&&<Button variant="outline" disabled={!isAvailableReserve(k,dayOf(new Date().toISOString()))} onClick={()=>show('assign',{id:k.id})}>分配销售位</Button>}</>}
-  </div>{!session&&mountBlockers.length>0&&<div id={`mount-blockers-${k.id}`} className="info-box" role="status"><strong>上枪前请先处理</strong><ul>{mountBlockers.map(reason=><li key={reason}>{reason}</li>)}</ul></div>}</section>}
-  {(session||['ready','partial'].includes(k.status)&&allowed('exception.hold')||k.status==='hold'&&(allowed('exception.discard')||allowed('exception.return')))&&<section className="keg-detail-action-section" aria-label="异常处理"><h3>异常处理</h3><div className="action-grid">
-   {session?<Button variant="outline" disabled={!allowed('tap.abnormal')} onClick={()=>show('abnormal',{id:k.id})}>异常下枪 · 停止售卖</Button>:['ready','partial'].includes(k.status)?<Button variant="outline" disabled={!allowed('exception.hold')} onClick={()=>show('inventoryHold',{id:k.id})}>标记异常待处理</Button>:<Button variant="outline" onClick={()=>show('dispose',{id:k.id})}>报废 / 退货处理</Button>}
+ </div>
+ {session?<div className="keg-detail-actions keg-detail-live-actions">
+  <section className="keg-detail-action-section" aria-label="下枪"><h3>下枪</h3><div className="action-grid keg-detail-takedown-grid">
+   <Button disabled={!allowed('tap.finish')} onClick={()=>show('finish',{id:k.id})}>售罄下枪</Button>
+   <Button variant="outline" disabled={!allowed('tap.temporary')} onClick={()=>show('temporary',{id:k.id})}>临时下枪（可再售）</Button>
+   <Button variant="outline" disabled={!allowed('tap.abnormal')} onClick={()=>show('abnormal',{id:k.id})}>异常下枪（停售）</Button>
+  </div></section>
+  <section className="keg-detail-action-section" aria-label="供应操作"><h3>供应操作</h3><div className="action-grid">
+   <Button variant="outline" disabled={!allowed('tap.pause')} onClick={()=>show(session.paused?'resume':'pause',{id:k.id})}>{session.paused?'恢复供应':'暂停酒枪'}</Button>
+   {!session.slot&&canAssign&&<Button variant="outline" onClick={()=>show('assign',{id:k.id})}>补充销售位安排</Button>}
+  </div></section>
+ </div>:['ready','partial'].includes(k.status)&&<section className="keg-detail-action-section" aria-label="常用操作"><h3>常用操作</h3><div className="action-grid">
+  <Button disabled={mountBlockers.length>0} aria-describedby={mountBlockers.length?`mount-blockers-${k.id}`:undefined} onClick={()=>show('mount',{id:k.id})}>核对并上枪</Button>
+  {canAssign&&(allowed('inventory.assign')||k.status==='ready')&&<Button variant="outline" disabled={!isAvailableReserve(k,dayOf(new Date().toISOString()))} onClick={()=>show('assign',{id:k.id})}>分配销售位</Button>}
+ </div>{mountBlockers.length>0&&<div id={`mount-blockers-${k.id}`} className="info-box" role="status"><strong>上枪前请先处理</strong><ul>{mountBlockers.map(reason=><li key={reason}>{reason}</li>)}</ul></div>}</section>}
+ <div className="detail-grid"><div>{['empty','discarded','returned'].includes(k.status)?'原销售位':'销售位'}<b>{k.slot||'待安排销售位'}</b></div><div>位置 / 记录<b>{kegLocationLabel(k,session)}</b></div><div>首次上枪<b>{k.firstAt?new Date(k.firstAt).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai'}):kegMissingFirstMountLabel(s,k)}</b></div><div>距首次上枪<b>{age(k.firstAt)||'—'}</b></div><div>生产日期<b>{k.produced||'未填写'}</b></div><div>到期日期<b>{k.expires||'未填写'}</b></div><div>到货日期<b>{k.arrived||'未填写'}</b></div><div>进货价格（元／桶）<b>{k.purchasePrice||'未填写'}</b></div></div>
+ {k.status==='partial'&&<p>人工估计余量：{k.remaining}。再次上枪延续首次时间。</p>}
+ <div className="keg-detail-actions">
+  {!session&&((['ready','partial'].includes(k.status)&&allowed('exception.hold'))||(k.status==='hold'&&(allowed('exception.discard')||allowed('exception.return'))))&&<section className="keg-detail-action-section" aria-label="异常处理"><h3>异常处理</h3><div className="action-grid">
+   {['ready','partial'].includes(k.status)?<Button variant="outline" disabled={!allowed('exception.hold')} onClick={()=>show('inventoryHold',{id:k.id})}>标记异常待处理</Button>:<Button variant="outline" onClick={()=>show('dispose',{id:k.id})}>报废 / 退货处理</Button>}
   </div></section>}
   <section className="keg-detail-action-section" aria-label="资料与标签"><h3>资料与标签</h3><div className="action-grid">{allowed('inventory.dates')&&<Button variant="outline" onClick={()=>show('kegEdit',{id:k.id})}>更正批次日期</Button>}<Button variant="outline" disabled={busy||!allowed('inventory.print')} onClick={()=>print([k.id])}><Printer/>打印桶码标签</Button></div></section>
  </div><details className="history-item"><summary>查看此桶操作记录</summary>{s.events.filter(e=>e.kegId===k.id).reverse().map(e=><p key={e.id}>{fmt(e.occurredAt)} · {e.summary}<small>{e.actor}{e.reason?' · '+e.reason:''}</small></p>)}</details></>;
@@ -81,7 +96,7 @@ function Mount({s,modal:m,allowed,busy,act}:ModalProps){
  const available=s.kegs.filter(keg=>{
   if(m.boardSlot&&m.id&&keg.id!==m.id)return false;
   if(!isAvailableReserve(keg,today)||!m.reserve&&kegMountBlockers(s,keg,today,allowed('tap.mount')).length)return false;
-  try{return !resolveForMount(keg).assign||allowed('inventory.assign');}catch{return false;}
+  try{return !resolveForMount(keg).assign||allowed('inventory.assign')||allowed('board.operate');}catch{return false;}
  }).sort((a,b)=>(a.expires||'9999').localeCompare(b.expires||'9999')||a.id.localeCompare(b.id));
  const k=available.find(keg=>keg.id===p.kegId),resolved=k?resolveForMount(k):null;
  const prior=k&&resolved&&mountReservePriority(s,k,today,resolved.slot);

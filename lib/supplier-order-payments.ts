@@ -1,3 +1,4 @@
+import {requireOrderApprovalPaymentEntry} from './order-payment-guard';
 import {emitObservation} from './operations-observation-server';
 import {observeSupplierServerEvent} from './operations-observation-db';
 import {can} from './permissions';
@@ -77,7 +78,7 @@ export async function mutateOrderPayments(request:Request){try{
  let state=snapshot.state;const closed=state.closedDays.includes(state.businessDay);if(closed){requirePermissions(user,['history.write']);if(!input.note.trim())fail('营业已结束，请填写付款补录说明');}const needsHistory=!!input.occurredAt||closed;const allocations:any[]=[];
  for(const allocation of allocationCents){if(!allocation.amountCents)continue;const p=state.purchases.find(p=>p.id===allocation.purchaseId)!;const balance=purchasePaymentProgress(p).outstandingCents;if(balance===null||allocation.amountCents>balance)fail('分配金额超过该订单未付金额，或金额尚未核对');const outcome=command(state,'purchasePaymentRecord',{purchaseId:p.id,expectedUpdatedAt:p.updatedAt,confirmed:true,amount:purchaseCny(allocation.amountCents),note:input.note,...(closed?{correctionReason:input.note}:{}),...(input.occurredAt?{occurredAt:actualTime,businessDay:dayOf(actualTime),correctionReason:input.note}:{})},user,now);state=outcome.state;allocations.push({...allocation,paymentRecordId:outcome.result.paymentRecordId});}
  const paymentId='settlement-payment-'+randomUUID(),result={ok:true,paymentId,message:'实际付款与逐单分配已保存，水单及收款反馈双端同源'};
- const saved=await saveStore(state,snapshot.revision,async(db,session)=>{await authorizeCommit(db,session,user,needsHistory?[...payPermissions,'history.write']:payPermissions);await lock(db,session);
+ const saved=await saveStore(state,snapshot.revision,async(db,session)=>{await authorizeCommit(db,session,user,needsHistory?[...payPermissions,'history.write']:payPermissions);await lock(db,session);await requireOrderApprovalPaymentEntry(db,purchaseIds,session);
   let proofs=savedProofs;
   if(input.approvalReceipt){
    const {receipt,dataBase64}=await resolveFeishuPaymentReceipt(db,purchaseIds,input.approvalReceipt,session);

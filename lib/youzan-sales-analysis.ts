@@ -4,7 +4,7 @@ export type SalesLine = {
   beerId: string | null; beerName: string; quantity: number | null;
   productKey?: string | null;
   cupMl: number | null; cupName?: string; atMs: number | null; precisionMs: number | null;
-  nonDraft?: boolean; earliestMs?: number | null; latestMs?: number | null;
+  orderDayAtMs?: number; nonDraft?: boolean; earliestMs?: number | null; latestMs?: number | null;
   netFen: number | null; grossFen?: number | null; refunds?: SalesRefund[];
 };
 export type SupplyInterval = { beerId: string; kegId: string; startMs: number; endMs: number; complete: boolean };
@@ -132,13 +132,13 @@ export function analyzeYouzanSales(input: SalesAnalysisInput): SalesAnalysis {
     const time = line.atMs;
     const hasTime = time !== null && Number.isFinite(time) && positive(line.precisionMs);
     const stop = hasTime ? time! + line.precisionMs! : NaN;
-    const inDay = hasTime ? (line.day===null||line.day===day)&&time!>=startMs&&stop<=endMs : line.day===day;
+    const dayTime = line.orderDayAtMs;
+    const inDay = dayTime !== undefined ? dayTime >= startMs && dayTime < endMs : hasTime ? (line.day===null||line.day===day)&&time!>=startMs&&stop<=endMs : line.day===day;
     // Bounds for unknown order-line times narrow the set of possibly affected buckets.
-    // They can never prove an actual pour or an assignment, even when very close together.
     let lower = whole(line.earliestMs) ? line.earliestMs : -Infinity;
     let upper = whole(line.latestMs) ? line.latestMs + 1 : Infinity;
     if (upper <= lower) { lower = -Infinity; upper = Infinity; }
-    const maybeDay = !inDay && (line.day===null || (line.day===day&&hasTime)) &&
+    const maybeDay = dayTime === undefined && !inDay && (line.day===null || (line.day===day&&hasTime)) &&
       overlaps(hasTime ? time! : lower, hasTime ? stop : upper, startMs, endMs);
     if (line.nonDraft) {
       // Packaged or non-beer products contribute sales, never poured volume.
@@ -153,15 +153,17 @@ export function analyzeYouzanSales(input: SalesAnalysisInput): SalesAnalysis {
       uncertainLine(store, line, '存在营业日归属待核对的明细');
       uncertainLine(beer(line.beerId, line.beerName).acc, line, '点酒时间或营业日待核对');
     }
-    // An entire timestamp precision window must belong to one physical keg.
+    const from = hasTime ? time! : lower, to = hasTime ? stop : upper;
     const match = intervals.filter(s => (!line.beerId || s.beerId === line.beerId) &&
-      (hasTime ? overlaps(time!, stop, s.startMs, s.endMs) :
-       overlaps(lower, upper, s.startMs, s.endMs) && (line.day !== day || overlaps(startMs,endMs,Math.max(lower,s.startMs),Math.min(upper,s.endMs)))));
+      overlaps(from, to, s.startMs, s.endMs));
     const ids = [...new Set(match.map(s => s.kegId))];
-    const uniquelyCovered = hasTime && line.beerId && ids.length === 1 && byKeg.has(ids[0]) &&
+    const competingHistory = !hasTime && input.kegs.some(k => k.beerId === line.beerId &&
+      !k.historyComplete && (k.soldOutAtMs === null || k.soldOutAtMs >= from));
+    const uniquelyCovered = Number.isFinite(from) && Number.isFinite(to) &&
+      line.beerId && ids.length === 1 && byKeg.has(ids[0]) && !competingHistory &&
       match.every(s => s.complete) && mergedDuration(match.map(s => ({
-        startMs: Math.max(time!, s.startMs), endMs: Math.min(stop, s.endMs)
-      }))) === line.precisionMs;
+        startMs: Math.max(from, s.startMs), endMs: Math.min(to, s.endMs)
+      }))) === to - from;
     function issue(reason: string, kegIds: string[], review: SalesIssue['review']) {
       issues.push({orderId: line.orderId, lineId: line.lineId, beerName: line.beerName,
         beerId: line.beerId, productKey: line.productKey ?? null, reason, kegIds, review});
@@ -169,8 +171,7 @@ export function analyzeYouzanSales(input: SalesAnalysisInput): SalesAnalysis {
     if (uniquelyCovered) {
       add(byKeg.get(ids[0])!.acc, line);
     } else {
-      const reason = !line.beerId ? '酒款映射待核对' : !hasTime ? '点酒发生时间或时间精度待核对' :
-        ids.length > 1 ? '点酒时间精度内涉及多个桶' : '未找到唯一、完整的正常供应区间';
+      const reason = !line.beerId ? '酒款映射待核对' : ids.length > 1 ? '待确认出酒桶（涉及多个桶）' : '待确认出酒桶（供应记录未完整覆盖）';
       // Include a keg with missing history even if its missing segment yielded no match.
       const candidates = new Set(ids);
       for (const {keg} of byKeg.values()) {
@@ -184,7 +185,7 @@ export function analyzeYouzanSales(input: SalesAnalysisInput): SalesAnalysis {
       if (inDay || maybeDay || [...candidates].some(id => {
         const t = byKeg.get(id)?.keg.soldOutAtMs;
         return t != null && (input.settlementScope === 'all' || (t>=startMs&&t<endMs));
-      })) issue(reason, [...candidates], !line.beerId ? (line.productKey ? 'product' : 'source') : !hasTime ? 'evidence' : 'source');
+      })) issue(reason, [...candidates], !line.beerId ? (line.productKey ? 'product' : 'source') : 'source');
     }
     if (inDay) {
       const detail = empty(); add(detail, line);

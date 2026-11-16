@@ -2,12 +2,12 @@ import {randomUUID} from 'node:crypto';
 import {getDb,getClient} from '@/scripts/mongo.mjs';
 import {actor,passwordHash,sameOrigin} from '@/lib/auth';
 import {normalizeSupplierLoginName} from '@/lib/supplier-auth';
-import {allPermissions,readonlyGrantablePermissions,builtInTemplates,permissionList,effectivePermissions,roleAllowsPermission,can,hasAdministratorAccess,type Permission} from '@/lib/permissions';
+import {allPermissions,readonlyGrantablePermissions,builtInTemplates,permissionList,effectivePermissions,permissionTemplateBase,staffOperationsPolicyVersion,staffOperationPermissions,roleAllowsPermission,can,hasAdministratorAccess,type Permission} from '@/lib/permissions';
 import {requireManageableTarget,lockPermissionTemplate,resolveUser,requirePermissions,authorizeCommit,audit,PermissionError,type AuthorizedActor} from '@/lib/authorization';
 export const runtime='nodejs';
 const reply=(data:unknown,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store'}});
 const safe=(u:any,a:AuthorizedActor)=>({id:a.id,_id:a.id,username:u.username,name:a.name,templateId:a.templateId,disabled:!!u.disabled,permissions:a.permissions,allow:u.allow||[],deny:u.deny||[],permissionVersion:u.permissionVersion||0,lastLoginAt:u.lastLoginAt||null,isOwner:a.isOwner,isDeveloper:a.isDeveloper,accountType:a.isDeveloper?'developer':'internal',mustChangePassword:a.mustChangePassword});
-export async function GET(r:Request){try{const me=await actor(r);requirePermissions(me,['employee.view']);const db=await getDb(),docs=await db.collection('users').find({}).toArray();const users=await Promise.all(docs.map(async (u:any)=>safe(u,await resolveUser(db,u))));const saved=await db.collection('permission_templates').find({}).toArray();const templates=Object.entries(builtInTemplates).map(([id,t])=>({id,...t,...saved.find((s:any)=>s._id===id),version:saved.find((s:any)=>s._id===id)?.version||0}));const changes=await db.collection('permission_audit').find({action:{$regex:/^(employee|template)\./}}).sort({at:-1}).limit(100).toArray();requirePermissions(await actor(r),['employee.view']);return reply({users,templates,changes,me});}catch(e){return reply({message:e instanceof Error?e.message:'读取失败'},e instanceof PermissionError?403:503);}}
+export async function GET(r:Request){try{const me=await actor(r);requirePermissions(me,['employee.view']);const db=await getDb(),docs=await db.collection('users').find({}).toArray();const users=await Promise.all(docs.map(async (u:any)=>safe(u,await resolveUser(db,u))));const saved=await db.collection('permission_templates').find({}).toArray();const templates=Object.entries(builtInTemplates).map(([id,t])=>{const stored=saved.find((s:any)=>s._id===id);return {id,...t,...stored,permissions:permissionTemplateBase(id,stored as {permissions?:string[];staffOperationsPolicyVersion?:number}|undefined),version:stored?.version||0,...(id==='staff'?{staffOperationsPolicyVersion}:{})};});const changes=await db.collection('permission_audit').find({action:{$regex:/^(employee|template)\./}}).sort({at:-1}).limit(100).toArray();requirePermissions(await actor(r),['employee.view']);return reply({users,templates,changes,me});}catch(e){return reply({message:e instanceof Error?e.message:'读取失败'},e instanceof PermissionError?403:503);}}
 async function change(r:Request,create:boolean){
  if(!sameOrigin(r))return reply({message:'来源不匹配'},403);
  const me=await actor(r);if(!me)return reply({message:'请先登录'},401);
@@ -23,13 +23,18 @@ async function change(r:Request,create:boolean){
    if(action==='template'){
     if(!hasAdministratorAccess(fresh))throw new PermissionError('只有所有者可以编辑岗位模板');
     if(!['manager','staff','readonly'].includes(p.templateId))throw new PermissionError('此岗位模板受保护');
-    const permissions=permissionList(p.permissions),base=builtInTemplates[p.templateId],old=await db.collection('permission_templates').findOne({_id:p.templateId as any},{session});
+    const requested=permissionList(p.permissions),base=builtInTemplates[p.templateId],old=await db.collection('permission_templates').findOne({_id:p.templateId as any},{session});
     if(p.version!==(old?.version||0))throw Error('岗位版本冲突，请刷新');
+    const before=permissionTemplateBase(p.templateId,old as {permissions?:string[];staffOperationsPolicyVersion?:number}|null);
+    // A pre-rollout tab cannot silently disable grants it has never displayed.
+    const permissions=p.templateId==='staff'&&p.staffOperationsPolicyVersion!==staffOperationsPolicyVersion
+     ?[...new Set([...requested,...staffOperationPermissions.filter(permission=>before.includes(permission))])]
+     :requested;
     if(p.templateId==='readonly'&&permissions.some(x=>!readonlyGrantablePermissions.includes(x)))throw Error('只读岗位不可配置操作权限');
     if(permissions.some(permission=>!roleAllowsPermission(p.templateId,permission)))throw new PermissionError('仅店长和开发人员可以维护酒款资料');
-    await db.collection('permission_templates').updateOne({_id:p.templateId as any},{$set:{name:base.name,permissions,updatedAt:new Date()},$inc:{version:1}},{upsert:true,session});
+    await db.collection('permission_templates').updateOne({_id:p.templateId as any},{$set:{name:base.name,permissions,updatedAt:new Date(),...(p.templateId==='staff'?{staffOperationsPolicyVersion}:{})},$inc:{version:1}},{upsert:true,session});
     await db.collection('users').updateMany({templateId:p.templateId},{$inc:{permissionVersion:1}},{session});
-    await audit(db,session!,fresh,'template.update',p.templateId,{before:old?.permissions||base.permissions,after:permissions});return {ok:true};
+    await audit(db,session!,fresh,'template.update',p.templateId,{before,after:permissions});return {ok:true};
    }
    let target=create?null:await db.collection('users').findOne({_id:p.userId as any},{session});
    if(!create&&!target)throw Error('账号不存在');
@@ -41,7 +46,7 @@ async function change(r:Request,create:boolean){
     if(!['developer','manager','staff','readonly'].includes(p.templateId))throw Error('请选择有效岗位');
     if(['developer','manager'].includes(p.templateId)&&(!hasAdministratorAccess(fresh)||!can(fresh,'employee.managers')))throw new PermissionError('未获管理店长授权');
     const template=p.templateId==='developer'?null:await lockPermissionTemplate(db,session!,p.templateId);
-    const allow=permissionList(p.allow||[]),deny=permissionList(p.deny||[]),base=template?.permissions||builtInTemplates[p.templateId].permissions;
+    const allow=permissionList(p.allow||[]),deny=permissionList(p.deny||[]),base=permissionTemplateBase(p.templateId,template as {permissions?:string[];staffOperationsPolicyVersion?:number}|null);
     const effective=effectivePermissions(base,allow,deny);
     if(!hasAdministratorAccess(fresh)&&(effective.some(x=>!fresh.permissions.includes(x))||effective.some(x=>x.startsWith('employee.')||x==='template.edit')))throw new PermissionError('不得超出自己的授权范围或授予员工管理权限');
     if(p.templateId==='readonly'&&effective.some(x=>!readonlyGrantablePermissions.includes(x)))throw Error('只读员工不可授予操作权限');

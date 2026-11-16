@@ -43,7 +43,7 @@ const primaryEntries = [
   ['语音工作台','语音工作台'], ['订购单','订购单'], ['订购日历','订购日历'], ['酒款准备','酒款信息确认'], ['酒板概况','酒板概况'], ['营业日报','营业日报'],
 ];
 const moreEntries = [
-  ['接续准备','接续准备'], ['酒头与在售','酒头与在售'], ['准备与到货总览','订购单 · 准备与到货总览'],
+  ['酒头与在售','酒头与在售'], ['准备与到货总览','订购单 · 准备与到货总览'],
   ['批量资料维护','酒款数据库 · 批量资料维护'], ['销售位视图','酒头与在售'], ['周盘点','每周盘点'],
   ['酒款资料库','酒款数据库'], ['总库存','实物库存'], ['临时算价','临时算价'], ['独立海报编辑','每日上新海报'],
   ['问题反馈','问题反馈'], ['我的账号','我的账号'],
@@ -63,7 +63,7 @@ async function assertOwnerNavigation(page) {
   assert.equal(await nav(page).locator('.system-navigation-primary>.nav-item').count(),6,'six core entry points stay in the main navigation');
   assert.deepEqual((await nav(page).locator('.system-navigation-primary .system-navigation-title').allTextContents()).map(value=>value.trim()),primaryEntries.map(item=>item[0]));
   assert.deepEqual((await nav(page).locator('.system-more-panel .system-navigation-title').allTextContents()).map(value=>value.trim()),moreEntries.map(item=>item[0]),'More retains the authorized secondary modules; management modules are in the topbar hub');
-  assert.equal(primaryEntries.length+moreEntries.length+managementEntries.length,21,'all original modules, succession and owner management remain reachable');
+  assert.equal(primaryEntries.length+moreEntries.length+managementEntries.length,20,'standalone succession view is removed without removing other modules');
 }
 async function until(run, message, timeout = 15000) {
   const end = Date.now() + timeout; let last;
