@@ -56,6 +56,8 @@ try {
   state = command(state, 'purchaseCreate', {beerId:'fixed-chat',supplierId:'supplier',supplierName:'恢复测试供应商',supplierVersion:7,defaultSettlementTerms:'',settlementTerms:'',logistics:'transit',count:2,liters:20,purchasePrice:'1000',futures:false}, admin, now).state;
   state = command(state, 'close', {day: state.businessDay}, admin, now).state;
   state.processed.push({key: 'restore-idempotency', hash: 'test-fingerprint', result: {ids: [state.kegs[0].id]}});
+  const originalOrderId=state.purchases[0].id;
+  state.purchases[0].orderRef={id:originalOrderId,number:'恢复测试订购单',lineId:'1'};
   const imageId = randomUUID();
   state.beers[0].imageUrl = '/api/beer-images/' + imageId;
   await saveStore(state, snapshot.revision, async (transactionDb, session) => {
@@ -78,6 +80,7 @@ try {
   const purchaseImportSha=createHash('sha256').update(feedbackBytes).digest('hex');
   const purchaseImportSource={_id:purchaseImportSha,kind:'local-image',name:'restore-keg-order.png',mimeType:'image/png',size:feedbackBytes.length,sha256:purchaseImportSha,imageBase64:feedbackBytes.toString('base64'),text:'合成桶装酒 20L 2桶 680元/桶',createdAt:new Date(),createdBy:'admin',registered:null};
   await db.collection('purchase_import_sources').insertOne(purchaseImportSource);
+  await db.collection('purchase_order_originals').insertOne({_id:originalOrderId+':page1',orderId:originalOrderId,source:'page1',name:'订购单.png',mimeType:'image/png',sha256:purchaseImportSha,dataBase64:feedbackBytes.toString('base64')});
   const invoiceId=createHash('sha256').update(JSON.stringify(['supplier',purchaseImportSha])).digest('hex');
   const dataBase64=feedbackBytes.toString('base64'),proofId='settlement-proof-'+randomUUID(),payId='booking-pay-'+randomUUID();
   const allocated={purchaseId:state.purchases[0].id,quantity:1,amountCents:91800};
