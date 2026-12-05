@@ -87,7 +87,7 @@ export function parseReviewedPurchaseDocument(value:unknown):ReviewedPurchaseDoc
   if(!!beer===!!newBeer||!!supplier===!!newSupplier)throw new PurchaseDocumentError(`第${index+1}款：请选择已有酒款及供应商，或明确新增资料`);
   if(typeof row.count!=='number'||!Number.isInteger(row.count)||row.count<1||row.count>100)throw new PurchaseDocumentError(`第${index+1}款：请填写1至100的整数桶数`);
   if(typeof row.liters!=='number'||!Number.isFinite(row.liters)||row.liters<.01||row.liters>1000)throw new PurchaseDocumentError(`第${index+1}款：请明确每桶容量`);
-  if(purchasePrice&&!/^\d{1,8}(?:\.\d{1,2})?$/.test(purchasePrice))throw new PurchaseDocumentError(`第${index+1}款：每桶进货价最多两位小数，也可留空`);
+  if(purchasePrice&&!/^\d{1,8}(?:\.\d{1,2})?$/.test(purchasePrice))throw new PurchaseDocumentError(`第${index+1}款：每桶实付价最多两位小数，也可留空`);
   return {id,beer,supplier,count:row.count,liters:row.liters,purchasePrice,...(newBeer?{newBeer}:{}),...(newSupplier?{newSupplier}:{})};
  });
  return {number,documentKey,lines,...purchaseCorrection(raw),...(source?{source}:{})};
@@ -102,7 +102,7 @@ export function purchaseDocumentPreviewIntent(value:unknown){
   if(!beer||!supplier)throw new PurchaseDocumentError(`第${index+1}款：请选择或补充酒款及供应商`);
   if(typeof row.count!=='number'||!Number.isInteger(row.count)||row.count<1||row.count>100)throw new PurchaseDocumentError(`第${index+1}款：请填写1至100的整数桶数`);
   if(typeof row.liters!=='number'||!Number.isFinite(row.liters)||row.liters<=0||row.liters>1000)throw new PurchaseDocumentError(`第${index+1}款：请明确每桶容量`);
-  if(purchasePrice&&!/^\d{1,8}(?:\.\d{1,2})?$/.test(purchasePrice))throw new PurchaseDocumentError(`第${index+1}款：每桶进货价最多两位小数，也可留空`);
+  if(purchasePrice&&!/^\d{1,8}(?:\.\d{1,2})?$/.test(purchasePrice))throw new PurchaseDocumentError(`第${index+1}款：每桶实付价最多两位小数，也可留空`);
   return {beer,supplier,count:row.count,liters:row.liters,purchasePrice,logistics:'reserved' as const};
  });
  return {tool:'create_purchase_order' as const,args:{number,lines}};

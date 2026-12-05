@@ -65,7 +65,7 @@ test('invalid optional values identify the field and cannot change inventory or 
   [{produced:'2026-10-17',expires:'2026-10-16'},/到期日期不能早于生产日期/],
   [{arrived:'2026-10-19'},/到货日期不能晚于今天/],
   [{arrived:'2026-10-17',expires:'2026-10-16'},/到期日期不能早于到货日期/],
-  ...['-1','12.345','1e2','NaN'].map(price=>[{purchasePrice:price},/进货价/] as [Record<string,string>,RegExp])
+  ...['-1','12.345','1e2','NaN'].map(price=>[{purchasePrice:price},/实付价/] as [Record<string,string>,RegExp])
  ];
  for(const [fields,error] of cases){
   const state=initial('owner',now),before=structuredClone(state);

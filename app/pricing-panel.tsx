@@ -6,7 +6,7 @@ import {Button} from '@/components/ui/button';
 import {Input} from '@/components/ui/input';
 import {beerAbvIssue} from '@/lib/beer-information';
 import {styles,type Store} from '@/lib/domain';
-import {origins} from '@/lib/catalog-classifications';
+import CatalogClassificationFields from './catalog-classification-fields';
 import {createManualPrice,previewPricing,previewStandardPrices,pricingConfiguration,storeCupIds,type ManualPrice,type PricingMode,type PricingPreview,type StandardPriceComparisonInput,type StoreCupId} from '@/lib/pricing';
 import {useUnsavedChanges} from './use-unsaved-changes';
 import LowCostPriceEditor,{type StandardManualPrices} from './low-cost-price-editor';
@@ -24,7 +24,7 @@ function CupIllustration({id}:{id:StoreCupId}){
 /** Compare, choose and confirm, then use the existing beer library. Prices remain a local preview. */
 export default function PricingPanel({s,busy,canEdit,act,userId,initialBeerId='',onOpenLibrary}:Props){
   const rules=useMemo(()=>pricingConfiguration(),[]),cupGroup=useId();
-  const [mode,setMode]=useState<PricingMode>('standard'),[cost,setCost]=useState(''),[container,setContainer]=useState('20L'),[discount,setDiscount]=useState(false),[divisor,setDivisor]=useState(''),[specification,setSpecification]=useState('');
+  const [mode,setMode]=useState<PricingMode>('standard'),[cost,setCost]=useState(''),[container,setContainer]=useState('20L'),[divisor,setDivisor]=useState(''),[specification,setSpecification]=useState('');
   const [manual1,setManual1]=useState(''),[manual2,setManual2]=useState(''),[override1,setOverride1]=useState<ManualPrice|null>(null),[override2,setOverride2]=useState<ManualPrice|null>(null);
   const [preview,setPreview]=useState<PricingPreview|null>(null),[cupConfirmed,setCupConfirmed]=useState(false),[step,setStep]=useState<1|2>(1),[error,setError]=useState(''),[notice,setNotice]=useState('');
   const [beerId,setBeerId]=useState(initialBeerId),[newBeer,setNewBeer]=useState(false),[completion,setCompletion]=useState<Completion>('none'),[snapshotExported,setSnapshotExported]=useState(false);
@@ -35,7 +35,7 @@ export default function PricingPanel({s,busy,canEdit,act,userId,initialBeerId=''
   useUnsavedChanges(hasDraft&&(!snapshotExported||priceEditing),busy,'酒价预览与录入');
   const invalidate=()=>{setPreview(null);setCupConfirmed(false);setStep(1);setError('');setNotice('');setCompletion('none');setSnapshotExported(false);};
   const clearAssociationNotice=()=>{setCompletion('none');setNotice('');setSnapshotExported(false);};
-  const standardInput=():StandardPriceComparisonInput=>({pricingMode:'standard',ruleSetVersion:rules.version,purchaseCost:cost,containerId:container,costAdjustment:discount?'85-percent':'none',manualPrices:standardManual});
+  const standardInput=():StandardPriceComparisonInput=>({pricingMode:'standard',ruleSetVersion:rules.version,purchaseCost:cost,containerId:container,costAdjustment:'none',manualPrices:standardManual});
   const invalidateCost=()=>{setStandardManual({});invalidate();};
   function applyStandardPrices(manualPrices:StandardManualPrices){
     setStandardManual(manualPrices);setCupConfirmed(false);setStep(1);clearAssociationNotice();setError('');
@@ -89,13 +89,13 @@ export default function PricingPanel({s,busy,canEdit,act,userId,initialBeerId=''
       <form className="pricing-input-card" aria-label="计算酒价" onSubmit={event=>{event.preventDefault();calculate();}}>
         <div className="pricing-section-heading"><div><p className="pricing-kicker">01 / 计算</p><h2>独立价格预览</h2><p>先看价格，再选择适合的门店杯型。</p></div><label className="pricing-mode">定价模式<select value={mode} disabled={busy||priceEditing} onChange={event=>{setMode(event.target.value as PricingMode);invalidateCost();}}><option value="standard">标准桶装酒</option><option value="special">特殊酒款</option></select></label></div>
         <fieldset disabled={busy||priceEditing} className="pricing-input-fields"><legend className="pricing-sr-only">定价输入</legend>
-          <label className="pricing-cost">{discount&&mode==='standard'?'原进货价格（元）':'进货价格（元）'}<div className="pricing-money-input"><span aria-hidden="true">¥</span><Input aria-label="进货价格（元）" inputMode="decimal" value={cost} onChange={event=>{setCost(event.target.value);invalidateCost();}} placeholder="输入进货价格"/></div></label>
+          <label className="pricing-cost">实付价（元）<div className="pricing-money-input"><span aria-hidden="true">¥</span><Input aria-label="实付价（元）" inputMode="decimal" value={cost} onChange={event=>{setCost(event.target.value);invalidateCost();}} placeholder="输入实付价"/></div></label>
           {mode==='standard'?<label>桶规格<select aria-label="桶规格" value={container} onChange={event=>{setContainer(event.target.value);invalidateCost();}}><option value="20L">20L</option><option value="30L">30L</option><option value="29.3L">29.3L</option><option value="10L" disabled>10L · 暂不支持</option></select></label>:<><label>特殊计价系数<Input aria-label="特殊计价系数" inputMode="decimal" value={divisor} onChange={event=>{setDivisor(event.target.value);invalidate();}}/></label><label>销售规格<Input aria-label="销售规格" value={specification} onChange={event=>{setSpecification(event.target.value);invalidate();}} placeholder="例如：瓶装 / 单杯"/></label></>}
         </fieldset>
         <div className="pricing-input-footer"><p>计算仅作预览，暂不改写系统售价。</p><Button type="submit" disabled={busy||priceEditing} className="pricing-primary">计算预览 <ArrowRight size={16}/></Button></div>
         <details className="pricing-details"><summary>计算选项与规则说明 <ChevronDown size={15}/></summary><div className="pricing-details-body">
-          {mode==='standard'?<><label className="pricing-check"><input type="checkbox" disabled={busy||priceEditing} checked={discount} onChange={event=>{setDiscount(event.target.checked);invalidateCost();}}/>使用85折成本辅助（原进货价×0.85，仅一次）</label><p>20L有效成本不超过630元、30L／29.3L不超过945元时，全部价格默认45元并允许修改。超过该门槛沿用原公式、0.5元档位和3680元上限，公式售价不可修改。29.3L保留原规格并沿用30L规则。</p><p>杯型由人工选择。成本推荐门槛、实物杯具与标准出酒量、CAN容量仍待核实，C440仅作参考和过期会员提档终点。</p></>:<p>特殊模式独立计算两个售价，不套标准桶规格、成本范围或0.5元档位。售价2从未取整的原值独立乘0.85后取整。</p>}
-          <p>规则版本 {rules.version}。缺价是否跳过计算、价格写回时机及0元人工价政策待确认；原有酒款资料的价格仍非必填。</p>
+          {mode==='standard'?<><p>20L实付价不超过630元、30L／29.3L不超过945元时，全部价格默认45元并允许修改。超过该门槛沿用原公式、0.5元档位和3680元上限，公式售价不可修改。29.3L保留原规格并沿用30L规则。</p><p>杯型由人工选择。成本推荐门槛、实物杯具与标准出酒量、CAN容量仍待核实，C440仅作参考和过期会员提档终点。</p></>:<p>特殊模式独立计算两个售价，不套标准桶规格、成本范围或0.5元档位。售价2从未取整的原值独立乘0.85后取整。</p>}
+          <p>规则版本 {rules.version}。此处仅预览售价，不会修改订购单或已发布售价。</p>
         </div></details>
       </form>
 
@@ -104,13 +104,13 @@ export default function PricingPanel({s,busy,canEdit,act,userId,initialBeerId=''
 
     {preview&&<section className="pricing-results" aria-label="本次定价预览">
       {preview.pricingMode==='standard'&&preview.prices?<>
-        {step===1&&<><div className="pricing-section-heading"><div><p className="pricing-kicker">02 / 选杯</p><h2>选一个杯型，看看售价</h2><p>{preview.requestedContainerId} · 有效进货价 ¥{preview.effectivePurchaseCost}</p></div><span className="pricing-preview-badge">仅预览</span></div>
+        {step===1&&<><div className="pricing-section-heading"><div><p className="pricing-kicker">02 / 选杯</p><h2>选一个杯型，看看售价</h2><p>{preview.requestedContainerId} · 实付价 ¥{preview.effectivePurchaseCost}</p></div><span className="pricing-preview-badge">仅预览</span></div>
           <fieldset className="pricing-cup-options" aria-label="选择门店杯型" disabled={busy||priceEditing}><legend className="pricing-sr-only">选择门店杯型</legend>{storeCupIds.map(id=><label key={id} className={'pricing-cup-card'+(selectedCup===id?' is-selected':'')}><input type="radio" name={cupGroup} aria-label={`选择 ${id} ${rules.cups[id].name}`} value={id} checked={selectedCup===id} disabled={!rules.cups[id].selectable} onChange={()=>chooseCup(id)}/><span className="pricing-cup-selector" aria-hidden="true">{selectedCup===id&&<Check size={12}/>}</span><CupIllustration id={id}/><span className="pricing-cup-name">{rules.cups[id].name}</span><span className="pricing-cup-size">{id} · {rules.cups[id].nominalMl}ml</span><span className="pricing-cup-price"><small>¥</small>{preview.prices![id]}</span></label>)}</fieldset>
           <aside className="pricing-reference">C440 · 440ml <span>参考价 ¥{preview.prices.C440}</span><small>仅供参考与提档，不可选为门店杯型</small></aside>
         </>}
         {selectedCup&&<div className="pricing-selected" aria-label="所选杯型价格"><div className="pricing-selected-heading"><h3>{rules.cups[selectedCup].name} <span>{selectedCup} · {rules.cups[selectedCup].nominalMl}ml</span></h3>{step===2&&<span className="pricing-preview-badge">杯型已确认</span>}</div><div className="pricing-price-summary">{[['门店售价',preview.storePrice],['过期会员提档价',preview.expiredMemberPrice],['易拉罐价',preview.canPrice]].map(([label,value],index)=><div key={label} className={index===0?'pricing-price-main':''}><p>{label}</p><strong><small>¥</small>{value}</strong>{index===1&&<span>提档至 {preview.expiredMemberCupId}</span>}</div>)}</div></div>}
         {selectedCup&&step===1&&<label className="pricing-check pricing-confirm"><input type="checkbox" checked={cupConfirmed} onChange={event=>{setCupConfirmed(event.target.checked);setSnapshotExported(false);}}/>已人工核对并确认所选门店杯型</label>}
-      </>:<><div className="pricing-section-heading"><div><p className="pricing-kicker">02 / 核对</p><h2>特殊酒款售价</h2><p>有效进货价 ¥{preview.effectivePurchaseCost}{specification&&` · ${specification}`}</p></div><span className="pricing-preview-badge">仅预览</span></div><div className="pricing-special-results">{([1,2] as const).map(which=><div key={which}><p>售价 {which}<span>{preview[which===1?'price1Source':'price2Source']==='manual'?'人工覆盖':'公式计算'}</span></p><strong><small>¥</small>{preview[which===1?'price1':'price2']}</strong><small>公式参考 ¥{preview[which===1?'formulaPrice1':'formulaPrice2']}</small></div>)}</div></>}
+      </>:<><div className="pricing-section-heading"><div><p className="pricing-kicker">02 / 核对</p><h2>特殊酒款售价</h2><p>实付价 ¥{preview.effectivePurchaseCost}{specification&&` · ${specification}`}</p></div><span className="pricing-preview-badge">仅预览</span></div><div className="pricing-special-results">{([1,2] as const).map(which=><div key={which}><p>售价 {which}<span>{preview[which===1?'price1Source':'price2Source']==='manual'?'人工覆盖':'公式计算'}</span></p><strong><small>¥</small>{preview[which===1?'price1':'price2']}</strong><small>公式参考 ¥{preview[which===1?'formulaPrice1':'formulaPrice2']}</small></div>)}</div></>}
       {step===1&&preview.pricingMode==='standard'&&<LowCostPriceEditor preview={preview} rules={rules} disabled={busy} onApply={applyStandardPrices} onDirtyChange={setPriceEditing}/>}
       {step===1&&<div className="pricing-next"><p>{preview.pricingMode==='standard'?!selectedCup?'比较价格后，请选择杯型。':!cupConfirmed?'核对实物杯型后，继续录入酒款。':'杯型已确认，下一步选择或新增酒款。':'核对两个售价后，继续录入酒款。'}</p><Button type="button" className="pricing-primary" disabled={busy||!canProceed} onClick={()=>{setStep(2);setError('');setNotice('');}}>下一步：录入信息 <ArrowRight size={16}/></Button></div>}
       <details className="pricing-details"><summary>本次计算详情与快照 <ChevronDown size={15}/></summary><div className="pricing-details-body"><p>规则版本 {preview.ruleSetVersion} · 本次价格尚未保存到系统。</p>{preview.pricingMode==='standard'?<><p>{preview.standardPriceSource==='low-cost'?'本次适用低进价规则：六价默认45元，人工修改已记录在快照中。':'杯价先对“成本×倍率÷系数”向下取整，再执行低价加3及76～79统一79规则；CAN整体取整前应用0.88并执行独立低价规则。'}过期会员按目标杯型价格输出，有效会员逻辑不变。</p><p>{storeCupIds.map(id=>`${id}：${rules.cups[id].coefficient}`).join(' · ')} · C440：{rules.cups.C440.coefficient}（参考）</p></>:<p>售价1=floor(成本×3÷系数)；售价2=floor(成本×3×0.85÷系数)。人工覆盖独立保留、独立取消。</p>}<pre>{JSON.stringify(preview.inputSnapshot,null,2)}</pre><Button type="button" variant="outline" disabled={priceEditing} onClick={downloadSnapshot}><Download size={15}/>导出定价快照</Button></div></details>
@@ -123,8 +123,8 @@ export default function PricingPanel({s,busy,canEdit,act,userId,initialBeerId=''
         {!newBeer?<div><span>已有酒款</span><SearchableMasterSelect label="关联已有酒款" value={beerId} placeholder="选择酒款" options={s.beers.map(beer=>({id:beer.id,label:`${beer.brewery} · ${beer.name}`}))} disabled={busy||completion==='master-saved'} canCreate={canEdit} createLabel="新增酒款" onSelect={id=>{setBeerId(id);clearAssociationNotice();}} onCreate={()=>{setNewBeer(true);clearAssociationNotice();}}/></div>:<>
           <label>酒名 *<Input aria-label="酒名" required maxLength={500} value={draft.name} onChange={event=>{setDraft({...draft,name:event.target.value});setSnapshotExported(false);}}/></label>
           <label>酒厂 *<Input aria-label="酒厂" required maxLength={500} value={draft.brewery} onChange={event=>{setDraft({...draft,brewery:event.target.value});setSnapshotExported(false);}}/></label>
-          <label>酒型<select value={draft.style} onChange={event=>setDraft({...draft,style:event.target.value})}>{styles.map(style=><option key={style}>{style}</option>)}</select></label>
-          <label>产地分类<select value={draft.origin} onChange={event=>setDraft({...draft,origin:event.target.value})}>{origins.map(origin=><option key={origin}>{origin}</option>)}</select></label>
+          <CatalogClassificationFields value={draft} disabled={busy} onChange={patch=>setDraft(previous=>({...previous,...patch}))}/>
+
           <label>酒精度 ABV（%） *<Input aria-label="酒精度 ABV（%）" required type="number" min={0} max={100} step="any" value={draft.abv} onChange={event=>setDraft({...draft,abv:event.target.value})}/></label>
           <div className="pricing-tags">{['果泥','酸','偏酸','偏甜'].map(tag=><label key={tag}><input type="checkbox" checked={draft.tags.includes(tag)} onChange={event=>setDraft({...draft,tags:event.target.checked?[...draft.tags,tag]:draft.tags.filter(item=>item!==tag)})}/>{tag}</label>)}</div>
         </>}

@@ -67,15 +67,15 @@ function makeRow(values:Values,raw:string,id:string,columns:Column[]=[]):Purchas
   if(priceText){
     if(/(?:\/|每)\s*(?:桶|keg)|每桶|桶价/i.test(priceText)||columns.some(c=>c.field==='price'&&c.perKeg)||packaging==='keg'&&columns.some(c=>c.field==='price'&&c.unitPrice))priceBasis='per-keg';
     if(/行合计|行总价|小计|总价|合计|总额/.test(priceText))priceBasis='line-total';
-    if(foreignCurrency.test(priceText))warnings.push('出现非人民币币种，不能直接作为本系统每桶进货价。');
+    if(foreignCurrency.test(priceText))warnings.push('出现非人民币币种，不能直接作为本系统每桶实付价。');
     else if(priceBasis==='per-keg'){
       const stripped=priceText.replace(/(?:每桶|桶价|单价|进货价|价格|采购价)\s*[:：]?/g,'').replace(/(?:\/|每)\s*(?:桶|kegs?)/gi,'');
       purchasePrice=amount(stripped);
-      if(!purchasePrice)warnings.push('每桶进货价格式无法确认，须为非负金额且最多两位小数。');
+      if(!purchasePrice)warnings.push('每桶实付价格式无法确认，须为非负金额且最多两位小数。');
     }
   }
   if(priceBasis==='line-total')warnings.push('此金额是行合计或总价，未自动换算为每桶单价。');
-  if(!purchasePrice)warnings.push('未识别到可采用的每桶进货价，可核对后补充或留空。');
+  if(!purchasePrice)warnings.push('未识别到可采用的每桶实付价，可核对后补充或留空。');
   if(purchasePrice&&count&&values.total){
     const total=amount(values.total);
     if(total){const cents=(s:string)=>{const [a,b='']=s.split('.');return BigInt(a)*100n+BigInt(b.padEnd(2,'0'));};if(cents(purchasePrice)*BigInt(count)!==cents(total))warnings.push('桶数乘每桶单价与行合计不一致，请核对折扣、运费及原图。');}

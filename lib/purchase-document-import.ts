@@ -22,7 +22,7 @@ export function purchaseDocumentImport(document:PurchaseDocumentDraft):{text:str
   else if(Number(liters)<1)warnings.push('容量小于1L，请特别核对是否为桶装规格。');
   if(!row.count)warnings.push('订购桶数缺失或无效，须明确填写1至100的整数。');
   if(row.priceBasis==='line-total')warnings.push('此金额是行合计或总价，未自动换算为每桶单价。');
-  if(!purchasePrice)warnings.push('未识别到可采用的每桶进货价，可核对后补充或留空。');
+  if(!purchasePrice)warnings.push('未识别到可采用的每桶实付价，可核对后补充或留空。');
   if(document.hasUnallocatedDiscount)warnings.push(discountNotice);
   return {id:row.id,name:row.name,brewery:row.brewery,liters,count:row.count,purchasePrice,priceBasis:row.priceBasis,packaging:row.packaging,warnings,
    raw:[`酒名：${row.name}`,row.brewery?`酒厂：${row.brewery}`:'',liters?`容量：${liters}L`:'',row.count?`数量：${row.count}`:'',row.packaging==='keg'?'包装：桶':row.packaging==='unsupported'?'包装：瓶/罐/箱':'',purchasePrice?`单价：${purchasePrice}元/桶`:''].filter(Boolean).join('；')};

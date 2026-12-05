@@ -27,7 +27,7 @@
 .order-approval-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; }
 .order-approval-section-heading h4 { margin: 0; font-size: .95rem; }
 .order-approval-line-head, .order-approval-lines li {
-  display: grid; grid-template-columns: minmax(0,1fr) 76px 120px 90px; gap: 12px; align-items: center;
+  display: grid; grid-template-columns: minmax(0,1fr) 76px 120px; gap: 12px; align-items: center;
 }
 .order-approval-line-head { padding: 8px 10px; background: #f7f6ef; color: #68715e; font-size: .8rem; border-bottom: 1px solid #e5e2d8; }
 .order-approval-line-head > :nth-child(n+2) { text-align: right; }

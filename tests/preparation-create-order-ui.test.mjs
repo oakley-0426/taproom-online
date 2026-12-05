@@ -38,7 +38,7 @@ async function fillLine(index,{beer='正常人',newBeer,count='2',liters='20'}={
  const label='明细 '+index+' ';
  if(newBeer){await form().getByRole('combobox',{name:label+'酒款',exact:true}).click();await page.getByRole('button',{name:'＋ 新增酒款',exact:true}).click();await form().getByLabel(label+'新增酒款名称',{exact:true}).fill(newBeer);await form().getByLabel(label+'新增酒厂',{exact:true}).fill('合成建单酒厂');}
  else await selectMaster(label+'酒款',new RegExp(' · '+beer+' · '));
- await form().getByLabel(label+'容量',{exact:true}).fill(liters);await form().getByLabel(label+'桶数',{exact:true}).fill(count);await form().getByLabel(label+'标签价',{exact:true}).fill('1000');await form().getByLabel(label+'进货价',{exact:true}).fill('800');
+ await form().getByLabel(label+'容量',{exact:true}).fill(liters);await form().getByLabel(label+'桶数',{exact:true}).fill(count);assert.equal(await form().getByLabel(/明细 \d+ (标签价|进货价)/).count(),0);await form().getByLabel(label+'实付金额',{exact:true}).fill('800');
 }
 async function review(){await form().getByRole('button',{name:'逐款核对后继续',exact:true}).click();await form().getByRole('heading',{name:'核对整张订购单',exact:true}).waitFor();}
 function orderResponse(){return page.waitForResponse(response=>new URL(response.url()).pathname==='/api/procurement/orders'&&response.request().method()==='POST');}
@@ -48,8 +48,8 @@ async function reviewPayment(){await form().getByRole('button',{name:/保存并�
 async function confirmPayment(){const response=orderResponse();await form().getByRole('button',{name:/保存并发起付款审批/}).click();const saved=await response,body=await saved.json();assert.equal(saved.status(),200,JSON.stringify(body));return body.result;}
 async function atApproval(receipt,number){
  await until(()=>{const url=new URL(page.url());return url.pathname==='/orders'&&url.searchParams.get('bookingOrder')===receipt.orderId&&url.searchParams.get('paymentApproval')==='1';},'Payment route retains exact saved order');
- const panel=page.getByRole('region',{name:'整单付款审批',exact:true});await panel.getByRole('button',{name:'收起付款审批',exact:true}).waitFor();await panel.getByText(number,{exact:true}).waitFor();assert.equal(await panel.getByRole('list',{name:'本次整单付款明细',exact:true}).getByRole('listitem').count(),receipt.purchaseIds.length);
- const workspace=await api('/api/procurement/order-approvals?orderId='+encodeURIComponent(receipt.orderId));assert.equal(workspace.order.id,receipt.orderId);assert.deepEqual(workspace.order.lines.map(line=>line.purchaseId),receipt.purchaseIds);assert.equal(workspace.invoice,null);assert.equal(workspace.order.paid,false);assert.deepEqual(approvalMutations,[]);
+ const panel=page.getByRole('region',{name:'整单付款审批',exact:true});await panel.getByRole('button',{name:'收起付款审批',exact:true}).waitFor();const summary=panel.locator('.order-approval-summary span');await summary.waitFor();assert.equal((await summary.innerText()).split(' · ')[0],number);assert.equal(await panel.getByRole('list',{name:'本次整单付款明细',exact:true}).getByRole('listitem').count(),receipt.purchaseIds.length);
+ const workspace=await api('/api/procurement/order-approvals?orderId='+encodeURIComponent(receipt.orderId));assert.equal(workspace.order.id,receipt.orderId);assert.deepEqual(workspace.order.lines.map(line=>line.purchaseId).sort(),[...receipt.purchaseIds].sort());assert.equal(workspace.invoice,null);assert.equal(workspace.order.paid,false);assert.deepEqual(approvalMutations,[]);
 }
 async function originalFormShape(){return form().evaluate(node=>Array.from(node.querySelectorAll('input,select')).map(field=>({tag:field.tagName,type:field.getAttribute('type'),label:field.getAttribute('aria-label'),required:field.required,min:field.getAttribute('min'),max:field.getAttribute('max'),step:field.getAttribute('step')})));}
 try{
@@ -148,7 +148,10 @@ try{
   const before=(await store()).state.purchases.length;await openPreparation();const pay=form().getByRole('button',{name:/保存并发起付款审批/});await pay.waitFor();await pay.click();await form().getByRole('alert').waitFor();assert.equal(new URL(page.url()).pathname,'/preparation');assert.equal((await store()).state.purchases.length,before);
   await fillHeader('合成建单后付款');await fillLine(1);await form().getByRole('button',{name:'添加一款明细',exact:true}).click();await fillLine(2,{beer:'聊天记录',count:'3'});
   await page.setViewportSize({width:390,height:844});await fit();await screenshot('06-create-payment-entry-mobile');await reviewPayment();assert.equal((await store()).state.purchases.length,before);assert.equal(new URL(page.url()).pathname,'/preparation');
-  const saved=await confirmPayment();paymentOrders.push(saved);assert.equal(saved.purchaseIds.length,2);await atApproval(saved,'合成建单后付款');assert.equal((await store()).state.purchases.length,before+2);await fit();await screenshot('07-correct-whole-order-payment-mobile');await page.setViewportSize({width:1440,height:1000});
+  const saved=await confirmPayment();paymentOrders.push(saved);assert.equal(saved.purchaseIds.length,2);await atApproval(saved,'合成建单后付款');
+  const approval=await api('/api/procurement/order-approvals?orderId='+encodeURIComponent(saved.orderId));
+  assert.equal(approval.order.totalCents,400000);assert.deepEqual(saved.purchaseIds.map(id=>approval.order.lines.find(l=>l.purchaseId===id).amountCents),[160000,240000]);
+  assert.equal((await store()).state.purchases.length,before+2);await fit();await screenshot('07-correct-whole-order-payment-mobile');await page.setViewportSize({width:1440,height:1000});
  });
  await scenario('explicit payment-path save failure stays editable and does not open an approval',async()=>{
   const before=(await store()).state.purchases.length;await openPreparation();await fillHeader('合成付款路径保存失败');await fillLine(1);let failed=false;
@@ -165,6 +168,68 @@ try{
  await scenario('purchase editor without payment permission keeps normal creation and has no payment action',async()=>{
   const before=(await store()).state,token=randomUUID(),userId='prep-create-no-pay-'+randomUUID();await db.collection('users').insertOne({_id:userId,username:userId,name:'合成无付款权限',role:'staff',templateId:'readonly',allow:['purchase.view','purchase.edit','beer.view','catalog.view','supplier.view'],deny:['purchase.pay'],passwordHash:'synthetic-unusable',passwordVersion:0,permissionVersion:0});await db.collection('auth_sessions').insertOne({_id:createHash('sha256').update(token).digest('hex'),userId,passwordVersion:0,expiresAt:new Date(Date.now()+60000)});
   const restrictedContext=await browser.newContext();await restrictedContext.addCookies([{name:cookieName,value:token,url:base}]);const restricted=await restrictedContext.newPage();await restricted.goto(base+'/preparation');await restricted.locator('#preorder-create').click();const restrictedForm=restricted.getByRole('region',{name:'多酒款订购单',exact:true});await restrictedForm.waitFor();assert.equal(await restrictedForm.getByRole('button',{name:/保存并发起付款审批/}).count(),0);await restrictedForm.getByRole('button',{name:'逐款核对后继续',exact:true}).waitFor();await restrictedContext.close();assert.deepEqual((await store()).state,before);
+ });
+ await scenario('recognized order uses its original image and goes straight from review to one simulated Feishu submission',async()=>{
+  await openPreparation();
+  await page.route('**/api/procurement/beer-image',route=>route.fulfill({json:{supplierName:'合成建单供应商',rows:[
+    {name:'正常人',brewery:'',liters:'20',count:'1',labelPrice:'1450',purchasePrice:''},
+    {name:'聊天记录',brewery:'',liters:'20',count:'1',labelPrice:'1800',purchasePrice:'1600'}
+  ]}}));
+  const image=Buffer.from(await page.evaluate(()=>{const canvas=document.createElement('canvas');canvas.width=120;canvas.height=120;canvas.getContext('2d').fillRect(0,0,120,120);return canvas.toDataURL().split(',')[1];}),'base64');
+  await form().getByLabel('选择酒标或订购单图片').first().setInputFiles({name:'confirmed.png',mimeType:'image/png',buffer:image});
+  await form().getByText(/已将图片中的 2 款酒全部展开/).waitFor();
+  await until(async()=>(await form().getByRole('combobox',{name:'供应商',exact:true}).innerText()).includes('合成建单供应商'),'Supplier recognized');
+  await form().getByLabel('共同预计到货时间',{exact:true}).fill('2027-02-15');
+  const steps=[];let saved;
+  const handle=async route=>{
+    const req=route.request();
+    if(req.method()!=='POST')return route.continue();
+    if(req.headers()['content-type'].startsWith('multipart/form-data')){
+      steps.push('save');
+      const response=await route.fetch();saved=await response.json();
+      if(!response.ok())return route.fulfill({response});
+      saved.capability.ready=true;
+      return route.fulfill({json:saved});
+    }
+    const input=req.postDataJSON();steps.push(input.action);
+    if(!saved?.invoice||input.action!=='submit'||input.id!==saved.invoice.id||input.version!==saved.invoice.version||input.confirmed!==true)return route.fulfill({status:409,json:{message:'Unexpected synthetic submit'}});
+    return route.fulfill({json:{...saved,invoice:{...saved.invoice,status:'submitted'}}});
+  };
+  await page.route('**/api/procurement/order-approvals',handle);
+  await review();assert.deepEqual(steps,[]);
+  await form().getByRole('button',{name:'确认订购单并提交飞书付款审批',exact:true}).click();
+  await until(()=>steps.length===2||!!saved?.message,'Save and simulated provider submit');
+  assert.deepEqual(steps,['save','submit'],saved?.message);
+  assert.equal(saved.order.totalCents,305000);assert.equal(saved.invoice.name,'confirmed.png');
+  const confirmed=(await store()).state.purchases.filter(p=>p.orderRef?.id===saved.order.id);
+  assert.equal(confirmed.length,2);
+  assert.deepEqual(confirmed.map(p=>[p.purchasePrice,p.booking.labelPrice]).sort(),[['1450','1450'],['1600','1600']]);
+  await page.waitForURL(url=>url.pathname==='/orders'&&url.searchParams.get('bookingOrder')===saved.order.id);
+  await page.reload();await page.locator('#preorder-create').waitFor();assert.deepEqual(steps,['save','submit']);
+  await page.unroute('**/api/procurement/order-approvals',handle);
+ });
+ await scenario('confirmed legacy order uses its paid price for four cups and persists the selected price after reopen',async()=>{
+  const purchaseId=legacy.purchaseIds[0];
+  const result=await db.collection('purchases').updateOne({_id:purchaseId,'booking.originalQuantity':2},{$set:{purchasePrice:'','booking.labelPrice':'1600'}});
+  assert.equal(result.matchedCount,1);
+  await page.goto(base+'/preparation?orderId='+legacy.orderId+'&purchaseId='+purchaseId);await atPurchase(legacy,0,'正常人');
+  await page.getByLabel('准备酒精度',{exact:true}).fill('5.2');
+  await page.getByRole('button',{name:'保存资料，继续价格与杯型',exact:true}).click();
+  const buttons=page.locator('.prep-cup-options button'),next=page.getByRole('button',{name:'继续海报',exact:true});
+  await buttons.first().waitFor();await until(()=>buttons.first().isEnabled(),'Four cup prices must unlock after beer information finishes saving');assert.equal(await buttons.count(),4);
+  assert.equal(await page.getByLabel('准备成本转换',{exact:true}).count(),0);
+  assert.match(await page.locator('.prep-card-heading').last().innerText(),/1600/);
+  for(const [index,price] of ['80','87','96','106'].entries()){
+   const button=buttons.nth(index);assert(await button.isEnabled());assert.match(await button.innerText(),new RegExp('¥\\s*'+price+'(?:\\D|$)'));
+  }
+  await buttons.first().click();await until(()=>next.isEnabled(),'Cup did not persist on the original order');
+  const readPlan=async()=>{const data=await api('/api/lifecycle?purchaseId='+purchaseId);assert.equal(data.sources.find(s=>s.purchaseId===purchaseId).purchaseCost,'1600');const plan=data.plans.find(p=>p.purchaseId===purchaseId);assert.equal(plan.pricing.storePrice,'80');assert.equal(plan.pricing.effectivePurchaseCost,'1600');assert.equal(plan.cup.pricingCupId,'C330');return plan.version;};
+  const version=await readPlan();await screenshot('06-legacy-four-cups');
+  await page.goto(base+'/orders');await page.goto(base+'/preparation?orderId='+legacy.orderId+'&purchaseId='+purchaseId);
+  await page.locator('.prep-steps').getByRole('button',{name:/价格与杯型/}).click();await until(()=>next.isEnabled(),'Saved price was lost on reopen');
+  assert.equal(await buttons.first().getAttribute('aria-pressed'),'true');assert.equal(await readPlan(),version);
+  await next.click();await page.locator('.prep-stage[data-stage=poster]').waitFor();
+  assert.equal((await db.collection('purchases').findOne({_id:purchaseId})).purchasePrice,'');
  });
  await scenario('all created orders remain visible at the original entry and no inventory was received',async()=>{
   await page.goto(base+'/orders');await page.locator('#preorder-create').waitFor();const orders=(await api('/api/procurement/orders')).orders,state=(await store()).state;

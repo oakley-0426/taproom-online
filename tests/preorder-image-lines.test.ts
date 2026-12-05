@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {expandRecognizedLines,preorderImageSourceId,restorePreorderImageGroups} from '../lib/preorder-image-lines';
+import {preorderPrices,expandRecognizedLines,preorderImageSourceId,restorePreorderImageGroups} from '../lib/preorder-image-lines';
 type Line={id:string;imageSourceId?:string;imageGroupId?:string;name:string;count:string;price:string};
 let serial=0;
 const empty=():Line=>({id:'new-'+(++serial),name:'',count:'',price:''});
@@ -39,3 +39,11 @@ assert.equal(legacy[1].imageGroupId,undefined,'migration does not mutate source 
 assert.equal(preorderImageSourceId(restored[0]),'legacy-root');
 const manual=empty();assert.equal(preorderImageSourceId(manual),manual.id,'manual lines retain independent upload sources');
 console.log('PASS: shared image membership survives editing, source-row deletion, re-recognition and legacy draft restoration.');
+
+assert.deepEqual(preorderPrices({labelPrice:'1450',purchasePrice:''}),{labelPrice:'1450',purchasePrice:'1450'});
+assert.deepEqual(preorderPrices({purchasePrice:'980.50'}),{labelPrice:'980.50',purchasePrice:'980.50'});
+assert.deepEqual(preorderPrices({labelPrice:'1600',purchasePrice:'1200'}),{labelPrice:'1600',purchasePrice:'1200'});
+const prior={labelPrice:'1600',purchasePrice:'1200'};
+assert.deepEqual({...prior,...preorderPrices({})},prior);
+assert.deepEqual({...prior,...preorderPrices({labelPrice:'990'})},{labelPrice:'990',purchasePrice:'990'});
+console.log('PASS: one per-keg amount for manual drafts, single-price and dual-price recognition.');

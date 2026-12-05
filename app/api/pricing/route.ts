@@ -28,6 +28,9 @@ export async function POST(request:Request){
     if(!body||typeof body!=='object'||Array.isArray(body))return reply({message:'请提交input或inputs计算输入'},400);
     const {input,inputs}=body as {input?:PricingInput;inputs?:PricingInput[]};
     if(input!==undefined&&inputs!==undefined)return reply({message:'单条与批量输入不能同时提交'},400);
+    // Existing saved previews keep their original snapshots. No live entry can discount an already paid unit cost.
+    const adjusted=(row:PricingInput)=>row?.pricingMode==='standard'&&row.costAdjustment!=null&&row.costAdjustment!=='none';
+    if((input&&adjusted(input))||(Array.isArray(inputs)&&inputs.some(adjusted)))return reply({message:'请直接使用每桶实付价，不再重复折扣。',code:'INVALID_PURCHASE_PRICE'},400);
     let output:unknown;
     if(inputs!==undefined){
       if(!Array.isArray(inputs)||inputs.length<1||inputs.length>100)return reply({message:'每批须提交1～100条计算输入'},400);

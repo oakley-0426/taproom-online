@@ -61,7 +61,10 @@ try{
  await test('whole-order recycle updates source projections and restores original IDs without master or stock changes',async()=>{
   await fixture();const created=await create(),before=await readStore('admin'),supplier=await db.collection('suppliers').findOne({_id:'supplier' as any});
   const visible=await output(await orders.GET(req(undefined,'admin',randomUUID(),'/api/procurement/orders')));
-  assert.equal(visible.orders[0].lines.reduce((n:number,l:any)=>n+l.estimateCents,0),480000);
+  // Two lines of two kegs use the paid price of 1000, never the historical label of 1200.
+  assert.deepEqual(visible.orders[0].lines.map((line:any)=>line.purchaseCost),['1000','1000']);
+  assert.equal(visible.orders[0].lines.reduce((n:number,l:any)=>n+l.estimateCents,0),400000);
+  assert.equal(visible.orders[0].lines.flatMap((l:any)=>l.calendar).reduce((n:number,c:any)=>n+c.estimateCents,0),400000);
   assert.equal(visible.orders[0].lines.flatMap((l:any)=>l.calendar).reduce((n:number,c:any)=>n+c.remaining,0),4);
   const payload=await change(created.result.orderId),key=randomUUID();
   await output(await management.POST(req(payload,'admin',key)));
@@ -169,6 +172,8 @@ try{
   await db.collection('catalog_research').insertOne({_id:'seasonal' as any,values,seasonalReservation:{status:'pending',quantity:1,sourceHash,row:2}});
   await db.collection('purchases').updateOne({_id:created.result.purchaseIds[0]},{$set:{'booking.sourceKind':'seasonal-workbook','booking.sourceHash':sourceHash,'booking.sourceRow':2}});
   const bytes=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a9xkAAAAASUVORK5CYII=','base64'),hash=createHash('sha256').update(bytes).digest('hex');
+  const orderOriginal={_id:(created.result.orderId+':source1') as any,source:'source1',orderId:created.result.orderId,name:'synthetic.png',mimeType:'image/png',sha256:hash,dataBase64:bytes.toString('base64')};
+  await db.collection('purchase_order_originals').insertOne(orderOriginal);
   await db.collection('purchase_import_sources').insertOne({_id:hash as any,kind:'local-image',sha256:hash,mimeType:'image/png',name:'synthetic.png',size:bytes.length,imageBase64:bytes.toString('base64'),text:'合成',createdAt:new Date(),createdBy:'admin',registered:{purchaseIds:created.result.purchaseIds,sourceId:hash,at:new Date().toISOString(),by:'admin',fingerprint:'1'.repeat(64),message:'已登记'}});
   await output(await management.POST(req(await change(created.result.orderId))));
   const listed=await output(await orders.GET(req(undefined,'admin',randomUUID(),'/api/procurement/orders')));
@@ -176,6 +181,8 @@ try{
   assert.deepEqual((await db.collection('purchase_import_sources').findOne({_id:hash as any}))!.registered.purchaseIds,created.result.purchaseIds);
   const backup=await captureBackup(db,client);await restoreBackup(client,backup,restoreName,database);
   const restored=client.db(restoreName);
+  assert.deepEqual(await restored.collection('purchase_order_originals').findOne({_id:orderOriginal._id}),orderOriginal);
+  assert((await restored.collection('purchase_order_originals').listIndexes().toArray()).some((i:any)=>i.unique&&i.key.orderId&&i.key.source));
   assert.equal(await restored.collection('purchases').countDocuments(),0);
   assert.deepEqual((await restored.collection('purchase_order_trash').findOne({_id:created.result.orderId}))!.purchaseIds,created.result.purchaseIds);
   assert.equal((await restored.collection('purchase_order_trash').listIndexes().toArray()).some((i:{key:Record<string,unknown>})=>i.key.status===1),true);

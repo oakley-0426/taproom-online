@@ -196,7 +196,7 @@ try {
   });
   await scenario('standard pricing requires manual cup confirmation and leaves shared records unchanged', async () => {
     await navigate(owner, '酒价计算与录入'); const before = await snapshot();
-    await owner.getByLabel('进货价格（元）', {exact: true}).fill('1520');
+    await owner.getByLabel('实付价（元）', {exact: true}).fill('1520');
     await owner.getByRole('button', {name: '计算预览', exact: true}).click();
     const preview = owner.getByRole('region', {name: '本次定价预览', exact: true});
     await preview.getByRole('group', {name: '选择门店杯型', exact: true}).waitFor();
@@ -214,7 +214,7 @@ try {
   await scenario('special pricing uses the unrounded discount value and independent persistent manual overrides', async () => {
     await owner.goto('/pricing'); await nav(owner).waitFor();
     await owner.getByRole('combobox', {name: '定价模式', exact: true}).selectOption('special');
-    await owner.getByLabel('进货价格（元）', {exact: true}).fill('1018'); await owner.getByLabel('特殊计价系数', {exact: true}).fill('60');
+    await owner.getByLabel('实付价（元）', {exact: true}).fill('1018'); await owner.getByLabel('特殊计价系数', {exact: true}).fill('60');
     const before = await snapshot(); await owner.getByRole('button', {name: '计算预览', exact: true}).click();
     const preview = owner.getByRole('region', {name: '本次定价预览', exact: true});
     const special = which => preview.locator('.pricing-special-results>div').nth(which - 1).locator('strong');
@@ -222,7 +222,7 @@ try {
     await owner.locator('summary').filter({hasText: /^人工售价设置/}).click();
     await owner.getByLabel('人工售价 1', {exact: true}).fill('100'); await owner.getByRole('button', {name: '采用人工售价 1', exact: true}).click();
     await owner.getByLabel('人工售价 2', {exact: true}).fill('90'); await owner.getByRole('button', {name: '采用人工售价 2', exact: true}).click();
-    await owner.getByLabel('进货价格（元）', {exact: true}).fill('1200');
+    await owner.getByLabel('实付价（元）', {exact: true}).fill('1200');
     await owner.getByRole('combobox', {name: '定价模式', exact: true}).selectOption('standard'); await owner.getByRole('combobox', {name: '定价模式', exact: true}).selectOption('special');
     await owner.getByRole('button', {name: '计算预览', exact: true}).click();
     await special(1).waitFor(); assert.equal((await special(1).innerText()).replace(/\s/g, ''), '¥100'); assert.equal((await special(2).innerText()).replace(/\s/g, ''), '¥90');
@@ -235,7 +235,7 @@ try {
   await scenario('pricing first then new beer entry uses the same master without receiving physical inventory', async () => {
     await owner.goto('/pricing'); await nav(owner).waitFor();
     const masterCount = await db.collection('beers').countDocuments(), physicalCount = await db.collection('kegs').countDocuments();
-    await owner.getByLabel('进货价格（元）', {exact: true}).fill('1000');
+    await owner.getByLabel('实付价（元）', {exact: true}).fill('1000');
     await owner.getByRole('button', {name: '计算预览', exact: true}).click();
     await owner.getByRole('radio', {name: '选择 C400 标准杯', exact: true}).check();
     await owner.getByLabel('已人工核对并确认所选门店杯型', {exact: true}).check();
@@ -333,7 +333,7 @@ try {
     const inventoryBefore = await db.collection('kegs').find().sort({_id: 1}).toArray();
     const initial = (await api(owner, '/api/catalog')).body.rows.find(row => row.beerId === 'fixed-normal');
     const publishedBefore = [initial.values[11], initial.values[12], initial.values[13]];
-    const cost = owner.getByLabel('第1行 采购价格', {exact: true}), alias = owner.getByLabel('第1行 进店价', {exact: true});
+    const cost = owner.getByLabel('第1行 实付价（元/桶）', {exact: true}), alias = owner.getByLabel('第1行 进店价', {exact: true});
     const tableRow = owner.locator('.catalog-table tbody tr').first();
     const save = async () => {
       const pending = owner.waitForResponse(response => response.url() === base + '/api/catalog' && response.request().method() === 'POST' && response.request().postDataJSON().id === initial.id);
@@ -342,17 +342,17 @@ try {
       await tableRow.getByRole('button', {name: '已保存', exact: true}).waitFor();
       return (await api(owner, '/api/catalog')).body.rows.find(row => row.id === initial.id);
     };
-    await cost.fill('1234.50'); assert.equal(await alias.inputValue(), '1234.50');
+    await cost.fill('1234.50'); assert.equal(await alias.count(), 0);
     let saved = await save(); assert.equal(saved.values[15], '1234.5'); assert.equal(saved.values[25], '1234.5'); assert.equal(saved.purchasePrice, '1234.5');
-    await alias.fill(''); assert.equal(await cost.inputValue(), '');
+    await cost.fill(''); assert.equal(await cost.inputValue(), '');
     saved = await save(); assert.equal(saved.values[15], ''); assert.equal(saved.values[25], ''); assert.equal(saved.purchasePrice, '');
     // This intentionally seeded historical conflict exists only in this suite's random synthetic database.
     await db.collection('catalog_research').updateOne({_id: initial.id}, {$set: {'values.15': '900', 'values.25': '901', purchasePrice: null}, $inc: {version: 1}});
     await owner.reload(); await owner.getByText('部分采购价格与进店价尚未统一', {exact: true}).waitFor();
-    assert.equal(await cost.inputValue(), '900'); assert.equal(await alias.inputValue(), '901');
+    assert.equal(await cost.inputValue(), ''); assert.equal(await alias.count(), 0);
     const untouched = await db.collection('catalog_research').findOne({_id: initial.id}); assert.equal(untouched.values[15], '900'); assert.equal(untouched.values[25], '901');
     await tableRow.getByRole('button', {name: '统一采用进店价', exact: true}).click();
-    assert.equal(await cost.inputValue(), '901'); assert.equal(await alias.inputValue(), '901');
+    assert.equal(await cost.inputValue(), '901'); assert.equal(await alias.count(), 0);
     const beforeSave = await db.collection('catalog_research').findOne({_id: initial.id}); assert.equal(beforeSave.values[15], '900'); assert.equal(beforeSave.values[25], '901');
     await capture(owner, 'worksheet-explicit-cost-unification.png', '历史成本冲突仅在草稿选择，需明确保存', supplementary);
     saved = await save(); assert.equal(saved.purchasePrice, '901'); assert.deepEqual(saved.legacyPurchasePriceValues.values, ['900', '901']);

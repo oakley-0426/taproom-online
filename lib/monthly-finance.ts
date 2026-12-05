@@ -1,3 +1,4 @@
+import { paidUnitPrice } from './paid-unit-price';
 import type { Store, Keg, Session, Event } from './domain';
 import type { MonthlyPeriod } from './monthly-period';
 import { sourceMarkedPaid } from './booking-lines';
@@ -64,7 +65,7 @@ export function monthlyFinance(state: FinanceStore, period: MonthlyPeriod, decis
   const inPeriod = (ms: number) => ms >= start && ms < cutoff;
   const notes = [
     '采购按登记对应营业日统计，旧记录缺少对应事件时采用本期时间边界。付款及冲回按实际发生时间归月，仅合计订单行分摊；期初付款和旧付款状态仅用于有依据的余额。',
-    '原采购记录按原订单金额与累计实付核算余额。手工预订按未取消、尚未明确结清的桶数乘以标签单价计入期末待付预估；仅付订金的明细保留预估。季节预订导入时已结清的桶数从待付中扣除，实付按付款记录另列。采购金额与库存成本仍用已知进价。',
+    '原采购记录按原订单金额与累计实付核算余额。预订按未取消且未结清的桶数乘以每桶实付价估算期末待付，只有订金的明细仍保留预估。季节预订导入时已结清的桶数从待付中扣除，实付按付款记录另列。采购金额与库存成本按已知实付价计算。',
     '供货周期和等待时间按上海日期的天数差计算；缺实际到货日时不推算。接回间隔按同款同规格的下一桶首次上枪计算。备用仅含适售的未开桶与余酒待用桶。'
   ];
   if (!period.endVerified) notes.unshift('历史月末边界待核对。待付、库存与备用均为截至可定位时刻的已知小计；月末余额仍待核对。');
@@ -138,7 +139,7 @@ export function monthlyFinance(state: FinanceStore, period: MonthlyPeriod, decis
     const factsKnown = !!purchase.booking || live || dateMs(purchase.updatedAt) < cutoff || receipts.some(r => r.at < cutoff)
       || (!laterOrderEdit
           && (purchase.paymentRecords || []).some(p => p.recordedAt === purchase.updatedAt));
-    const unitCents = factsKnown ? purchaseAmountCents(purchase.purchasePrice) : null;
+    const unitCents = factsKnown ? purchaseAmountCents(paidUnitPrice(purchase)) : null;
     const amount = unitCents === null ? null : unitCents * purchase.count;
     if (!factsKnown) issues.push('历史订购数量与单价待核对');
     else if (amount === null) issues.push('缺少单价');
@@ -184,8 +185,7 @@ export function monthlyFinance(state: FinanceStore, period: MonthlyPeriod, decis
         else if (periods.has(true)) settled += event.quantity;
       }
       const open = plan.originalQuantity - canceled - settled;
-      const label = purchaseAmountCents(plan.labelPrice);
-      if (!ambiguous && open >= 0 && label !== null) outstandingCents = label * open;
+      if (!ambiguous && open >= 0) outstandingCents = open === 0 ? 0 : unitCents === null ? null : unitCents * open;
     } else if (purchase.paymentRecords) {
       const opening = purchase.paymentOpeningBalanceCents || 0;
       const openingKnown = !opening || live || dateMs(purchase.updatedAt) < cutoff || purchase.paymentRecords.some(r => dateMs(r.recordedAt) < cutoff);
@@ -255,7 +255,7 @@ export function monthlyFinance(state: FinanceStore, period: MonthlyPeriod, decis
       // one receipt. Recover cost only across the bidirectional physical link.
       const source = keg.purchaseId ? purchasesById.get(keg.purchaseId) : undefined;
       const linkedCost = source?.receiptIds.includes(keg.id) && source.beerId === keg.beerId &&
-        source.liters === keg.liters ? purchaseAmountCents(source.purchasePrice) : null;
+        source.liters === keg.liters ? purchaseAmountCents(paidUnitPrice(source)) : null;
       const unit = purchaseAmountCents(keg.purchasePrice) ?? linkedCost;
       let costCents: number | null = null;
       const issues: string[] = [];

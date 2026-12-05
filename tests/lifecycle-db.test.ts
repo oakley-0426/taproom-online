@@ -225,7 +225,7 @@ try{
   assert.equal((await data()).plans[0].version,version);assert.equal((await data()).revision,revision,'invalid overrides cannot change transaction versions');
   const cleared=await output((await savePricing({manualPrices:null})).response);assert.equal(cleared.plan.pricing.storePrice,'45');assert.equal(cleared.plan.pricing.canPrice,'45');assert.equal(cleared.plan.pricing.inputSnapshot.manualPrices??null,null);
   await output((await savePricing({manualPrices:{C330:'46'}})).response);
-  const adjusted=await output((await savePricing({costAdjustment:'85-percent'})).response);assert.equal(adjusted.plan.pricing.storePrice,'45');assert.equal(adjusted.plan.pricing.inputSnapshot.manualPrices??null,null,'changing effective cost basis clears old manual prices');
+  await output((await savePricing({costAdjustment:'85-percent'})).response,400);assert.equal((await data()).plans[0].pricing.storePrice,'46','rejected discount cannot change a saved price');
   await output((await savePricing({manualPrices:{C330:'46'}})).response);
   await db.collection('purchases').updateOne({_id:purchaseId as any},{$set:{purchasePrice:'1000'}});
   const formula=await output((await savePricing()).response);assert.equal(formula.plan.pricing.standardPriceSource,'formula');assert.equal(formula.plan.pricing.storePrice,'53');assert.equal(formula.plan.pricing.inputSnapshot.manualPrices??null,null);

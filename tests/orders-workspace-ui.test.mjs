@@ -21,6 +21,7 @@ function purchase(id,date,{order=id,number='合成订单 '+id,beer=state.beers[0
  return {id,beerId:beer,supplierId:supplier._id,supplierName:supplier.name,supplierVersion:1,defaultSettlementTerms:supplier.settlementTerms,settlementTerms:supplier.settlementTerms,paymentStatus:paid?'paid':'unpaid',logistics:received===count?'arrived':'reserved',futures:false,liters:20,count,purchasePrice:price,produced:'',expires:'',arrived:'',batch:'',notes:'合成界面验收',receiptIds:Array.from({length:received},(_,i)=>'synthetic-'+id+'-keg-'+i),createdAt:date+'T08:00:00.000Z',createdBy:'synthetic-owner',updatedAt:now,receivedAt:received?now:null,...(order?{orderRef:{id:order,number,lineId:id}}:{}),...(planned?{booking:{orderDate:date,orderNote:'合成预订',originalArrival:'2026-12',expectedArrival:'2026-12',labelPrice:price,originalQuantity:count,cancelled,settled:paid?count:0,history:[]}}:{})};
 }
 state.purchases=[purchase('p-a1','2026-11-15',{order:'order-a',number:'合成订单 1115'}),purchase('p-a2','2026-11-15',{order:'order-a',number:'合成订单 1115',beer:state.beers[1].id,count:1}),purchase('p-b1','2026-11-14',{order:'order-b',number:'合成订单 1114',received:1}),purchase('p-legacy','2026-11-13',{order:'',planned:false,supplier:suppliers[1],count:1,price:'900'}),purchase('p-unknown','2026-11-12',{order:'',planned:false,supplier:suppliers[1],count:1,price:''}),purchase('p-done','2026-11-11',{order:'order-done',number:'合成已完成订单',count:1,received:1,paid:true}),purchase('p-cancel','2026-11-10',{order:'order-cancel',number:'合成已取消订单',count:1,cancelled:1})];
+state.purchases[0].booking.labelPrice='1700';
 state.purchases.push(purchase('p-paid-unknown','2026-11-09',{order:'',planned:false,price:'',count:1,received:1,paid:true}));
 const pendingReservations=[{id:'pending-one',beerName:'合成资料待补酒款',supplierName:suppliers[1].name,quantity:1,expectedArrival:'',arrivalRange:'2027-02~2027-03',arrivalNote:'合成备注',orderNote:'待补每桶容量、采购价'}];
 const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEUlEQVR4nGMIKJjwH4QZYAwATtQJPY7iDSQAAAAASUVORK5CYII=','base64');
@@ -103,6 +104,10 @@ try{
  });
  await scenario('键盘关闭详情后恢复原筛选及焦点，不重复铺明细',async()=>{
   await workspace().getByLabel('搜索订购单',{exact:true}).fill('合成订单 1115');await open('合成订单 1115');assert.equal(await detail().locator('[data-workspace-line]').count(),2);
+  const firstLine=detail().locator('[data-workspace-line="p-a1"]');
+  assert.match(await firstLine.textContent(),/实付价（元\/桶）¥1000/);
+  assert.doesNotMatch(await firstLine.textContent(),/标签价|折后单价|采购价|1700/);
+  assert.match(await firstLine.locator('header strong').textContent(),/2,000\.00/);
   await detail().getByRole('button',{name:'附件与记录',exact:true}).click();await detail().locator('#purchase-detail-p-a1').waitFor();await noOverflow();
   await page.keyboard.press('Escape');await detail().waitFor({state:'hidden'});assert.equal(await workspace().getByLabel('搜索订购单',{exact:true}).inputValue(),'合成订单 1115');
   assert.equal(await page.evaluate(()=>document.activeElement?.textContent),'查看详情 →');await clear();

@@ -1,5 +1,6 @@
 'use client';
 import {useEffect,useRef,useState,useMemo} from 'react';
+import {paidUnitPrice} from '@/lib/paid-unit-price';
 import {beerMasterHref} from '@/lib/beer-master-link';
 import {Button} from '@/components/ui/button';
 import {Input} from '@/components/ui/input';
@@ -37,6 +38,8 @@ export function KegOperationBody(props:ModalProps){
  const [p,P]=useState<any>({day:s.businessDay,destination:'discarded'});
  const put=(key:string,value:any)=>P((old:any)=>({...old,[key]:value}));
  const k=s.kegs.find(keg=>keg.id===m.id),b=k&&s.beers.find(beer=>beer.id===k.beerId),session=k&&current(s,k.id);
+ const origin=m.type==='detail'&&k?.purchaseId&&!k.purchasePrice&&allowed('purchase.view')
+  ?s.purchases.find(p=>p.id===k.purchaseId&&p.beerId===k.beerId&&p.liters===k.liters&&p.receiptIds.includes(k.id)):undefined;
  const canAssign=allowed('inventory.assign')||allowed('board.operate');
  const mountBlockers=k?kegMountBlockers(s,k,dayOf(new Date().toISOString()),allowed('tap.mount')):[];
  if(m.boardSession&&(!session||session.id!==m.boardSession||session.slot!==m.boardSlot))return <p role="alert">原酒桶绑定已变化，请重新核对酒板。</p>;
@@ -58,7 +61,7 @@ export function KegOperationBody(props:ModalProps){
   <Button disabled={mountBlockers.length>0} aria-describedby={mountBlockers.length?`mount-blockers-${k.id}`:undefined} onClick={()=>show('mount',{id:k.id})}>核对并上枪</Button>
   {canAssign&&(allowed('inventory.assign')||k.status==='ready')&&<Button variant="outline" disabled={!isAvailableReserve(k,dayOf(new Date().toISOString()))} onClick={()=>show('assign',{id:k.id})}>分配销售位</Button>}
  </div>{mountBlockers.length>0&&<div id={`mount-blockers-${k.id}`} className="info-box" role="status"><strong>上枪前请先处理</strong><ul>{mountBlockers.map(reason=><li key={reason}>{reason}</li>)}</ul></div>}</section>}
- <div className="detail-grid"><div>{['empty','discarded','returned'].includes(k.status)?'原销售位':'销售位'}<b>{k.slot||'待安排销售位'}</b></div><div>位置 / 记录<b>{kegLocationLabel(k,session)}</b></div><div>首次上枪<b>{k.firstAt?new Date(k.firstAt).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai'}):kegMissingFirstMountLabel(s,k)}</b></div><div>距首次上枪<b>{age(k.firstAt)||'—'}</b></div><div>生产日期<b>{k.produced||'未填写'}</b></div><div>到期日期<b>{k.expires||'未填写'}</b></div><div>到货日期<b>{k.arrived||'未填写'}</b></div><div>进货价格（元／桶）<b>{k.purchasePrice||'未填写'}</b></div></div>
+ <div className="detail-grid"><div>{['empty','discarded','returned'].includes(k.status)?'原销售位':'销售位'}<b>{k.slot||'待安排销售位'}</b></div><div>位置 / 记录<b>{kegLocationLabel(k,session)}</b></div><div>首次上枪<b>{k.firstAt?new Date(k.firstAt).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai'}):kegMissingFirstMountLabel(s,k)}</b></div><div>距首次上枪<b>{age(k.firstAt)||'—'}</b></div><div>生产日期<b>{k.produced||'未填写'}</b></div><div>到期日期<b>{k.expires||'未填写'}</b></div><div>到货日期<b>{k.arrived||'未填写'}</b></div><div>实付价（元/桶）<b>{k.purchasePrice||(origin&&paidUnitPrice(origin))||'未填写'}</b></div></div>
  {k.status==='partial'&&<p>人工估计余量：{k.remaining}。再次上枪延续首次时间。</p>}
  <div className="keg-detail-actions">
   {!session&&((['ready','partial'].includes(k.status)&&allowed('exception.hold'))||(k.status==='hold'&&(allowed('exception.discard')||allowed('exception.return'))))&&<section className="keg-detail-action-section" aria-label="异常处理"><h3>异常处理</h3><div className="action-grid">

@@ -1,3 +1,4 @@
+import {classificationKey,classificationPatch} from './catalog-classifications';
 import {untappdRatingEvidence} from './catalog-rating';
 import {catalogFields,type CatalogRow} from './catalog';
 import type {SearchOutcome} from './catalog-search';
@@ -73,9 +74,11 @@ export function researchedBeerInfoResult(outcome:SearchOutcome):BeerInfoResult{
  const row:CatalogRow={id:'preview',version:0,values:outcome.values,review,sources:outcome.sources};
  const labels:Record<number,{field:BeerInfoField;label:string}>={3:{field:'rating',label:'Untappd 评分'},5:{field:'beerEnglishName',label:'英文酒名'},1:{field:'abv',label:'酒精度'},2:{field:'description',label:'酒款介绍'},4:{field:'origin',label:'产地'}};
  const unavailable:{label:string;reason:string}[]=[];
- const choices:BeerInfoChoice[]=catalogTextEvidence(row).flatMap((evidence,index)=>{const choice=textConfirmationChoice(row,'field:'+index,true),info=choice&&labels[choice.field];if(!choice)return [];if(!info){unavailable.push({label:catalogFields[choice.field]||'其他资料',reason:'本步骤不写入此字段，可在酒款数据库的批量资料维护中继续核对。'});return [];}if(choice.blocked&&!choice.manualReview||!known(choice.value)){unavailable.push({label:info.label,reason:choice.blocked||'来源未提供明确资料'});return [];}
+ const choices:BeerInfoChoice[]=catalogTextEvidence(row).flatMap<BeerInfoChoice>((evidence,index)=>{const choice=textConfirmationChoice(row,'field:'+index,true),info=choice&&labels[choice.field];if(!choice)return [];if(!info){unavailable.push({label:catalogFields[choice.field]||'其他资料',reason:'本步骤不写入此字段，可在酒款数据库的批量资料维护中继续核对。'});return [];}if(choice.blocked&&!choice.manualReview||!known(choice.value)){unavailable.push({label:info.label,reason:choice.blocked||'来源未提供明确资料'});return [];}
   const source=sourceUrl(choice.sourceUrl)||undefined;
   if(info.field==='rating'&&!verifiedUntappdEvidence(evidence)){unavailable.push({label:'Untappd 评分',reason:'来源未证明这是当前酒款的 Untappd 评分；原值保留。'});return [];}
+  const origin=info.field==='origin'&&outcome.classifications?.find(option=>option.kind==='origin'&&classificationKey('origin',option.name)===classificationKey('origin',evidence.value));
+  if(origin)return [{key:choice.key,...info,value:origin.name,patch:classificationPatch('origin',origin.name,[origin]),sourceUrl:source,sourceLabel:outcome.sources.find(item=>item.url===source)?.label||'联网检索资料',quote:choice.quote}];
   return [{key:choice.key,...info,value:choice.value,patch:{[info.field]:choice.value,...(info.field==='origin'?{originLabel:''}:{})},...(info.field==='rating'?{ratingCount:evidence.ratingCount}:{}),sourceUrl:source,sourceLabel:outcome.sources.find(item=>item.url===source)?.label||'联网检索资料',quote:choice.quote,manualReview:choice.manualReview,warning:choice.blocked||undefined}];
  });
  for(const [index,proof] of (outcome.ibuEvidence||outcome.review?.ibuEvidence||[]).entries()){

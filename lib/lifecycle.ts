@@ -1,3 +1,4 @@
+import {paidUnitPrice} from './paid-unit-price';
 import {createHash} from 'node:crypto';
 import type {Beer} from './domain';
 import type {Purchase} from './procurement';
@@ -11,7 +12,7 @@ export const lifecyclePlanId=(purchaseId:string,beerId:string)=>'lifecycle-'+lif
 /** Preparation depends on this order's identity, cost and capacity. Payment,
  * transit and append-only receipts are independent facts and cannot invalidate
  * an already confirmed poster when the physical order arrives. */
-export const lifecyclePurchaseVersion=(purchase:Purchase)=>lifecycleHash({id:purchase.id,beerId:purchase.beerId,supplierId:purchase.supplierId,supplierVersion:purchase.supplierVersion,liters:purchase.liters,count:purchase.count,purchasePrice:purchase.purchasePrice,createdAt:purchase.createdAt});
+export const lifecyclePurchaseVersion=(purchase:Purchase)=>lifecycleHash({id:purchase.id,beerId:purchase.beerId,supplierId:purchase.supplierId,supplierVersion:purchase.supplierVersion,liters:purchase.liters,count:purchase.count,purchasePrice:paidUnitPrice(purchase),createdAt:purchase.createdAt});
 export const lifecycleBeerVersion=(beer:Beer)=>lifecycleHash(beer);
 export const lifecycleContainer=(liters:number)=>[20,30,29.3].includes(liters)?`${liters}L`:null;
 /** Only the six stable price IDs may enter a saved standard-price override. */
@@ -27,7 +28,9 @@ export function lifecycleManualPrices(value:unknown):Partial<Record<PriceId,stri
  return prices;
 }
 export function lifecyclePricing(purchase:Purchase,selectedCupId:unknown,costAdjustment:unknown,manualPrices?:unknown){
- return previewPricing({pricingMode:'standard',ruleSetVersion:pricingConfiguration().version,purchaseCost:purchase.purchasePrice,containerId:lifecycleContainer(purchase.liters)||`${purchase.liters}L`,selectedCupId:typeof selectedCupId==='string'?selectedCupId:'',costAdjustment:costAdjustment as 'none'|'85-percent',manualPrices:lifecycleManualPrices(manualPrices)});
+ if(costAdjustment!=null&&costAdjustment!=='none')throw new PricingError('INVALID_PURCHASE_PRICE','实付价已包含折扣，请刷新后按本单实付价重新选杯。');
+ if(!paidUnitPrice(purchase))throw new PricingError('INVALID_PURCHASE_PRICE','此订购单缺少有效的每桶实付价，请先补充订购明细。');
+ return previewPricing({pricingMode:'standard',ruleSetVersion:pricingConfiguration().version,purchaseCost:paidUnitPrice(purchase),containerId:lifecycleContainer(purchase.liters)||`${purchase.liters}L`,selectedCupId:typeof selectedCupId==='string'?selectedCupId:'',costAdjustment:'none',manualPrices:lifecycleManualPrices(manualPrices)});
 }
 /** Supply-list additions change the editable supplier version but leave previously approved pricing inputs intact. */
 export function lifecycleSupplierVersion(supplier:Record<string,unknown>|null|undefined){
@@ -35,7 +38,7 @@ export function lifecycleSupplierVersion(supplier:Record<string,unknown>|null|un
  return supplier.version-(typeof supplier.purchaseLinkRevisions==='number'?supplier.purchaseLinkRevisions:0);
 }
 export function lifecycleValidity(plan:LifecyclePlan,purchase:Purchase|undefined,beer:Beer|undefined,cups:{id:string;name:string}[],supplierVersion?:number){
- return {purchaseCurrent:!!purchase&&purchase.beerId===plan.beerId&&lifecyclePurchaseVersion(purchase)===plan.purchaseVersion&&(supplierVersion===undefined||supplierVersion===plan.supplierVersion),beerCurrent:!!beer&&!!plan.beerConfirmation&&lifecycleBeerVersion(beer)===(plan.beerConfirmation.sourceHash??plan.beerConfirmation.snapshotHash),cupCurrent:!!plan.cup&&cups.some(cup=>cup.id===plan.cup.catalogCupId&&cup.name===plan.cup.catalogCupName)};
+ return {purchaseCurrent:!!purchase&&plan.pricing?.inputSnapshot?.costAdjustment!=='85-percent'&&purchase.beerId===plan.beerId&&lifecyclePurchaseVersion(purchase)===plan.purchaseVersion&&(supplierVersion===undefined||supplierVersion===plan.supplierVersion),beerCurrent:!!beer&&!!plan.beerConfirmation&&lifecycleBeerVersion(beer)===(plan.beerConfirmation.sourceHash??plan.beerConfirmation.snapshotHash),cupCurrent:!!plan.cup&&cups.some(cup=>cup.id===plan.cup.catalogCupId&&cup.name===plan.cup.catalogCupName)};
 }
 export function lifecycleText(value:unknown,label:string,max=200){if(typeof value!=='string'||!value.trim()||value.length>max)throw Error(`${label}格式无效`);return value.trim();}
 export function lifecycleInteger(value:unknown,label:string,min=0){if(!Number.isSafeInteger(value)||Number(value)<min)throw Error(`${label}格式无效`);return Number(value);}

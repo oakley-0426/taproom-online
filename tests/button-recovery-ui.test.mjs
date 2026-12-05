@@ -84,7 +84,7 @@ async function openOrder(options={}){
 async function fillOrder(){
  await page.getByLabel('明细 1 酒款',{exact:true}).click();await page.getByRole('option',{name:/fixed-normal/}).click();
  await page.getByLabel('供应商',{exact:true}).click();await page.getByRole('option',{name:'合成供应商'}).click();
- await page.getByLabel('明细 1 标签价').fill('1080');await page.getByLabel('共同预计到货时间',{exact:true}).fill('2026-12-12');
+ await page.getByLabel('明细 1 实付金额').fill('1080');await page.getByLabel('共同预计到货时间',{exact:true}).fill('2026-12-12');
  await page.getByLabel('明细 1 容量',{exact:true}).fill('20');await page.getByLabel('明细 1 桶数',{exact:true}).fill('2');
 }
 try{

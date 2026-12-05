@@ -1,3 +1,4 @@
+import {paidUnitPrice} from './paid-unit-price';
 import type {Store} from './domain';
 import type {LifecyclePlan} from './lifecycle-types';
 import {lifecycleSupplierVersion,lifecycleValidity} from './lifecycle';
@@ -13,7 +14,7 @@ export function catalogLifecycleSources(state:Store,plans:LifecyclePlan[],cups:{
  return state.purchases.map(purchase=>{
   const supplier=suppliers.find(item=>String(item._id)===purchase.supplierId),matching=plans.filter(plan=>plan.purchaseId===purchase.id&&plan.beerId===purchase.beerId);
   const inventory=state.kegs.filter(keg=>keg.purchaseId===purchase.id&&purchase.receiptIds.includes(keg.id)).map(keg=>{const session=state.sessions.find(item=>item.kegId===keg.id&&!item.end);return {id:keg.id,status:keg.status,batch:keg.batch,slot:keg.slot,...(session?{tap:session.tap,paused:session.paused}:{} )};});
-  const source:CatalogLifecycleSource={orderId:purchase.orderRef?.id,orderNumber:purchase.orderRef?.number,paymentStatus:purchase.paymentStatus,logistics:purchase.logistics,inventory,purchaseId:purchase.id,beerId:purchase.beerId,supplierId:purchase.supplierId,supplierName:supplier?.name||purchase.supplierName||'供应商资料待核对',orderedCount:purchase.count,receivedCount:purchase.receiptIds.length,purchaseCost:purchase.purchasePrice,liters:purchase.liters};
+  const source:CatalogLifecycleSource={orderId:purchase.orderRef?.id,orderNumber:purchase.orderRef?.number,paymentStatus:purchase.paymentStatus,logistics:purchase.logistics,inventory,purchaseId:purchase.id,beerId:purchase.beerId,supplierId:purchase.supplierId,supplierName:supplier?.name||purchase.supplierName||'供应商资料待核对',orderedCount:purchase.count,receivedCount:purchase.receiptIds.length,purchaseCost:paidUnitPrice(purchase),liters:purchase.liters};
   if(matching.length>1)return {...source,issue:'此明细关联多个准备方案，请核对方案ID后再办理'};
   const plan=matching[0];if(!plan)return source;
   const validity=lifecycleValidity(plan,purchase,state.beers.find(beer=>beer.id===purchase.beerId),cups,lifecycleSupplierVersion(supplier)),poster=plan.poster;

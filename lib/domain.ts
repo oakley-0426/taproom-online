@@ -1,3 +1,4 @@
+import {paidUnitPrice} from './paid-unit-price';
 import {boardRotation,eligibleForImplicitReserve} from './board-rotation';
 import {dailyBoardSnapshot,dailyBoardText,type DailyBoardSnapshot} from './daily-board-report';
 import {BEER_BOARDS,optionalBeerBoard,type BeerBoardId} from './beer-board';
@@ -297,7 +298,7 @@ export function command(original:Store,type:string,p:any,actor:{id:string;name:s
    if(p.confirmed!==true)fail('请明确确认实际到店收货');
    const count=p.count===undefined?progress.remaining:p.count;
    if(typeof count!=='number'||!Number.isInteger(count)||count<1||count>progress.remaining)fail(`本次实收桶数须为1–${progress.remaining}整数，不可超过剩余待收数量`);
-   const input={beerId:item.beerId,count,liters:item.liters,produced:p.produced??item.produced,expires:p.expires??item.expires,arrived:p.arrived??item.arrived,batch:p.batch??item.batch,purchasePrice:item.purchasePrice,slot:p.slot||'',ruleConfirmed:p.ruleConfirmed,...(p.correctionReason?{correctionReason:p.correctionReason}:{})};
+   const input={beerId:item.beerId,count,liters:item.liters,produced:p.produced??item.produced,expires:p.expires??item.expires,arrived:p.arrived??item.arrived,batch:p.batch??item.batch,purchasePrice:paidUnitPrice(item),slot:p.slot||'',ruleConfirmed:p.ruleConfirmed,...(p.correctionReason?{correctionReason:p.correctionReason}:{})};
    const receipt=command(s,'receive',input,actor,now);Object.assign(s,receipt.state);const saved=s.purchases.find(x=>x.id===item.id)!,ids:string[]=[...receipt.result.ids];
    saved.receiptIds.push(...ids);const next=purchaseReceiptProgress(saved);if(next.remaining===0)saved.logistics='arrived';
    // Receipt dates/batches belong to this delivery's kegs; preserve the order's original inputs.
@@ -309,7 +310,7 @@ export function command(original:Store,type:string,p:any,actor:{id:string;name:s
   }
  }else if(type==='receive'){
   const produced=optionalCalendarDate(p.produced,'生产日期'),expires=optionalCalendarDate(p.expires,'到期日期'),arrived=optionalCalendarDate(p.arrived,'到货日期');checkBatchDates(produced,expires,arrived,today);const liters=Number(p.liters),count=Number(p.count);if(!Number.isFinite(liters)||liters<=0||liters>1000||!Number.isInteger(count)||count<1||count>100)fail('容量须为正数，桶数为1–100整数');
-  let b=s.beers.find(b=>b.id===p.beerId);if(p.beerId&&!b)fail('关联酒款不存在，请刷新并重新选择');if(!b){const name=text(p.name,'酒名'),brewery=text(p.brewery,'酒厂');if(s.beers.some(b=>b.name.toLowerCase()===name.toLowerCase()&&b.brewery.toLowerCase()===brewery.toLowerCase()))fail('已有相同酒款，请从档案选择');b={id:uid(),name,brewery,style:styles.includes(p.style)?p.style:'待分类',origin:['中国','日本','欧洲','美洲','其他','未知'].includes(p.origin)?p.origin:'未知',abv:String(p.abv||''),tags:Array.isArray(p.tags)?p.tags.filter((x:string)=>['果泥','酸','偏酸','偏甜'].includes(x)):[]};if(b.abv&&(!Number.isFinite(Number(b.abv))||Number(b.abv)<0||Number(b.abv)>100))fail('酒精度应为0–100');s.beers.push(b);}
+  let b=s.beers.find(b=>b.id===p.beerId);if(p.beerId&&!b)fail('关联酒款不存在，请刷新并重新选择');if(!b){const name=text(p.name,'酒名'),brewery=text(p.brewery,'酒厂');if(s.beers.some(b=>b.name.toLowerCase()===name.toLowerCase()&&b.brewery.toLowerCase()===brewery.toLowerCase()))fail('已有相同酒款，请从档案选择');b={id:uid(),name,brewery,...(p.styleLabel?{styleLabel:p.styleLabel}:{}),...(p.originLabel?{originLabel:p.originLabel}:{}),style:styles.includes(p.style)?p.style:'待分类',origin:['中国','日本','欧洲','美洲','其他','未知'].includes(p.origin)?p.origin:'未知',abv:String(p.abv||''),tags:Array.isArray(p.tags)?p.tags.filter((x:string)=>['果泥','酸','偏酸','偏甜'].includes(x)):[]};if(b.abv&&(!Number.isFinite(Number(b.abv))||Number(b.abv)<0||Number(b.abv)>100))fail('酒精度应为0–100');s.beers.push(b);}
   if(p.imageUrl!==undefined){if(typeof p.imageUrl!=='string'||!/^\/api\/beer-images\/[a-f0-9-]{36}$/.test(p.imageUrl))fail('图片地址无效');b.imageUrl=p.imageUrl;if(b.catalog)b.catalog['7']=p.imageUrl;}
   const slot=slots.find(x=>x.id===p.slot);if(p.slot&&!slot)fail('销售位无效');if(slot)needAdmin();
   const ids=[];for(let i=0;i<count;i++){const k:Keg={id:`K-${String(s.nextKeg++).padStart(6,'0')}`,beerId:b.id,liters,slot:slot?.id||'',produced,expires,arrived,status:'ready',firstAt:null,remaining:'未知',batch:String(p.batch||'').slice(0,100),purchasePrice:optionalPurchasePrice(p.purchasePrice)};s.kegs.push(k);ids.push(k.id);event(`入库 ${b.name} · ${k.id} · ${liters}L`,k);}result={message:`${count}桶已入库`,ids};

@@ -6,7 +6,7 @@ import {Button} from '@/components/ui/button';
 import {beerOperatingRole,isOperatingRole,operatingRoles,styles,type Beer,type Store} from '@/lib/domain';
 import {beerAbvIssue} from '@/lib/beer-information';
 import {beerInformationForm,beerInformationSave,decodeBeerInformationDraft,encodeBeerInformationDraft,type BeerInformationDraft,type BeerInformationForm} from '@/lib/beer-information-draft';
-import {classificationBasePatch,origins} from '@/lib/catalog-classifications';
+import CatalogClassificationFields from './catalog-classification-fields';
 import {BeerArtwork} from './brand';
 import {confirmDiscardChanges,useUnsavedChanges} from './use-unsaved-changes';
 import {catalogValues} from '@/lib/catalog';
@@ -53,9 +53,9 @@ export default function BeersPanel({userId,initialBeerId,s,admin,busy,act,imageA
     {(['name','brewery','abv'] as const).map(key=><label key={key}>{key==='name'?'酒名 *':key==='brewery'?'酒厂 *':'酒精度 ABV（%） *'}<Input required onInvalid={()=>{if(key==='abv')IE(beerAbvIssue(form.abv,{required:true}));}} disabled={busy||uploading} maxLength={500} type={key==='abv'?'number':'text'} min={0} max={key==='abv'?100:undefined} step="any" value={form[key]} onChange={e=>{F({...form,[key]:e.target.value});if(key==='abv')IE('');}}/>{key==='abv'&&!form.abv.trim()&&<small>请填写酒精度；合法0与未知不同。未完成输入保留为本机草稿。</small>}</label>)}
     <label>英文酒名<Input disabled={busy||uploading} maxLength={500} value={form.catalog?.['5']||''} onChange={e=>F({...form,catalog:{...form.catalog,'5':e.target.value}})}/></label>
     <label>英文酒厂／品牌<Input disabled={busy||uploading} maxLength={500} value={form.breweryEnglishName||''} onChange={e=>F({...form,breweryEnglishName:e.target.value})}/></label>
-    <label>酒型<select disabled={busy||uploading} value={form.style} onChange={e=>F({...form,...classificationBasePatch('style',e.target.value)})}>{styles.map(x=><option key={x}>{x}</option>)}</select>{form.styleLabel&&<small>详细分类：{form.styleLabel}；改基础酒型会清除该标签。</small>}</label>
+    <CatalogClassificationFields value={form} disabled={busy||uploading} onChange={patch=>F(previous=>({...previous,...patch}))}/>
     <label>经营角色<select disabled={busy||uploading} value={beerOperatingRole(form)} onChange={e=>{const role=e.currentTarget.value;if(isOperatingRole(role))F({...form,operatingRole:role});}}><option value="">未标注</option>{operatingRoles.map(role=><option key={role}>{role}</option>)}</select></label>
-    <label>产地分类<select disabled={busy||uploading} value={form.origin} onChange={e=>F({...form,...classificationBasePatch('origin',e.target.value)})}>{origins.map(x=><option key={x}>{x}</option>)}</select>{form.originLabel&&<small>详细产地：{form.originLabel}；改基础产地会清除该标签。</small>}</label>
+
    </div>
    <label>酒体图（JPG / PNG / WebP，最多20MB）<Input type="file" accept="image/jpeg,image/png,image/webp" disabled={uploading||busy} onChange={async e=>{const file=e.target.files?.[0];e.currentTarget.value='';if(!file)return;U(true);IE('');try{const body=new FormData();body.append('image',file);const r=await fetch('/api/beer-images',{method:'POST',body});const d=await r.json();if(!r.ok)throw Error(d.message);F(f=>({...f,imageUrl:d.imageUrl}));}catch(e){IE((e as Error).message);}finally{U(false);}}}/></label>
    {uploading&&<p role="status">正在上传图片…</p>}{imageError&&<p role="alert" className="error-box">{imageError}</p>}
@@ -66,7 +66,7 @@ export default function BeersPanel({userId,initialBeerId,s,admin,busy,act,imageA
   </form>}
   <div className="supplier-grid">{shownBeers.map(b=><article className="supplier-card scroll-mt-16" key={b.id} id={initialBeerId?'beer-master':undefined} tabIndex={initialBeerId?-1:undefined} ref={initialBeerId?masterCard:undefined}>
    <div className="supplier-actions"><div><h2>{b.name}</h2><p>{b.brewery}{b.breweryEnglishName&&<> · {b.breweryEnglishName}</>}</p></div><BeerArtwork beer={b} fallback/></div>
-   <p>{b.styleLabel||b.style} · {b.originLabel||b.origin} · ABV {b.abv?b.abv+'%':'待补充'}</p>{(b.styleLabel||b.originLabel)&&<p className="muted">酒款基础分类：{b.style} · {b.origin}</p>}
+   <p>{b.styleLabel||b.style} · {b.originLabel||b.origin} · ABV {b.abv?b.abv+'%':'待补充'}</p>
    <p className="muted">经营角色 · {beerOperatingRole(b)||'未标注'}</p>
    {!!b.tags.length&&<section className="beer-card-section" aria-label="风味标签"><h3>风味</h3><div className="card-tags">{b.tags.map(t=><span key={t}>{t}</span>)}</div></section>}
    {b.catalog?.['6']&&<a className="beer-library-label" href={b.catalog['6']} target="_blank" rel="noopener noreferrer"><img src={b.catalog['6']} alt={b.name+'酒标'} width={64} height={64} style={{objectFit:'contain'}}/><span>查看酒标原图</span></a>}

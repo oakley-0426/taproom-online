@@ -58,13 +58,13 @@ try{
  await scenario('shared image model proposes two kegs and requires manual master choices',async()=>{
   await upload(owner,bytes);const helperColor=await owner.locator('.purchase-image-upload small').evaluate(element=>{const parent=element.closest('.purchase-image-upload'),probe=document.createElement('span');probe.style.color='var(--muted-foreground)';parent.append(probe);const result={actual:getComputedStyle(element).color,expected:getComputedStyle(probe).color,background:getComputedStyle(parent).backgroundColor};probe.remove();return result;});assert.equal(helperColor.actual,helperColor.expected);assert.notEqual(helperColor.actual,helperColor.background);visualChecks.push({name:'upload helper uses the readable theme text color',...helperColor});assert.equal(await owner.getByLabel('明细 1 每桶容量 L',{exact:true}).inputValue(),'20');assert.equal(await owner.getByLabel('明细 2 每桶容量 L',{exact:true}).inputValue(),'30');
   assert.equal(await owner.getByLabel('明细 1 采购桶数',{exact:true}).inputValue(),'2');assert.equal(await owner.getByLabel('明细 2 采购桶数',{exact:true}).inputValue(),'1');
-  assert.equal(Number(await owner.getByLabel('明细 1 每桶进货价',{exact:true}).inputValue()),480);assert.equal(Number(await owner.getByLabel('明细 2 每桶进货价',{exact:true}).inputValue()),680);
+  assert.equal(Number(await owner.getByLabel('明细 1 每桶实付价',{exact:true}).inputValue()),480);assert.equal(Number(await owner.getByLabel('明细 2 每桶实付价',{exact:true}).inputValue()),680);
   assert.match(await owner.getByRole('combobox',{name:'明细 1 已有酒款',exact:true}).innerText(),/请明确选择已有酒款/);assert.match(await owner.getByRole('combobox',{name:'明细 1 供应商',exact:true}).innerText(),/图片采购合成供应商/,'only the unique exact active supplier is preselected');
   await owner.getByRole('button',{name:'下一步：核对保存内容',exact:true}).click();await owner.getByRole('alert').filter({hasText:'请选择已有酒款'}).waitFor();
   assert.equal((await store(owner)).state.purchases.length,0);await chooseRows(owner,owner.supplierId);
   await owner.getByLabel('明细 1 结算方式',{exact:true}).selectOption('cash');await owner.getByRole('button',{name:'下一步：核对保存内容',exact:true}).click();await owner.getByRole('alert').filter({hasText:'结算方式与供应商默认不同'}).waitFor();await owner.getByLabel('明细 1 确认结算变更',{exact:true}).check();
-  await owner.getByLabel('明细 2 每桶进货价',{exact:true}).fill('');
-  await owner.getByRole('button',{name:'下一步：核对保存内容',exact:true}).click();await owner.getByRole('region',{name:'订购图片采购预览',exact:true}).waitFor();assert((await owner.getByRole('region',{name:'订购图片采购预览',exact:true}).innerText()).includes('每桶进货价：未填写'));
+  await owner.getByLabel('明细 2 每桶实付价',{exact:true}).fill('');
+  await owner.getByRole('button',{name:'下一步：核对保存内容',exact:true}).click();await owner.getByRole('region',{name:'订购图片采购预览',exact:true}).waitFor();assert((await owner.getByRole('region',{name:'订购图片采购预览',exact:true}).innerText()).includes('每桶实付价：未填写'));
   assert.equal((await store(owner)).state.purchases.length,0);await owner.evaluate(()=>window.scrollTo(0,0));await owner.screenshot({path:path.join(evidence,'01-preview.png'),fullPage:true});
  });
  await scenario('cancel after preview creates neither purchase nor physical keg',async()=>{await close(owner,true);const s=await store(owner);assert.equal(s.state.purchases.length,0);assert.equal(s.state.kegs.length,0);});

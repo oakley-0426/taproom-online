@@ -1,3 +1,4 @@
+import {paidUnitPrice} from './paid-unit-price';
 import {emitObservation} from './operations-observation-server';
 import {createHash,randomUUID} from 'node:crypto';
 import {GridFSBucket,type Db,type ClientSession} from 'mongodb';
@@ -45,7 +46,7 @@ export async function readLifecycle(user:AuthorizedActor,query:{planId?:string;p
   for(const document of documents){const plan=planDocument(document),supplier=suppliers.find(s=>String(s._id)===plan.purchaseSnapshot.supplierId);const history=await db.collection('lifecycle_versions').find({planId:plan.id,action:'archive-poster'},{session}).sort({version:-1}).toArray();plans.push({...plan,validity:lifecycleValidity(plan,state.purchases.find(p=>p.id===plan.purchaseId),state.beers.find(b=>b.id===plan.beerId),cups,lifecycleSupplierVersion(supplier)),posterArchives:history.map(item=>item.plan.poster).filter(Boolean)});}
   const sourcePurchases=state.purchases.filter(p=>(!query.purchaseId||p.id===query.purchaseId)&&(!query.beerId||p.beerId===query.beerId)&&(!query.planId||plans.some(plan=>plan.purchaseId===p.id)));
   const supplierSources=sourcePurchases.length?await db.collection('supplier_intake_submissions').find({realm:'supplier','items.purchaseId':{$in:sourcePurchases.map(p=>p.id)}},{session,projection:{_id:1,realm:1,supplierId:1,items:1,shipments:1,logisticDecisions:1}}).toArray():[];
-  const sources=sourcePurchases.map(p=>({arrival:(()=>{const {purchaseId,ordered,received,canceled,outstanding,needsReview,reason}=catalogInventoryPurchaseLine(p,supplierSources);return {purchaseId,ordered,received,canceled,outstanding,needsReview,reason};})(),purchaseId:p.id,beerId:p.beerId,beerVersion:state.beers.some(b=>b.id===p.beerId)?lifecycleBeerVersion(state.beers.find(b=>b.id===p.beerId)!):'',purchaseVersion:lifecyclePurchaseVersion(p),supplierVersion:lifecycleSupplierVersion(suppliers.find(s=>String(s._id)===p.supplierId)),purchaseCost:p.purchasePrice,liters:p.liters,containerId:lifecycleContainer(p.liters),beerName:state.beers.find(b=>b.id===p.beerId)?.name||''}));
+  const sources=sourcePurchases.map(p=>({arrival:(()=>{const {purchaseId,ordered,received,canceled,outstanding,needsReview,reason}=catalogInventoryPurchaseLine(p,supplierSources);return {purchaseId,ordered,received,canceled,outstanding,needsReview,reason};})(),purchaseId:p.id,beerId:p.beerId,beerVersion:state.beers.some(b=>b.id===p.beerId)?lifecycleBeerVersion(state.beers.find(b=>b.id===p.beerId)!):'',purchaseVersion:lifecyclePurchaseVersion(p),supplierVersion:lifecycleSupplierVersion(suppliers.find(s=>String(s._id)===p.supplierId)),purchaseCost:paidUnitPrice(p),liters:p.liters,containerId:lifecycleContainer(p.liters),beerName:state.beers.find(b=>b.id===p.beerId)?.name||''}));
   const imports=(await db.collection('purchase_import_sources').find({'registered.purchaseIds':{$exists:true}},{session,projection:{_id:1,name:1,'registered.purchaseIds':1}}).toArray()).map((item:any)=>({id:String(item._id),name:item.name,registered:item.registered}));
   return {plans,cups,sources,orderGroups:purchaseOrders(state,{imports})};
  });
@@ -168,7 +169,7 @@ export async function saveLifecycle(user:AuthorizedActor,p:any,key:string,staged
      beer.catalog={...beer.catalog,'10':cup.catalogCupName};beer.catalogCupId=cup.catalogCupId;
      await db.collection('beers').updateOne({_id:beerId},{$set:{catalog:beer.catalog,catalogCupId:beer.catalogCupId}},{session});
     }
-    const costAdjustment=scoped?(previous?.pricing.inputSnapshot.costAdjustment??'none'):(p.costAdjustment??'none');
+    const costAdjustment=scoped?'none':(p.costAdjustment??'none');
     // A cup-only save from an older client keeps this exact source's manual
     // prices. Explicit null clears them; a changed source or cost basis cannot
     // inherit an override from a different calculation.

@@ -60,7 +60,7 @@
 }
 
 .preorder-line-fields {
-  grid-template-columns: minmax(0, 2.5fr) repeat(2, minmax(0, .75fr)) minmax(0, 1.1fr) minmax(0, 1.35fr);
+  grid-template-columns: minmax(0, 2.5fr) repeat(2, minmax(0, .75fr)) minmax(0, 1.35fr);
 }
 
 .preorder-form :is(.preorder-header-fields, .preorder-line-fields) > label,
@@ -159,7 +159,7 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-template-areas: "supplier ordered" "number arrival" "note note";
   }
-  .preorder-line-fields { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .preorder-line-fields { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .preorder-line-fields > .purchase-image-master-field { grid-column: 1 / -1; }
 }
 
@@ -168,6 +168,7 @@
     grid-template-areas: "supplier supplier" "ordered number" "arrival arrival" "note note";
   }
   .preorder-line-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .preorder-line-fields > .preorder-paid-amount { grid-column: 1 / -1; }
   .preorder-form .preorder-line-arrival { flex-basis: 100%; }
   .preorder-form .preorder-line-estimate { width: 100%; justify-content: space-between; }
   .preorder-form .preorder-line-fields,
@@ -221,3 +222,12 @@
 .preorder-payment-link { display: inline-flex; justify-self: start; align-items: center; min-height: 44px; padding: 8px 14px; border: 1px solid #294536; border-radius: 8px; background: #294536; color: white; font-weight: 600; }
 .preorder-payment-link:hover { background: #20382b; }
 .preorder-payment-link:focus-visible { outline: 3px solid #9a6a1b; outline-offset: 3px; }
+
+.preorder-form > .preorder-approval-options {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  align-items: end;
+  gap: 12px;
+  min-width: 0;
+}
+.preorder-approval-options legend { font-weight: 650; margin-bottom: 8px; }
+.preorder-approval-options p { grid-column: 1 / -1; margin: 0; overflow-wrap: anywhere; color: var(--nm-muted, #52655a); }

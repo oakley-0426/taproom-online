@@ -18,8 +18,8 @@ function outcomeFor(document:StoredDraft):SearchOutcome{
  if(!value||typeof value!=='object'||Array.isArray(value)||!Array.isArray(value.values)||value.values.length!==30||!Array.isArray(value.sources)||!Array.isArray(value.candidates))throw new DraftReadError('保存的检索结果不完整，请保留当前编辑稿。');
  // Return only the structured search result. Private draft identifiers, request
  // hashes, scope material and internal document fields never cross this boundary.
- const keys=['ibuEvidence','nameEvidence','execution','status','values','sources','candidates','mode','identity','candidateIdentity','evidence','mediaCandidates','searchPro','review','message'] as const;
- return restoredSearchEvidence(Object.fromEntries(keys.filter(key=>value[key]!==undefined).map(key=>[key,value[key]])) as SearchOutcome);
+ const {classifications,styleEvidence,ibuEvidence,nameEvidence,execution,status,values,sources,candidates,mode,identity,candidateIdentity,evidence,mediaCandidates,searchPro,review,message}=value;
+ return restoredSearchEvidence({classifications,styleEvidence,ibuEvidence,nameEvidence,execution,status,values,sources,candidates,mode,identity,candidateIdentity,evidence,mediaCandidates,searchPro,review,message});
 }
 export async function GET(request:Request){
  try{

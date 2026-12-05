@@ -1,4 +1,5 @@
 import type {Store} from './domain';
+import {paidUnitPrice,purchaseAmountCents} from './paid-unit-price';
 
 export type AnalyticsFilter={from:string;to:string};
 export type AnalyticsBucket={key:string;label:string;count:number};
@@ -34,11 +35,7 @@ export function analyticsFilter(from:string|null,to:string|null):AnalyticsFilter
  const range={from:from||'',to:to||''};if(range.from&&range.to&&range.from>range.to)throw Error('开始日期不能晚于结束日期');return range;
 }
 /** An empty or malformed price is unknown. Zero is a recorded, valid price. */
-export function purchasePriceCents(value:unknown):number|null{
- if(typeof value!=='string'||!/^\d{1,8}(?:\.\d{1,2})?$/.test(value))return null;
- const [whole,fraction='']=value.split('.'),cents=Number(whole)*100+Number(fraction.padEnd(2,'0'));
- return Number.isSafeInteger(cents)?cents:null;
-}
+export const purchasePriceCents=purchaseAmountCents;
 function inRange(value:string,range:AnalyticsFilter){const day=shanghaiDay(value);return !!day&&(!range.from||day>=range.from)&&(!range.to||day<=range.to);}
 function knownTotal(rows:AnalyticsPurchaseRow[]){let total=0;for(const row of rows){if(row.knownAmount===null)continue;total+=Math.round(row.knownAmount*100);if(!Number.isSafeInteger(total))throw Error('采购金额汇总超出可精确计算范围');}return total/100;}
 
@@ -46,9 +43,9 @@ function knownTotal(rows:AnalyticsPurchaseRow[]){let total=0;for(const row of ro
 export function buildSystemAnalytics(state:Store,revision:number,sources:AnalyticsSources,filter:AnalyticsFilter,now=new Date()):SystemManagementSnapshot{
  const beerById=new Map(state.beers.map(beer=>[beer.id,beer])),supplierById=new Map(sources.suppliers.map(supplier=>[supplier.id,supplier]));
  const lines:AnalyticsPurchaseRow[]=state.purchases.filter(row=>inRange(row.createdAt,filter)).map(row=>{
-  const cents=purchasePriceCents(row.purchasePrice),receivedKegs=row.receiptIds.length;
+  const purchasePrice=paidUnitPrice(row),cents=purchasePriceCents(purchasePrice),receivedKegs=row.receiptIds.length;
   const amount=cents===null||!Number.isSafeInteger(cents*row.count)?null:cents*row.count;
-  return {id:row.id,orderNumber:row.orderRef?.number||'',beerId:row.beerId,beerName:beerById.get(row.beerId)?.name||'酒款主档缺失',supplierId:row.supplierId,supplierName:supplierById.get(row.supplierId)?.name||'供应商主档缺失',supplierNameSnapshot:row.supplierName,orderedKegs:row.count,receivedKegs,outstandingKegs:row.count-receivedKegs,liters:row.liters,purchasePrice:cents===null?'':row.purchasePrice,knownAmount:amount===null?null:amount/100,paymentStatus:row.paymentStatus,logistics:row.logistics,createdAt:row.createdAt,href:'/orders?purchaseId='+encodeURIComponent(row.id)};
+  return {id:row.id,orderNumber:row.orderRef?.number||'',beerId:row.beerId,beerName:beerById.get(row.beerId)?.name||'酒款主档缺失',supplierId:row.supplierId,supplierName:supplierById.get(row.supplierId)?.name||'供应商主档缺失',supplierNameSnapshot:row.supplierName,orderedKegs:row.count,receivedKegs,outstandingKegs:row.count-receivedKegs,liters:row.liters,purchasePrice,knownAmount:amount===null?null:amount/100,paymentStatus:row.paymentStatus,logistics:row.logistics,createdAt:row.createdAt,href:'/orders?purchaseId='+encodeURIComponent(row.id)};
  });
  const submissions:AnalyticsSubmissionRow[]=sources.submissions.filter(row=>inRange(row.createdAt,filter)).map(row=>({...row,supplierName:supplierById.get(row.supplierId)?.name||'供应商主档缺失',submittedAt:row.createdAt,href:'/supplier-submissions?submission='+encodeURIComponent(row.id)})).sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
  const supplierIds=new Set([...sources.suppliers.map(row=>row.id),...lines.map(row=>row.supplierId),...submissions.map(row=>row.supplierId)]);

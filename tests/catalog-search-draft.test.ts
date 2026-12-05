@@ -34,3 +34,9 @@ const englishBrewery={...row,breweryEnglishName:'Human Brewery'};assert.equal(dr
 const sourceSplit={...outcome,identity:{name:'Ada',brewery:'Source Brewery'},nameEvidence:[{field:'breweryEnglishName' as const,value:'Source Brewery',url:'https://brewery.example/ada',quote:'Source Brewery Ada'}]};
 const splitDraft=mergeDraftResearch(bare,sourceSplit,'split-source');assert.equal(splitDraft.brewery,'');assert.equal(splitDraft.breweryEnglishName,'Source Brewery');assert.equal(draftSearchInput(splitDraft).hints!.breweryEnglish,'','A model name never reinforces itself as human evidence');assert.equal(clearDraftResearch(splitDraft).breweryEnglishName,'');
 assert.equal(clearDraftResearch({...splitDraft,breweryEnglishName:'Human correction'}).breweryEnglishName,'Human correction');assert.equal(mergeDraftResearch({...bare,breweryEnglishName:'Manual brewery'},sourceSplit,'preserve-manual').breweryEnglishName,'Manual brewery');
+const tags=[{kind:'origin' as const,name:'德国',base:'未知'},{kind:'style' as const,name:'德式小麦',base:'待分类'}];
+const tagged=mergeDraftResearch(bare,{...outcome,classifications:tags},'classified');
+assert.equal(tagged.originLabel,'德国');assert.equal(tagged.styleLabel,'德式小麦');
+assert.equal(draftSearchFingerprint(tagged),draftSearchFingerprint(bare));
+assert.equal(clearDraftResearch(tagged).styleLabel,'');
+assert.equal(clearDraftResearch({...tagged,originLabel:'人工填写'}).originLabel,'人工填写');

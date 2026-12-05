@@ -10,13 +10,28 @@ for(const [liters,purchasePrice] of [[20,'630'],[30,'945'],[29.3,'945']] as cons
  assert.equal(lifecyclePricing(lowPurchase,'C375','none',{C440:'48'}).expiredMemberPrice,'48');
  assert.equal(lifecyclePricing(lowPurchase,'C330','none',null).storePrice,'45');
 }
-assert.equal(lifecyclePricing({...purchase,purchasePrice:'700'},'C330','85-percent',{C330:'46'}).storePrice,'46','source cost conversion happens before low-cost eligibility');
+assert.throws(()=>lifecyclePricing(purchase,'C330','85-percent'),/实付价/);
+for(const price of ['1600','1450']){
+ const old={...purchase,count:1,purchasePrice:'',paymentStatus:'unpaid',orderRef:{id:'order-11111111-1111-4111-8111-111111111111',number:'合成旧订单',lineId:'1'},booking:{labelPrice:price,originalQuantity:1,cancelled:0,settled:0,history:[]}} as unknown as Purchase;
+ const explicit={...old,purchasePrice:price};
+ assert.equal(lifecyclePurchaseVersion(old),lifecyclePurchaseVersion(explicit));
+ assert.notEqual(lifecyclePurchaseVersion(old),lifecyclePurchaseVersion({...old,booking:{...old.booking!,labelPrice:'1100'}}));
+ for(const cup of ['C330','C355','C375','C400']){
+  const result=lifecyclePricing(old,cup,'none');
+  assert.deepEqual(result,lifecyclePricing(explicit,cup,'none'));
+  assert.equal(result.effectivePurchaseCost,price);
+  assert.equal(result.storePrice,result.prices![cup as keyof typeof result.prices]);
+ }
+ assert.equal(lifecyclePricing({...old,purchasePrice:'1000'},'C330','none').storePrice,'53');
+ assert.throws(()=>lifecyclePricing({...old,orderRef:undefined},'C330','none'),/实付价/);
+}
 assert.throws(()=>lifecyclePricing(purchase,'C330','none',{C330:'46'}),/人工|修改|覆盖/);
 for(const manualPrices of [{C330:'0'},{C330:0},{unknown:'45'},['45'],'45'])assert.throws(()=>lifecyclePricing({...purchase,purchasePrice:'630'},'C330','none',manualPrices));
 
-assert.throws(()=>lifecyclePricing({...purchase,purchasePrice:''},'C330','none'),/进货价/);
+assert.throws(()=>lifecyclePricing({...purchase,purchasePrice:''},'C330','none'),/实付价/);
 assert.throws(()=>lifecyclePricing({...purchase,liters:10},'C330','none'),/规格/);
 assert.throws(()=>lifecyclePricing({...purchase,purchasePrice:'1000.1'},'C330','none'),/档位/);
+assert.equal(lifecyclePricing({...purchase,purchasePrice:'629.123'},'C330','none').effectivePurchaseCost,'629.123');
 const version=lifecyclePurchaseVersion(purchase);
 assert.equal(lifecyclePurchaseVersion({...purchase,paymentStatus:'paid',logistics:'arrived',receiptIds:['K-000001'],updatedAt:'later',receivedAt:'later'}),version);
 for(const change of [{purchasePrice:'1001'},{liters:30},{count:4},{beerId:'fixed-chat'},{supplierVersion:3}])assert.notEqual(lifecyclePurchaseVersion({...purchase,...change}),version);

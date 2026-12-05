@@ -65,6 +65,37 @@ try{
   assert.deepEqual(snap.blockers,[]);assert.equal(snap.totalCents,10000);assert.equal(snap.rows.length,1);assert.equal(snap.rows[0].id,'active');assert.equal(snap.lines.length,2);
   const empty=orderPaymentSnapshot([lines[0]],new Map());assert(empty.blockers.length);assert.equal(empty.rows.length,0);
  });
+ await test('历史确认预订共享每桶实付价，审批保留原始快照、取消数量与价格来源',()=>{
+  const orderId='order-557498e9-afae-4049-9cdd-be94abd18056',names=new Map([['beer','合成酒款']]);
+  const line=(id:string,price:string)=>({id,orderRef:{id:orderId,number:'预订-合成',lineId:id},supplierId:'s',beerId:'beer',liters:20,
+   count:2,purchasePrice:'',paymentStatus:'unpaid',settlementTerms:'cash',
+   booking:{orderDate:'2026-12-04',labelPrice:price,originalQuantity:2,cancelled:0,settled:0,history:[]}});
+  const lines:any[]=[line('1','12.51'),line('2','23.40')];
+  lines[1].booking.cancelled=1;
+  const before=structuredClone(lines);
+  const snap=orderPaymentSnapshot(lines,names);
+  assert.deepEqual(snap.blockers,[]);assert.equal(snap.totalCents,4842);
+  assert.equal(snap.snapshotHash,'7ede0997c9b852142596900a922840a8adc745bcfa9def96cd40d5e12a777f4e','existing approval snapshot must stay valid');
+  assert.deepEqual(snap.rows.map(r=>r.amountCents),[2502,2340]);
+  assert(snap.lines.every(r=>r.priceSource==='booking'));assert.deepEqual(lines,before);
+  assert.equal(orderPaymentSnapshot([...lines].reverse(),names).snapshotHash,snap.snapshotHash);
+  lines[0].booking.labelPrice='12.52';
+  assert.notEqual(orderPaymentSnapshot(lines,names).snapshotHash,snap.snapshotHash);
+  lines[0].purchasePrice='12.51';
+  const mixed=orderPaymentSnapshot(lines,names);
+  assert.deepEqual(mixed.blockers,[]);assert.equal(mixed.totalCents,4842);
+  assert.equal(mixed.lines[0].priceSource,undefined);assert.notEqual(mixed.snapshotHash,snap.snapshotHash);
+  for(const patch of [{purchasePrice:'0'},{purchasePrice:'?'},{paymentStatus:'paid'},{sourceItem:{submissionId:'other'}},
+    {orderRef:{...lines[1].orderRef,id:'order-legacy:2'}},{orderRef:{...lines[1].orderRef,lineId:'1'}},
+    ...[{labelPrice:''},{labelPrice:'0'},{labelPrice:'1.001'},{sourceKind:'seasonal-workbook'},{sourcePaymentStatus:'已付款'},
+      {checkedCents:2340,checkedQuantity:1},{checkedQuantity:0},{settled:1},{history:[{kind:'payment'}]},{originalQuantity:3}]
+      .map(fields=>({booking:{...lines[1].booking,...fields}}))]){
+   const rejected=orderPaymentSnapshot([lines[0],{...lines[1],...patch}],names);
+   assert(rejected.blockers.length,JSON.stringify(patch));assert.equal(rejected.lines[1].priceSource,undefined);
+  }
+  assert(orderPaymentSnapshot(lines,new Map()).blockers.length);
+  assert(orderPaymentSnapshot([lines[0],{...lines[1],supplierId:'other'}],names).blockers.length);
+ });
  await test('整单申请保存、真实路由权限、原件归属、并发提交与未知回执恢复',async()=>{
   const state=initial('admin');
   await db.collection('store_meta').insertOne({_id:'main' as any,owner:'admin',businessDay:state.businessDay,closedDays:[],nextKeg:1,revision:0});

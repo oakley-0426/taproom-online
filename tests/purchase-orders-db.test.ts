@@ -14,6 +14,23 @@ async function fixture(){for(const c of await db.collections())await c.deleteMan
 const body=()=>({number:'合成订购单 A',revision:0,confirmed:true,lines:[row(),row('fixed-chat',30,'1500')]});
 try{await createIndexes(db);
  await test('a confirmed multi-beer order is atomic, independently identified and idempotent without stock or payment writes',async()=>{await fixture();const input=body(),key=randomUUID(),created=await output(await orders.POST(req(input,'admin',key)));assert.equal(created.result.purchaseIds.length,2);const snap=await readStore('admin');assert.equal(snap.state.kegs.length,0);assert.equal(snap.state.purchases.length,2);assert(snap.state.purchases.every(item=>item.orderRef?.id===created.result.orderId&&item.paymentStatus==='unpaid'));const replay=await output(await orders.POST(req(input,'admin',key)));assert.equal(replay.reused,true);assert.equal((await readStore('admin')).revision,snap.revision);await output(await orders.POST(req({...input,number:'不同单'},'admin',key)),409);const list=await output(await orders.GET(req()));assert.equal(list.orders.length,1);assert.deepEqual(list.orders[0].lines.map((item:any)=>[item.beerId,item.liters,item.purchaseCost]),[['fixed-normal',20,'1000'],['fixed-chat',30,'1500']]);});
+ await test('confirmed preorder normalizes the old input once, preserves retry identity and rejects missing or invalid unit prices',async()=>{
+  await fixture();
+  const plan={...body(),orderDate:'2026-11-13',orderNote:'',lines:[
+   {...row('fixed-normal',20,''),labelPrice:'1450.50',expectedArrival:'2027-02'},
+   {...row('fixed-chat',30,'1600'),expectedArrival:'2027-02'}]};
+  for(const purchasePrice of ['','0','bad','10.123']){
+   const invalid={...plan,lines:[{...plan.lines[0],purchasePrice,labelPrice:purchasePrice===''?'':'1500'}]};
+   await output(await orders.POST(req(invalid)),400);
+  }
+  assert.equal((await readStore('admin')).state.purchases.length,0);
+  const key=randomUUID();
+  await output(await orders.POST(req(plan,'admin',key)));
+  assert.equal((await output(await orders.POST(req(plan,'admin',key)))).reused,true);
+  const saved=(await readStore('admin')).state.purchases;
+  assert.deepEqual(saved.map(p=>[p.purchasePrice,p.booking?.labelPrice]),[['1450.50','1450.50'],['1600','1600']]);
+  assert.deepEqual((await output(await orders.GET(req()))).orders[0].lines.map((p:any)=>p.estimateCents),[290100,320000]);
+ });
  await test('pending seasonal reservations expose only order fields, exclude exact registered sources, and keep the same names from other rows',async()=>{
   await fixture();
   const sourceHash='4'.repeat(64),values=Array<string>(30).fill('');
@@ -134,28 +151,28 @@ try{await createIndexes(db);
   const created=await output(await orders.POST(req(input)));
   const purchaseId=created.result.purchaseIds[0],id='a'.repeat(64);
   const line=async()=>(await output(await orders.GET(req()))).orders[0].lines[0];
-  assert.equal((await line()).estimateCents,432000);
+  assert.equal((await line()).estimateCents,367200);
   const rev=async()=>(await readStore('admin')).revision;
   const patch=async(action:string,fields:any,status=200)=>{const payload={action,reason:'供应商确认',purchaseId,revision:await rev(),...fields},request=req(payload);return output(await orders.PATCH(new Request(request,{method:'PATCH'})),status);};
   await output(await store.POST(req({type:'purchaseReceive',payload:{purchaseId,count:2,confirmed:true},revision:await rev()},'admin',randomUUID(),'/api/store')));
   await patch('reschedule',{expectedArrival:'2027-01-02'});
-  assert.deepEqual((await line()).calendar,[{date:'2026-12',remaining:0,estimateCents:216000},{date:'2027-01-02',remaining:2,estimateCents:216000}]);
+  assert.deepEqual((await line()).calendar,[{date:'2026-12',remaining:0,estimateCents:183600},{date:'2027-01-02',remaining:2,estimateCents:183600}]);
   await patch('cancel',{count:1});await patch('cancel',{count:1});await patch('cancel',{count:1},400);
-  const reduced=await line();assert.deepEqual([reduced.ordered,reduced.received,reduced.cancelled,reduced.remaining,reduced.estimateCents],[4,2,2,0,216000]);
+  const reduced=await line();assert.deepEqual([reduced.ordered,reduced.received,reduced.cancelled,reduced.remaining,reduced.estimateCents],[4,2,2,0,183600]);
   assert.equal((await readStore('admin')).state.kegs.length,2);
   await db.collection('booking_payment_invoices').insertOne({_id:id as any,version:1,status:'approved',supplierId:'supplier',rows:[{allocations:[{purchaseId,quantity:2,amountCents:183600}]}]});
-  assert.equal((await line()).estimateCents,216000);
+  assert.equal((await line()).estimateCents,183600);
   const pay=(revision:number,version:number,amountCents:number,settled:number)=>({id,revision,version,confirmed:true,note:'合成转账',amountCents,allocations:[{purchaseId,amountCents,settled}],proof:{name:'synthetic.png',type:'image/png',dataBase64:png.toString('base64')}});
   const first=pay(await rev(),1,10000,0),key=randomUUID();
   await output(await recordBookingPayment(req(first,'reader')),403);
   await output(await recordBookingPayment(req(first,'admin',key)));
   assert.equal((await output(await recordBookingPayment(req(first,'admin',key)))).reused,true);
-  const deposit=await line();assert.deepEqual([deposit.actualBalanceCents,deposit.paidCents,deposit.settled,deposit.estimateCents],[173600,10000,0,216000]);
+  const deposit=await line();assert.deepEqual([deposit.actualBalanceCents,deposit.paidCents,deposit.settled,deposit.estimateCents],[173600,10000,0,183600]);
   await output(await recordBookingPayment(req(pay(await rev(),2,81800,1))));
-  const half=await line();assert.deepEqual([half.actualBalanceCents,half.settled,half.estimateCents],[91800,1,108000]);
+  const half=await line();assert.deepEqual([half.actualBalanceCents,half.settled,half.estimateCents],[91800,1,91800]);
   const last=pay(await rev(),3,91800,1);
   await output(await recordBookingPayment(req(last)));
-  const done=await line();assert.deepEqual([done.originalEstimateCents,done.estimateCents,done.paidCents,done.actualBalanceCents,done.complete],[432000,0,183600,0,true]);
+  const done=await line();assert.deepEqual([done.originalEstimateCents,done.estimateCents,done.paidCents,done.actualBalanceCents,done.complete],[367200,0,183600,0,true]);
   const entries=await output(await readBookingPayments(req(undefined,'admin',randomUUID(),'/api/procurement/booking-payments?id='+id)));
   assert.equal(entries.payments.length,3);
   const url='/api/procurement/booking-payments?id='+id+'&proofId='+entries.payments[0].proofId;

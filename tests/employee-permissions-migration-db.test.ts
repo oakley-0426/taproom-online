@@ -197,7 +197,7 @@ try {
     assert.equal(migrated.status, 0, migrated.stderr);
     const before = await snapshot(f.db), beforeActors = await actors(f.db);
     const path = await writeBackup(await captureBackup(f.db, client), f.directory), payload = await readBackup(path);
-    assert.equal(backupCollections.length,65);assert(backupCollections.includes('purchase_order_trash'));for(const name of ['preparation_drafts','preparation_sync_status','purchases','purchase_import_sources','lifecycle_plans','lifecycle_versions','lifecycle_assets','lifecycle_asset_data.files','lifecycle_asset_data.chunks','feishu_approval_sources','feishu_approval_versions','supplier_accounts','supplier_intake_submissions','supplier_intake_files'])assert(backupCollections.includes(name),`${name} must survive a complete restore`);
+    assert.equal(backupCollections.length,66);assert(backupCollections.includes('purchase_order_originals'));assert(backupCollections.includes('purchase_order_trash'));for(const name of ['preparation_drafts','preparation_sync_status','purchases','purchase_import_sources','lifecycle_plans','lifecycle_versions','lifecycle_assets','lifecycle_asset_data.files','lifecycle_asset_data.chunks','feishu_approval_sources','feishu_approval_versions','supplier_accounts','supplier_intake_submissions','supplier_intake_files'])assert(backupCollections.includes(name),`${name} must survive a complete restore`);
     assert.deepEqual(Object.keys(payload.manifest.counts), [...backupCollections]);
     assert(payload.manifest.counts.permission_templates > 0); assert(payload.manifest.counts.permission_audit > 0);
     assert(!Object.hasOwn(payload.manifest.counts, 'auth_sessions'));

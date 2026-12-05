@@ -76,7 +76,7 @@ try{
   assert.match(await page.getByRole('article',{name:`订购明细 ${index}`,exact:true}).innerText(),new RegExp(document.rows[index-1].name));
   assert.equal(await page.getByLabel(`明细 ${index} 每桶容量 L`,{exact:true}).inputValue(),'20');
   assert.equal(await page.getByLabel(`明细 ${index} 采购桶数`,{exact:true}).inputValue(),'1');
-  assert.equal(await page.getByLabel(`明细 ${index} 每桶进货价`,{exact:true}).inputValue(),document.rows[index-1].purchasePrice);
+  assert.equal(await page.getByLabel(`明细 ${index} 每桶实付价`,{exact:true}).inputValue(),document.rows[index-1].purchasePrice);
   assert.match(await page.getByRole('combobox',{name:`明细 ${index} 供应商`,exact:true}).innerText(),new RegExp(document.supplierName));
   assert.match(await page.getByRole('combobox',{name:`明细 ${index} 已有酒款`,exact:true}).innerText(),/请明确选择已有酒款/,'recognized names remain candidates requiring a human master choice');
   assert.equal(await page.getByLabel(`明细 ${index} 已二次确认信息`,{exact:true}).count(),0);
@@ -99,7 +99,7 @@ try{
  assert.equal(await page.locator('[data-review-highlighted=true]').count(),0,'missing position is not highlighted before the five-second toast');
  await page.clock.runFor(4999);assert.equal(await toast.getAttribute('class'),'purchase-image-review-toast');assert.equal(await page.locator('[data-review-highlighted=true]').count(),0);assert.deepEqual(await page.evaluate(()=>window.reviewScrolls),[]);
  await page.clock.runFor(1);await page.locator('.purchase-image-review-toast.fading').waitFor({state:'attached'});
- assert.equal(await page.locator('[data-review-highlighted=true]').getAttribute('data-review-field'),'beer');assert.equal(await page.getByLabel('明细 1 每桶进货价',{exact:true}).inputValue(),document.rows[0].purchasePrice);
+ assert.equal(await page.locator('[data-review-highlighted=true]').getAttribute('data-review-field'),'beer');assert.equal(await page.getByLabel('明细 1 每桶实付价',{exact:true}).inputValue(),document.rows[0].purchasePrice);
  assert.deepEqual((await page.evaluate(()=>window.reviewScrolls)).map(item=>item.field),['beer'],'scroll begins with the fade, after five full seconds');
  assert.equal(await page.getByRole('region',{name:'订购图片采购预览',exact:true}).count(),0);
  await page.clock.runFor(400);assert.equal(await toast.count(),0);await page.clock.resume();
@@ -130,7 +130,7 @@ try{
  for(let index=1;index<=3;index++){
   assert.equal(await page.getByLabel(`明细 ${index} 每桶容量 L`,{exact:true}).inputValue(),'20');
   assert.equal(await page.getByLabel(`明细 ${index} 采购桶数`,{exact:true}).inputValue(),'1');
-  assert.equal(await page.getByLabel(`明细 ${index} 每桶进货价`,{exact:true}).inputValue(),document.rows[index-1].purchasePrice);
+  assert.equal(await page.getByLabel(`明细 ${index} 每桶实付价`,{exact:true}).inputValue(),document.rows[index-1].purchasePrice);
  }
  assert.match(await page.getByRole('region',{name:'桶装酒订购图片核对',exact:true}).innerText(),/本次没有重新识别图片/);
  await page.getByLabel('明细 1 采购桶数',{exact:true}).fill('3');responseMode='failure';

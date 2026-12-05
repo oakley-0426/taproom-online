@@ -32,7 +32,7 @@ if(source!==undefined){
 }
 requirePermissions(user,needed);const found=snap.state.processed.find(x=>x.key===token);if(found){if(found.hash!==hash)return reject({message:'同一请求标识不能提交不同内容'},409);return complete(snap.state,snap.revision,found.result);}if(revision!==snap.revision)return reject({message:'数据已被更新，请刷新后核对再提交'},409);if(type==='beerLabel'){if(!can(user,'beer.label'))return reject({message:'仅管理员可保存酒款酒标'},403);if(typeof payload.imageUrl!=='string'||!/^\/api\/beer-images\/[a-f0-9-]{36}$/.test(payload.imageUrl))return reject({message:'酒标地址无效'},400);const image=await(await getDb()).collection('beer_images').findOne({_id:payload.imageUrl.split('/').at(-1) as any});if(!image||!Number.isInteger(image.width)||!Number.isInteger(image.height)||image.width<800||image.height<800)return reject({message:'酒标原图宽和高都需至少800像素'},400);}
 if(payload.supplierPreparationTask&&type!=='beerSave')return reject({message:'资料核对只能随酒款保存'},400);
-if(type==='beerSave'||type==='beerProfileUpdate'&&('style' in payload||'origin' in payload)){
+if(type==='beerSave'||type==='receive'&&!payload.beerId||type==='beerProfileUpdate'&&('style' in payload||'origin' in payload)){
  const choices:ClassificationOption[]=[];
  for(const doc of await(await getDb()).collection('catalog_options').find({kind:{$in:['style','origin']}}).toArray())try{choices.push(classificationOption(doc));}catch{}
  const beer=snap.state.beers.find(b=>b.id===(type==='beerProfileUpdate'?payload.beerId:payload.id));

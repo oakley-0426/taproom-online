@@ -13,12 +13,12 @@ type Terms='cash'|'monthly';
 type Draft={paymentDate:string;settlementTerms:Terms;attachmentKey:string};
 type Attachment={key:string;name:string;mimeType:string;url:string};
 type Invoice={id:string;version:number;status:string;message?:string;attachmentUrl:string;name:string;mimeType:string;approvalUrl?:string;approvalDesktopUrl?:string;orderPayment:{orderId:string;paymentDate:string;settlementTerms:Terms;applicantId:string}};
-type Workspace={revision:number;order:{id:string;number:string;supplierId:string;supplierName:string;totalCents:number|null;paid:boolean;settlementTerms:string;lines:{purchaseId:string;name:string;quantity:number;liters:number;amountCents:number|null}[]};invoice:Invoice|null;attachments:Attachment[];capability:{ready:boolean;message:string;applicantName?:string};blockingReasons:string[]};
+type Workspace={revision:number;order:{id:string;number:string;supplierId:string;supplierName:string;totalCents:number|null;paid:boolean;settlementTerms:string;lines:{purchaseId:string;name:string;quantity:number;liters:number;amountCents:number|null;priceSource?:'booking'}[]};invoice:Invoice|null;attachments:Attachment[];capability:{ready:boolean;message:string;applicantName?:string};blockingReasons:string[]};
 type Props={orderId:string;identity:string;initialOpen?:boolean;disabled?:boolean;canConfigure?:boolean;onConfigure?:()=>boolean;onSaved?:()=>void};
-type Operation={action:'save'|'submit'|'refresh';key:string;body:string|FormData};
+type Operation={action:'save'|'submit'|'refresh';key:string;body:string|FormData;sendAfterSave?:boolean};
 const endpoint='/api/procurement/order-approvals';
-const labels:Record<string,string>={draft:'待核对',matched:'已核对，待提交',submitting:'正在提交',unknown:'提交结果待核验',submitted:'审批中',approved:'审批通过',failed:'提交失败',rejected:'审批拒绝',canceled:'审批已撤销'};
-const money=(value:number|null)=>value===null?'待核对':'¥'+(value/100).toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2});
+const labels:Record<string,string>={draft:'草稿',matched:'待提交',submitting:'正在提交',unknown:'提交结果待核验',submitted:'审批中',approved:'审批通过',failed:'提交失败',rejected:'审批拒绝',canceled:'审批已撤销'};
+const money=(value:number|null)=>value===null?'待补齐':'¥'+(value/100).toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2});
 const privateUrl=(value:string|undefined)=>typeof value==='string'&&value.startsWith('/api/')&&!value.includes('\\')?value:'';
 const approvalUrl=(value:string|undefined)=>{try{const u=new URL(value||'');return u.protocol==='https:'&&['applink.feishu.cn','www.feishu.cn'].includes(u.hostname)?u.href:'';}catch{return '';}};
 const blank=():Draft=>({paymentDate:dayOf(new Date().toISOString()),settlementTerms:'cash',attachmentKey:''});
@@ -38,14 +38,13 @@ export default function OrderApprovalPanel({orderId,identity,initialOpen=false,d
  const [mobile,setMobile]=useState(false);
  const [data,setData]=useState<Workspace|null>(null),[open,setOpen]=useState(initialOpen),[loading,setLoading]=useState(true),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const [draft,setDraft]=useState<Draft>(blank),[baseline,setBaseline]=useState(''),[file,setFile]=useState<File|null>(null),[fileUrl,setFileUrl]=useState(''),[agreed,setAgreed]=useState(false),[busy,setBusy]=useState(false),[unknown,setUnknown]=useState(false),[preview,setPreview]=useState(false);
- const missingLine=useRef<HTMLLIElement>(null);
  const card=useRef<HTMLElement>(null),working=useRef(false),mounted=useRef(true),pending=useRef<Operation|null>(null),readTicket=useRef(0),draftLoaded=useRef(false);
  const key='taproom.order-approval.draft.1.'+JSON.stringify([identity,orderId]);
  const dirty=!!data&&(JSON.stringify(draft)!==baseline||!!file),invoice=data?.invoice;
  const frozen=busy||unknown||['submitted','approved','submitting','unknown'].includes(invoice?.status||'')||data?.order.paid===true;
- const canSave=!!data&&!disabled&&!frozen&&data.blockingReasons.length===0&&!!draft.paymentDate&&!!(file||draft.attachmentKey||invoice?.attachmentUrl);
+ const canSave=!!data&&!disabled&&!loading&&!frozen&&data.blockingReasons.length===0&&!!draft.paymentDate&&!!(file||(draft.attachmentKey==='saved'?invoice?.attachmentUrl:data.attachments.some(a=>a.key===draft.attachmentKey&&a.mimeType.startsWith('image/'))));
  const canRetry=!!data&&!disabled&&!busy&&!unknown&&agreed&&['unknown','submitting'].includes(invoice?.status||'')&&data.capability.ready&&!data.order.paid;
- const canSubmit=!!data&&!disabled&&!busy&&!unknown&&!dirty&&agreed&&['matched','failed'].includes(invoice?.status||'')&&data.capability.ready&&data.blockingReasons.length===0;
+ const canSubmit=canSave&&!!data?.capability.ready;
  useUnsavedChanges(open&&dirty,busy||unknown,'整单付款审批');
  useEffect(()=>{const query=window.matchMedia('(max-width: 767px)'),update=()=>setMobile(query.matches);update();query.addEventListener('change',update);return()=>query.removeEventListener('change',update);},[]);
  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;readTicket.current++;};},[]);
@@ -82,77 +81,103 @@ export default function OrderApprovalPanel({orderId,identity,initialOpen=false,d
    if(next.size>5*1024*1024){setError('付款明细图片不能超过 5 MiB，请选择较小图片。');return false;}
    setFile(next);patch({attachmentKey:''});return true;
  }
- async function mutate(action:Operation['action'],retry=false){
-   if(working.current||!data)return;
-   if(!retry&&((action==='save'&&!canSave)||(action==='submit'&&!canSubmit&&!canRetry)))return;
-   working.current=true;setBusy(true);setError('');setNotice('');
-   try{
-     if(!retry||!pending.current){
-       let body:string|FormData;
-       if(action==='save'){
-         const fields={action,orderId,revision:data.revision,version:invoice?.version||0,paymentDate:draft.paymentDate,settlementTerms:draft.settlementTerms,...(draft.attachmentKey?{attachmentKey:draft.attachmentKey}:{}),confirmed:true};
-         if(file){const form=new FormData();for(const [k,v] of Object.entries(fields))form.set(k,String(v));form.set('file',file);body=form;}else body=JSON.stringify(fields);
-       }else{if(!invoice)throw Error('请先保存并核对整张付款申请');body=JSON.stringify({action,orderId,id:invoice.id,version:invoice.version,confirmed:true});}
-       pending.current={action,key:crypto.randomUUID(),body};
-     }
-     const operation=pending.current,res=await fetch(endpoint,{method:'POST',headers:{'Idempotency-Key':operation.key,...(typeof operation.body==='string'?{'Content-Type':'application/json'}:{})},body:operation.body});
-     const body=await res.json().catch(()=>null);if(!mounted.current)return;
-     if(!res.ok){if(res.status<500&&!body?.outcomeUnknown){pending.current=null;setUnknown(false);}else setUnknown(true);throw Error(body?.message||'未取得确定回执，请保留原操作并重试');}
-     if(!workspace(body)||body.order.id!==orderId){setUnknown(true);throw Error('回执不完整，请核对原申请');}
-     pending.current=null;setUnknown(false);accept(body);
-     try{sessionStorage.removeItem(key);}catch{}
-     setNotice(action==='save'?'整单付款信息已保存。核对金额、日期和原件后，可提交飞书。':action==='refresh'?'已读取原审批最新状态。':body.invoice?.status==='submitted'?'已提交飞书，审批结果将在此显示。':body.invoice?.message||'已取得申请处理结果。');
-     onSaved?.();
-   }catch(e){if(mounted.current){if(pending.current)setUnknown(true);setError(e instanceof Error?e.message:'办理失败，请重试原操作');}}
-   finally{working.current=false;if(mounted.current)setBusy(false);}
+ function invoiceAction(action:'submit'|'refresh',doc:Invoice):Operation{
+   return {action,key:crypto.randomUUID(),body:JSON.stringify({action,orderId,id:doc.id,version:doc.version,confirmed:true})};
  }
+ async function mutate(action:Operation['action'],retry=false){
+   if(working.current||!data||disabled||loading)return;
+   if(retry?!pending.current:((action==='save'&&!canSave)||(action==='submit'&&!canSubmit&&!canRetry)))return;
+   working.current=true;setBusy(true);setError('');setNotice('');
+   let changed=false;
+   try{
+     if(!retry){
+       // Capture the current applicant and form even when a previous draft was saved before binding.
+       if(action==='save'||(action==='submit'&&!canRetry)){
+         const fields={action:'save',orderId,revision:data.revision,version:invoice?.version||0,paymentDate:draft.paymentDate,settlementTerms:draft.settlementTerms,...(draft.attachmentKey?{attachmentKey:draft.attachmentKey}:{}),confirmed:true};
+         let body:string|FormData;
+         if(file){const form=new FormData();for(const [k,v] of Object.entries(fields))form.set(k,String(v));form.set('file',file);body=form;}else body=JSON.stringify(fields);
+         pending.current={action:'save',key:crypto.randomUUID(),body,sendAfterSave:action==='submit'};
+       }else{
+         if(!invoice)throw Error('请重新读取付款申请');
+         pending.current=invoiceAction(action,invoice);
+       }
+     }
+     while(pending.current){
+       const operation:Operation=pending.current;
+       const res=await fetch(endpoint,{method:'POST',headers:{'Idempotency-Key':operation.key,...(typeof operation.body==='string'?{'Content-Type':'application/json'}:{})},body:operation.body});
+       const body=await res.json().catch(()=>null);if(!mounted.current)return;
+       if(!res.ok){
+         if(res.status<500&&!body?.outcomeUnknown){pending.current=null;setUnknown(false);}
+         throw Error(body?.message||'未取得确定回执，请保留原操作并重试');
+       }
+       if(!workspace(body)||body.order.id!==orderId||!body.invoice||body.invoice.orderPayment?.orderId!==orderId||
+           !body.invoice.id||!Number.isSafeInteger(body.invoice.version)||(invoice&&body.invoice.id!==invoice.id))throw Error('回执不完整，请核对原申请');
+       pending.current=null;setUnknown(false);accept(body);changed=true;
+       try{sessionStorage.removeItem(key);}catch{}
+       const saved=body.invoice;
+       if(operation.sendAfterSave&&saved.status==='matched'){
+         if(!body.capability.ready||body.blockingReasons.length||body.order.paid){
+           setNotice('付款草稿已保存，尚未提交飞书。');break;
+         }
+         if(saved.version!==(invoice?.version||0)+1||saved.orderPayment.paymentDate!==draft.paymentDate||
+           saved.orderPayment.settlementTerms!==draft.settlementTerms||body.order.totalCents!==data.order.totalCents||
+           body.order.lines.length!==data.order.lines.length||body.order.lines.some(l=>!data.order.lines.some(prior=>prior.purchaseId===l.purchaseId&&prior.quantity===l.quantity&&prior.amountCents===l.amountCents)))
+           throw Error('付款资料已变化，未提交飞书。请查看最新订单后重新发起。');
+         pending.current=invoiceAction('submit',saved);
+         continue;
+       }
+       setNotice(operation.action==='refresh'?'已读取原审批最新状态。':saved.status==='submitted'?'已提交飞书，审批结果将在此显示。':saved.message||(saved.status==='matched'?'付款草稿已保存。':'已取得申请处理结果。'));
+     }
+   }catch(e){if(mounted.current){if(pending.current)setUnknown(true);setError(e instanceof Error?e.message:'办理失败，请重试原操作');}}
+   finally{working.current=false;if(mounted.current){setBusy(false);if(changed&&!pending.current)onSaved?.();}}
+ }
+
  const attachment=data?.attachments.find(a=>a.key===draft.attachmentKey);
- const imageUrl=fileUrl||privateUrl(attachment?.url)||privateUrl(invoice?.attachmentUrl),imageName=file?.name||attachment?.name||invoice?.name||'供应商付款明细';
+ const imageUrl=fileUrl||privateUrl(attachment?.url)||(draft.attachmentKey==='saved'?privateUrl(invoice?.attachmentUrl):''),imageName=file?.name||attachment?.name||invoice?.name||'供应商付款明细';
  const link=approvalUrl(mobile?invoice?.approvalUrl:invoice?.approvalDesktopUrl||invoice?.approvalUrl),status=data?.order.paid?'已付清':labels[invoice?.status||'']||'尚未申请';
  const missingAmounts=data?.order.lines.filter(line=>line.quantity>0&&(line.amountCents===null||!Number.isSafeInteger(line.amountCents)||line.amountCents<=0))||[];
  const totalPending=missingAmounts.length>0||data?.order.totalCents===null;
  const remainingReasons=data?.blockingReasons.filter(reason=>!missingAmounts.length||reason!=='请先核对整单每款酒的单价、数量及应付金额'&&(reason!=='整单付款金额无效或超过支持范围'||Number(data.order.totalCents)>10000000000))||[];
- function locateMissing(){missingLine.current?.scrollIntoView({block:'center',behavior:'smooth'});missingLine.current?.focus({preventScroll:true});}
  return <section ref={card} tabIndex={-1} className="order-approval-panel" aria-label="整单付款审批">
    <header className="order-approval-heading"><div><h3>付款审批</h3><p>整单申请 · 一次付清</p></div><div className="order-approval-heading-actions"><span className={'order-approval-status status-'+(invoice?.status||'none')}>{status}</span><Button variant={open?'ghost':'default'} disabled={disabled||busy||unknown||loading} aria-expanded={open} onClick={()=>open?close():setOpen(true)}>{open?'收起付款审批':orderApprovalActionLabel(invoice?.status,data?.order.paid)}</Button></div></header>
    {loading&&<p role="status">正在读取整单付款资料…</p>}
    {error&&<p className="error-box" role="alert">{error}{!data&&<Button variant="outline" onClick={()=>void read()}>重新读取</Button>}</p>}
    {open&&data&&<div className="order-approval-body">
-     <div className="order-approval-summary"><div><strong>{data.order.supplierName||'供应商待核对'}</strong><span>{data.order.number} · {data.order.lines.length} 款 · {data.order.lines.reduce((n,l)=>n+l.quantity,0)} 桶</span></div><div className="order-approval-amount"><small>整单申请金额</small><strong className={'order-approval-total'+(totalPending?' is-pending':'')}>{totalPending?'金额待核对':money(data.order.totalCents)}</strong></div></div>
+     <div className="order-approval-summary"><div><strong>{data.order.supplierName||'供应商待核对'}</strong><span>{data.order.number} · {data.order.lines.length} 款 · {data.order.lines.reduce((n,l)=>n+l.quantity,0)} 桶</span></div><div className="order-approval-amount"><small>整单申请金额</small><strong className={'order-approval-total'+(totalPending?' is-pending':'')}>{totalPending?'金额待补齐':money(data.order.totalCents)}</strong></div></div>
      {(data.blockingReasons.length>0||!data.capability.ready)&&!data.order.paid&&<div className="order-approval-warning order-approval-checklist" role="status">
-       {missingAmounts.length>0&&<div className="order-approval-issue"><span>还有 <strong>{missingAmounts.length} 款酒</strong> 需要核对单价和金额</span><Button variant="link" disabled={busy||unknown} onClick={locateMissing}>定位待核对酒款</Button></div>}
+       {missingAmounts.length>0&&<p>请在订购单补齐每款实付金额后申请付款。</p>}
        {remainingReasons.map(reason=><p key={reason}>{reason}</p>)}
-       {!data.capability.ready&&<div className="order-approval-configuration"><p>{data.capability.message}</p><details><summary>查看处理方式</summary><p>金额核对完整后，可先保存付款信息，配置就绪后再提交。</p><div className="order-approval-config-actions">{canConfigure&&<BookingDefinitionLink onConfigure={onConfigure}/>}<Button variant="outline" disabled={busy||unknown||dirty} onClick={()=>void read()}>重新核对配置</Button></div>{dirty&&<small>请先保存已修改的信息，再重新核对配置。</small>}</details></div>}
+       {!data.capability.ready&&<div className="order-approval-configuration"><p>{data.capability.message}</p><details><summary>查看处理方式</summary><p>可先保存付款草稿，配置就绪后再提交。</p><div className="order-approval-config-actions">{canConfigure&&<BookingDefinitionLink onConfigure={onConfigure}/>}<Button variant="outline" disabled={busy||unknown||dirty} onClick={()=>void read()}>重新核对配置</Button></div>{dirty&&<small>保存草稿后可刷新配置。</small>}</details></div>}
      </div>}
      {data.order.paid&&<p className="info-box">这张订购单已付清，审批历史保留供核对。</p>}
-     <div className="order-approval-section-heading"><h4>核对酒款金额</h4><Button variant="link" disabled={busy||unknown||dirty||loading} onClick={()=>void read()}>刷新金额</Button></div>
-     <div className="order-approval-line-head" aria-hidden="true"><span>酒款 / 规格</span><span>数量</span><span>应付金额</span><span>核对</span></div>
+     <div className="order-approval-section-heading"><h4>订购明细</h4><Button variant="link" disabled={busy||unknown||dirty||loading} onClick={()=>void read()}>刷新订单</Button></div>
+     <div className="order-approval-line-head" aria-hidden="true"><span>酒款 / 规格</span><span>数量</span><span>应付金额</span></div>
      <ul className="order-approval-lines" aria-label="本次整单付款明细">{data.order.lines.map(line=>{
        const needsAmount=missingAmounts.some(item=>item.purchaseId===line.purchaseId);
-       return <li key={line.purchaseId} tabIndex={-1} ref={line.purchaseId===missingAmounts[0]?.purchaseId?missingLine:undefined} className={needsAmount?'needs-review':undefined}>
+       return <li key={line.purchaseId} className={needsAmount?'needs-review':undefined}>
          <span className="order-approval-line-name"><b>{line.name}</b><small>{line.liters} L / 桶</small></span>
          <span className="order-approval-line-quantity"><small>数量</small>{line.quantity} 桶</span>
-         <span className="order-approval-line-amount"><small>应付金额</small><strong>{money(line.amountCents)}</strong>{needsAmount&&line.amountCents!==null&&<small>金额需核对</small>}</span>
-         <a className="order-approval-line-link" aria-label={'核对原单：'+line.name} href={'/orders?bookingOrder='+encodeURIComponent(orderId)+'&purchaseId='+encodeURIComponent(line.purchaseId)+'#purchase-detail-'+encodeURIComponent(line.purchaseId)}>核对原单</a>
+         <span className="order-approval-line-amount"><small>应付金额</small><strong>{money(line.amountCents)}</strong>{line.priceSource==='booking'&&!needsAmount&&<small>按原订购单价格计算</small>}{needsAmount&&line.amountCents!==null&&<small>金额需核对</small>}</span>
        </li>;
      })}</ul>
-     <fieldset disabled={disabled||frozen} className="order-approval-fields"><legend>核对付款信息</legend>
+     <fieldset disabled={disabled||frozen} className="order-approval-fields"><legend>付款信息</legend>
        {data.capability.applicantName&&<p className="order-approval-applicant">发起人：<strong>{data.capability.applicantName}</strong></p>}
        <div className="order-approval-form-grid"><label>支付日期<Input type="date" required value={draft.paymentDate} onChange={e=>patch({paymentDate:e.target.value})}/></label><label>结算方式<select value={draft.settlementTerms} onChange={e=>patch({settlementTerms:e.target.value as Terms})}><option value="cash">现结</option><option value="monthly">月结</option></select></label></div>
        <p className="order-approval-help">此日期用于付款申请，实际付款在审批通过后另行登记。</p>
-       <div className="order-approval-evidence-heading"><strong>供应商付款明细</strong><span>{imageUrl?'已选原件，点击预览核对':'请选择包含整单明细和金额的原单图片'}</span></div>
+       <div className="order-approval-evidence-heading"><strong>供应商付款明细</strong><span>{imageUrl?'已选原件，点击预览':'请选择包含整单明细和金额的原单图片'}</span></div>
        {data.attachments.length>0&&<label>供应商出具的付款明细<select value={file?'':draft.attachmentKey} onChange={e=>{setFile(null);patch({attachmentKey:e.target.value});}}><option value={invoice?'saved':''}>{invoice?'沿用已保存的付款明细':'选择本单关联的供应商原件'}</option>{data.attachments.map(a=><option key={a.key} value={a.key} disabled={!a.mimeType.startsWith('image/')}>{a.name}{!a.mimeType.startsWith('image/')?'（需转为图片）':''}</option>)}</select></label>}
        {!frozen&&(imageUrl?<details className="order-approval-upload-details"><summary>更换或补传原单图片</summary><label className="order-approval-upload">选择原单图片<Input type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>{if(!pickFile(e.target.files?.[0]))e.currentTarget.value='';}}/><small>PNG、JPG、WebP，最多 5 MiB。</small></label></details>:<label className="order-approval-upload">补传供应商原单图片<Input type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>{if(!pickFile(e.target.files?.[0]))e.currentTarget.value='';}}/><small>PNG、JPG、WebP，最多 5 MiB。</small></label>)}
      </fieldset>
      {imageUrl&&<div className="order-approval-attachment"><button type="button" className="order-approval-thumbnail" onClick={()=>setPreview(true)} aria-label="放大查看供应商付款明细"><img src={imageUrl} alt="供应商付款明细缩略图"/></button><div><strong>{imageName}</strong><Button variant="link" onClick={()=>setPreview(true)}>预览付款明细</Button></div></div>}
      {invoice?.message&&<p role="status">{invoice.message}</p>}
-     {['rejected','canceled'].includes(invoice?.status||'')&&<p className="info-box">原审批已结束。修改并保存后可重新申请，原审批历史会保留。</p>}
+     {['rejected','canceled'].includes(invoice?.status||'')&&<p className="info-box">原审批已结束。可修改后重新申请，原审批历史会保留。</p>}
      {unknown?<div className="order-approval-warning"><p>本次操作结果尚未确认，输入和原请求已保留。</p><Button disabled={busy} onClick={()=>void mutate(pending.current?.action||'refresh',true)}>重试并核对原操作</Button></div>:
      <div className="order-approval-actions">
-       {!frozen&&<p className="order-approval-action-hint">{data.blockingReasons.length?'请先完成上方金额及订单核对。':!imageUrl?'请先选择供应商付款明细图片。':dirty&&invoice?'信息已修改，请先保存，再核对提交。':!invoice?'先保存核对信息，再确认提交飞书。':'核对无误后，勾选确认并提交审批。'}</p>}
-       {['matched','failed'].includes(invoice?.status||'')&&!data.order.paid&&<label className="order-approval-confirm"><input type="checkbox" checked={agreed} disabled={busy||dirty} onChange={e=>setAgreed(e.target.checked)}/>已核对整单金额、支付日期和供应商原件</label>}
-       {!frozen&&<Button variant={!invoice||dirty?'default':'outline'} disabled={!canSave||busy} onClick={()=>void mutate('save')}>{busy?'处理中…':invoice?'保存付款核对信息':'保存整单付款申请'}</Button>}
-       {['matched','failed'].includes(invoice?.status||'')&&!data.order.paid&&<Button disabled={!canSubmit} onClick={()=>void mutate('submit')}>确认提交飞书付款审批</Button>}
+       {!frozen&&<>
+         <p className="order-approval-action-hint">{data.blockingReasons.length?'请先处理上方订单问题。':!draft.paymentDate?'请选择支付日期。':!canSave?'请选择供应商付款明细图片。':data.capability.ready?'申请金额沿用已确认的订购单。':'可先保存草稿，飞书就绪后再提交。'}</p>
+         <Button variant="outline" disabled={!canSave} onClick={()=>void mutate('save')}>保存付款草稿</Button>
+         <Button disabled={!canSubmit} onClick={()=>void mutate('submit')}>提交飞书付款审批</Button>
+       </>}
        {['unknown','submitting'].includes(invoice?.status||'')&&!data.order.paid&&<><p className="order-approval-retry-hint">原提交可能仍在处理中。重试会先查询同一笔申请，再按原提交继续办理，不会另建付款申请。</p><label className="order-approval-confirm"><input type="checkbox" checked={agreed} disabled={busy} onChange={e=>setAgreed(e.target.checked)}/>确认核对并继续办理原申请</label><Button disabled={!canRetry} onClick={()=>void mutate('submit')}>核对并重试原申请</Button></>}
        {['submitted','submitting','unknown','approved'].includes(invoice?.status||'')&&<Button variant="outline" disabled={busy} onClick={()=>void mutate('refresh')}>刷新审批状态</Button>}
        {link&&<a href={link} target="_blank" rel="noopener noreferrer" className="order-approval-external">在飞书查看审批 ↗</a>}

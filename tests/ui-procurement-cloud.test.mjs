@@ -82,7 +82,7 @@ async function beginNew(page,{beerId='fixed-normal',supplierId=supplierA,count='
  await form.getByLabel('关联酒款',{exact:true}).selectOption(beerId);
  await form.getByRole('combobox',{name:'供应商 *',exact:true}).selectOption(supplierId);
  await form.getByLabel('采购桶数 *',{exact:true}).fill(count);
- await form.getByLabel('进货价格（元／桶，选填）').fill(price);
+ await form.getByLabel('实付价（元/桶，选填）').fill(price);
  for(const [label,value]of Object.entries(dates))await form.getByLabel(label,{exact:true}).fill(value);
  return form;
 }
@@ -117,15 +117,15 @@ try{
   emptyId=(await saveEditor(owner)).result.purchaseId;const saved=await getOrder(emptyId);
   assert.deepEqual([saved.produced,saved.expires,saved.arrived,saved.purchasePrice],['','','','']);assert.equal(saved.beerId,'fixed-normal');
   assert.equal(await db.collection('kegs').countDocuments(),0);assert.deepEqual(await db.collection('beers').find().sort({_id:1}).toArray(),beforeMasters);
-  await owner.reload();await card(owner,emptyId).waitFor();assert.match(await card(owner,emptyId).innerText(),/进货价格未填写/);
+  await owner.reload();await card(owner,emptyId).waitFor();assert.match(await card(owner,emptyId).innerText(),/实付价未填写/);
  });
  await scenario('known zero differs from unknown and editable orders can clear optional values',async()=>{
   await beginNew(owner,{beerId:'fixed-chat',count:'2',price:'0',dates:{'生产日期（选填）':'2026-10-01','到期日期（选填）':'2099-01-01','订单到货日期（选填）':'2026-10-06'}});
   zeroId=(await saveEditor(owner)).result.purchaseId;assert.equal((await getOrder(zeroId)).purchasePrice,'0');assert.match(await card(owner,zeroId).innerText(),/¥0 /);
   const item=await showDetail(owner,zeroId);await item.getByRole('button',{name:'编辑采购 / 物流',exact:true}).click();const form=editor(owner);
-  for(const label of ['生产日期（选填）','到期日期（选填）','订单到货日期（选填）','进货价格（元／桶，选填）'])await form.getByLabel(label).fill('');
+  for(const label of ['生产日期（选填）','到期日期（选填）','订单到货日期（选填）','实付价（元/桶，选填）'])await form.getByLabel(label).fill('');
   await saveEditor(owner,'purchaseUpdate');const saved=await getOrder(zeroId);assert.deepEqual([saved.produced,saved.expires,saved.arrived,saved.purchasePrice],['','','','']);
-  await owner.reload();await card(owner,zeroId).waitFor();assert.match(await card(owner,zeroId).innerText(),/进货价格未填写/);
+  await owner.reload();await card(owner,zeroId).waitFor();assert.match(await card(owner,zeroId).innerText(),/实付价未填写/);
   const main=await showDetail(owner,emptyId);await main.getByRole('button',{name:'编辑采购 / 物流',exact:true}).click();await editor(owner).getByLabel('订单到货日期（选填）',{exact:true}).fill('2026-10-06');await saveEditor(owner,'purchaseUpdate');
   assert.equal((await getOrder(emptyId)).arrived,'2026-10-06');assert.equal(await db.collection('kegs').countDocuments(),0);
  });
@@ -208,7 +208,7 @@ try{
  });
  await scenario('direct intake labels all four optional fields and saves unknown values through its original confirmation flow',async()=>{
   await owner.getByRole('button',{name:'酒桶入库',exact:true}).click();const dialog=owner.getByRole('dialog');await dialog.waitFor();
-  for(const label of ['生产日期（选填）','到期日期（选填）','到货日期（选填）','进货价格（选填，元/桶）']){const field=dialog.getByLabel(label,{exact:true});assert.equal(await field.inputValue(),'');assert.equal(await field.getAttribute('required'),null);}
+  for(const label of ['生产日期（选填）','到期日期（选填）','到货日期（选填）','实付价（元/桶，选填）']){const field=dialog.getByLabel(label,{exact:true});assert.equal(await field.inputValue(),'');assert.equal(await field.getAttribute('required'),null);}
   await dialog.getByLabel('到货桶数',{exact:true}).fill('1');await dialog.getByLabel('每桶容量 L',{exact:true}).fill('20');await capture(owner,'10-direct-intake-optional-desktop.png','原酒桶入库弹窗明确四字段选填');
   await dialog.getByRole('button',{name:'下一步：核对信息',exact:true}).click();const pending=postResponse(owner,'receive');await dialog.getByRole('button',{name:'确认入库并准备标签',exact:true}).click();const response=await pending;assert.equal(response.status(),200,await response.text());const value=await response.json();
   const saved=await db.collection('kegs').findOne({_id:value.result.ids[0]});assert(saved);assert.deepEqual([saved.produced,saved.expires,saved.arrived,saved.purchasePrice],['','','','']);assert.equal(await db.collection('beers').countDocuments(),4);
@@ -220,7 +220,7 @@ try{
   await builder.getByLabel('订购单号 / 内部识别名',{exact:true}).fill('合成核对预览，不提交');
   for(const [index,beerId]of[[1,'fixed-normal'],[2,'fixed-chat']]){
    await builder.getByLabel(`明细 ${index} 酒款`,{exact:true}).selectOption(beerId);await builder.getByLabel(`明细 ${index} 供应商`,{exact:true}).selectOption(supplierA);
-   await builder.getByLabel(`明细 ${index} 容量`,{exact:true}).fill('20');await builder.getByLabel(`明细 ${index} 桶数`,{exact:true}).fill('1');assert.equal(await builder.getByLabel(`明细 ${index} 进货价`,{exact:true}).inputValue(),'');
+   await builder.getByLabel(`明细 ${index} 容量`,{exact:true}).fill('20');await builder.getByLabel(`明细 ${index} 桶数`,{exact:true}).fill('1');assert.equal(await builder.getByLabel(`明细 ${index} 实付金额`,{exact:true}).inputValue(),'');
   }
   const before=await snapshot();await builder.getByRole('button',{name:'逐款核对后继续',exact:false}).click();await builder.getByRole('heading',{name:'核对整张订购单',exact:true}).waitFor();assert.deepEqual(await snapshot(),before);
   await capture(owner,'16-existing-multi-beer-preview-desktop.png','原多酒款登记入口集中到订购单，预览不创建订单或库存');await builder.getByRole('button',{name:'取消',exact:true}).click();

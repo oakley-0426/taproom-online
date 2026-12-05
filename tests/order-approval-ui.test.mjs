@@ -36,9 +36,9 @@ const server=createServer(async(req,res)=>{
   requests.push({key,raw,action:body.action});
   const prior=receipts.get(key);if(prior){assert.equal(prior.raw,raw,'idempotent retry keeps identical body');return reply(res,prior.result);}
   if(body.action==='save'){
-   saves++;fixture.invoice={id:'synthetic-invoice',version:1,status:'matched',message:'',attachmentUrl:'/api/synthetic-original.png',name:'合成供应商原单.png',mimeType:'image/png',orderPayment:{orderId:body.orderId,paymentDate:body.paymentDate,settlementTerms:body.settlementTerms,applicantId:'synthetic-owner'}};
+   assert.equal(body.version,fixture.invoice?.version||0);assert.equal(body.attachmentKey,fixture.invoice?'saved':'original-1');saves++;fixture.invoice={id:'synthetic-invoice',version:body.version+1,status:'matched',message:'',attachmentUrl:'/api/synthetic-original.png',name:'合成供应商原单.png',mimeType:'image/png',orderPayment:{orderId:body.orderId,paymentDate:body.paymentDate,settlementTerms:body.settlementTerms,applicantId:'synthetic-owner'}};
   }else if(body.action==='submit'){
-   assert(fixture.capability.ready);assert.equal(body.id,fixture.invoice.id);if(!upstreamInstance){submits++;upstreamInstance=true;}fixture.invoice.status='submitted';fixture.invoice.version++;
+   assert(fixture.capability.ready);assert.equal(body.id,fixture.invoice.id);assert.equal(body.version,fixture.invoice.version);if(!upstreamInstance){submits++;upstreamInstance=true;}fixture.invoice.status='submitted';fixture.invoice.version++;
    fixture.invoice.approvalUrl='https://applink.feishu.cn/client/mini_program/open?path=mobile-synthetic';fixture.invoice.approvalDesktopUrl='https://applink.feishu.cn/client/mini_program/open?path=desktop-synthetic';
   }else if(body.action==='refresh'){assert(fixture.invoice);fixture.invoice.status='approved';fixture.invoice.version++;}
   else assert.fail('unexpected action');
@@ -68,10 +68,10 @@ try{
  await scenario('未核对金额不显示为零，缺项可定位且禁止办理',async()=>{
   fixture.order.totalCents=0;fixture.order.lines.forEach(l=>l.amountCents=null);
   fixture.blockingReasons=['请先核对整单每款酒的单价、数量及应付金额','整单付款金额无效或超过支持范围'];
-  await page.goto(base);await page.getByRole('button',{name:'保存整单付款申请',exact:true}).waitFor();
+  await page.goto(base);await page.getByRole('button',{name:'保存付款草稿',exact:true}).waitFor();
   assert.match(await page.locator('.order-approval-total').textContent(),/待核对/);
   assert(!/¥0\.00/.test(await page.locator('.order-approval-total').textContent()));
-  assert(await page.getByRole('button',{name:'保存整单付款申请',exact:true}).isDisabled());
+  assert(await page.getByRole('button',{name:'保存付款草稿',exact:true}).isDisabled());
   assert.equal(requests.length,0);
   const originalLinks=page.getByRole('link',{name:/^核对原单：/});assert.equal(await originalLinks.count(),2);
   for(let i=0;i<2;i++){
@@ -88,8 +88,8 @@ try{
   await page.setViewportSize({width:1440,height:1000});
   fixture.order.totalCents=168000;fixture.order.lines[0].amountCents=128000;fixture.order.lines[1].amountCents=40000;fixture.blockingReasons=[];
  });
- await scenario('整单只读金额及权限缺项，可先保存核对',async()=>{
-  await page.goto(base);await page.getByRole('button',{name:'保存整单付款申请',exact:true}).waitFor();
+ await scenario('整单金额只读，飞书未就绪可先存草稿',async()=>{
+  await page.goto(base);await page.getByRole('button',{name:'保存付款草稿',exact:true}).waitFor();
   assert.equal(await page.locator('.order-approval-lines li').count(),2);assert.equal(await page.locator('.order-approval-total').textContent(),'¥1,680.00');
   await page.getByText('合成场景：飞书发起权限和账号关联待配置').waitFor();
   const help=page.locator('summary').filter({hasText:'查看处理方式'});
@@ -97,8 +97,8 @@ try{
   assert(await page.getByRole('button',{name:'重新核对配置',exact:true}).isVisible(),'configuration help opens by keyboard');
   await help.focus();await page.keyboard.press('Enter');
   assert(!(await page.getByRole('button',{name:'重新核对配置',exact:true}).isVisible()),'configuration detail is collapsible');
-  assert.equal(await page.getByRole('button',{name:'确认提交飞书付款审批',exact:true}).count(),0);
-  assert(await page.getByRole('button',{name:'保存整单付款申请',exact:true}).isEnabled());assert.equal(requests.length,0);
+  assert(await page.getByRole('button',{name:'提交飞书付款审批',exact:true}).isDisabled());
+  assert(await page.getByRole('button',{name:'保存付款草稿',exact:true}).isEnabled());assert.equal(requests.length,0);
  });
  await scenario('附件预览、缩放及PDF限制明确',async()=>{
   await page.getByRole('button',{name:'预览付款明细',exact:true}).click();
@@ -113,21 +113,23 @@ try{
   const acceptReload=dialog=>dialog.accept();page.on('dialog',acceptReload);try{await page.reload();}finally{page.off('dialog',acceptReload);}await page.getByLabel('支付日期',{exact:true}).waitFor();assert.equal(await page.getByLabel('支付日期',{exact:true}).inputValue(),'2026-11-20','session draft restores after reload');
   let prompted=false;page.once('dialog',async d=>{prompted=true;await d.dismiss();});
   assert.equal(await page.evaluate(()=>window.dispatchEvent(new Event('taproom:navigate',{cancelable:true}))),false);assert(prompted);
-  await page.getByRole('button',{name:'保存整单付款申请',exact:true}).click();
+  await page.getByRole('button',{name:'保存付款草稿',exact:true}).click();
   await page.getByRole('button',{name:'重试并核对原操作',exact:true}).click();
-  await page.getByRole('button',{name:'确认提交飞书付款审批',exact:true}).waitFor();
+  await page.getByRole('button',{name:'提交飞书付款审批',exact:true}).waitFor();
   assert.equal(saves,1);const reqs=requests.filter(r=>r.action==='save');assert.equal(reqs.length,2);assert.equal(reqs[0].key,reqs[1].key);
-  assert(await page.getByRole('button',{name:'确认提交飞书付款审批',exact:true}).isDisabled());
+  assert(await page.getByRole('button',{name:'提交飞书付款审批',exact:true}).isDisabled());
  });
- await scenario('刷新恢复已保存核对，需要显式确认；丢失提单回执不重复创建',async()=>{
+ await scenario('已绑定后直接提交旧草稿，自动保存新快照，丢失提单回执不重复创建',async()=>{
   fixture.capability={ready:true,message:'合成场景：已配置',applicantName:'合成经办人'};
-  await page.reload();await page.getByRole('button',{name:'确认提交飞书付款审批',exact:true}).waitFor();
+  await page.reload();await page.getByRole('button',{name:'提交飞书付款审批',exact:true}).waitFor();
   assert.equal(await page.getByLabel('支付日期',{exact:true}).inputValue(),'2026-11-20');await page.getByText('合成经办人',{exact:true}).waitFor();
-  assert(await page.getByRole('button',{name:'确认提交飞书付款审批',exact:true}).isDisabled());
-  await page.getByRole('checkbox',{name:'已核对整单金额、支付日期和供应商原件'}).check();
-  await page.getByRole('button',{name:'确认提交飞书付款审批',exact:true}).click();await page.getByRole('button',{name:'重试并核对原操作',exact:true}).click();
+  assert(await page.getByRole('button',{name:'提交飞书付款审批',exact:true}).isEnabled());
+  assert.equal(await page.getByRole('checkbox').count(),0);
+  assert.equal(await page.getByText('核对酒款金额',{exact:true}).count(),0);
+  await page.getByRole('button',{name:'提交飞书付款审批',exact:true}).click();await page.getByRole('button',{name:'重试并核对原操作',exact:true}).click();
   await page.getByRole('button',{name:'刷新审批状态',exact:true}).waitFor();assert.equal(submits,1);
-  assert.equal(await page.getByRole('button',{name:'确认提交飞书付款审批',exact:true}).count(),0);
+  assert.deepEqual(requests.slice(-3).map(r=>r.action),['save','submit','submit']);assert.equal(saves,2);
+  assert.equal(await page.getByRole('button',{name:'提交飞书付款审批',exact:true}).count(),0);
   assert.equal(await page.getByRole('link',{name:'在飞书查看审批 ↗'}).count(),1);
   const reqs=requests.filter(r=>r.action==='submit');assert.equal(reqs.length,2);assert.equal(reqs[0].key,reqs[1].key);
  });
@@ -145,6 +147,19 @@ try{
   await page.getByLabel('付款说明',{exact:true}).fill('合成尚未提交的银行水单核对');let prompted=false;page.once('dialog',async dialog=>{prompted=true;await dialog.dismiss();});await page.getByRole('button',{name:'收起付款审批',exact:true}).click();assert(prompted,'closing parent checks nested actual-payment draft');assert(await paid.isVisible());await page.getByLabel('付款说明',{exact:true}).fill('');await screenshot('desktop.png');
   await page.setViewportSize({width:390,height:844});await page.waitForFunction(()=>document.querySelector('.order-approval-external')?.href.includes('mobile-synthetic'));await screenshot('mobile.png');
   await page.getByRole('button',{name:'预览付款明细',exact:true}).click();await screenshot('mobile-preview.png');await page.keyboard.press('Escape');
+ });
+ await scenario('新单无需先存草稿或勾选，保存回执重试沿用同一次提交意图',async()=>{
+  fixture.invoice=null;upstreamInstance=false;dropSave=true;fixture.order.lines[0].priceSource='booking';
+  const start=requests.length;
+  await page.reload();
+  const submit=page.getByRole('button',{name:'提交飞书付款审批',exact:true});await submit.waitFor();
+  assert.equal(await page.getByRole('checkbox').count(),0);assert.equal(requests.length,start);await page.getByText('按原订购单价格计算',{exact:true}).waitFor();
+  await page.locator('.order-approval-form-grid select').selectOption('monthly');
+  await submit.evaluate(button=>{button.click();button.click();});
+  await page.getByRole('button',{name:'重试并核对原操作',exact:true}).click();
+  await page.getByRole('button',{name:'刷新审批状态',exact:true}).waitFor();
+  assert.equal(submits,2);assert.deepEqual(requests.slice(start).map(r=>r.action),['save','save','submit']);
+  assert.equal(requests[start].key,requests[start+1].key);assert.equal(fixture.invoice.orderPayment.settlementTerms,'monthly');
  });
  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
 }catch(e){errors.push('test: '+e.message);throw e;}finally{

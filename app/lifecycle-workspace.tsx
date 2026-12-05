@@ -1,4 +1,5 @@
 'use client';
+import {paidUnitPrice} from '@/lib/paid-unit-price';
 import {useState} from 'react';
 import type {Store} from '@/lib/domain';
 import {statusNames} from '@/lib/domain';
@@ -27,7 +28,7 @@ export default function LifecycleWorkspace({state,revision,userId,permissions,on
    const posterReady=beerCurrent&&!!plan.poster;
    const progress=purchaseReceiptProgress(purchase),kegs=state.kegs.filter(keg=>purchase.receiptIds.includes(keg.id));
    return <article className="lifecycle-order" key={purchase.id} data-lifecycle-purchase={purchase.id}>
-    <div className="lifecycle-order-title"><div><h3>{beer?.name||'酒款资料受权限限制'}</h3><small>{purchase.id} · {purchase.liters}L · 进货价 {purchase.purchasePrice?'¥'+purchase.purchasePrice:'待补'}</small></div><span className="pill neutral">已收 {progress.received}/{progress.ordered} 桶</span></div>
+    <div className="lifecycle-order-title"><div><h3>{beer?.name||'酒款资料受权限限制'}</h3><small>{purchase.id} · {purchase.liters}L · 实付价 {paidUnitPrice(purchase)?'¥'+paidUnitPrice(purchase):'待补'}</small></div><span className="pill neutral">已收 {progress.received}/{progress.ordered} 桶</span></div>
     <ol className="lifecycle-milestones"><li data-complete={beerCurrent}>同ID酒款资料</li><li data-complete={current}>价格与杯型{current&&<small>{plan.cup.pricingCupId} · ¥{plan.pricing.storePrice}</small>}</li><li data-complete={posterReady}>海报备存{posterReady&&<small>已保存版本</small>}</li><li data-complete={progress.remaining===0}>实物到货</li></ol>
     <div className="lifecycle-actions">{permissions.includes('beer.view')&&<Button variant={posterReady?'outline':'default'} disabled={loading||!data} onClick={()=>onPrepare(purchase.id,purchase.beerId)}>{!beerCurrent?'核对酒款资料':!current?'继续价格与杯型':'查看准备方案'}</Button>}{current&&plan&&<a href={preparationHref(purchase.id,purchase.beerId,plan.id)}>海报与备存版本</a>}{permissions.includes('purchase.receive')&&progress.remaining>0&&<a href={'/orders?receivePurchaseId='+encodeURIComponent(purchase.id)}>登记实际到货</a>}{permissions.includes('inventory.view')&&kegs.map(keg=><a key={keg.id} href={'/?keg='+encodeURIComponent(keg.id)}>{keg.id} · {statusNames[keg.status]}</a>)}</div>
     {!current&&plan&&<p className="muted">采购资料有更新，请重新核对准备方案。既有海报版本保留。</p>}

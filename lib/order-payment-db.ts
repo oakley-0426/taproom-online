@@ -1,6 +1,7 @@
 import {createHash,randomUUID} from 'node:crypto';
 import type {Db,ClientSession} from 'mongodb';
 import sharp from 'sharp';
+import {listFeishuPaymentReceipts} from './feishu-payment-receipts';
 import {withProviderBudget} from './provider-budget';
 import {getDb} from '../scripts/mongo.mjs';
 import {sameOrigin} from './auth';
@@ -20,7 +21,7 @@ const hash=(value:string|Buffer)=>createHash('sha256').update(value).digest('hex
 const reply=(data:unknown)=>Response.json(data,{headers:{'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
 const validOrder=(id:unknown):id is string=>typeof id==='string'&&id.length>0&&id.length<=200&&!/[\u0000-\u001f\u007f]/.test(id);
 type Dependencies={provider?:typeof bookingApprovalProvider;applicant?:typeof resolveFeishuApplicant};
-type Attachment={key:string;name:string;mimeType:string;sha256:string;kind:'import'|'supplier'|'feishu';id:string;versionId?:string;fileId?:string};
+type Attachment={key:string;name:string;mimeType:string;sha256:string;kind:'original'|'import'|'supplier'|'feishu';id:string;versionId?:string;fileId?:string};
 async function context(db:Db,orderId:string,session?:ClientSession){
  if(!validOrder(orderId))invoiceFail('订购单编号无效');
  let purchases=await db.collection<Purchase>('purchases').find({'orderRef.id':orderId},{session}).toArray();
@@ -47,6 +48,8 @@ async function context(db:Db,orderId:string,session?:ClientSession){
  const meta=await db.collection('store_meta').findOne({_id:'main' as any},{session,projection:{revision:1}});
  const invoice=await db.collection<BookingInvoice>(collection).findOne({_id:orderPaymentId(orderId)},{session});
  const ids=purchases.map(p=>p.id);
+ if(snapshot.lines.some(line=>line.priceSource==='booking')&&(await listFeishuPaymentReceipts(db,ids,session)).length)
+   snapshot.blockers.push('原订购单已关联飞书付款水单，请先查看原付款记录。');
  const other=await db.collection<BookingInvoice>(collection).findOne({_id:{$ne:orderPaymentId(orderId)},$and:[{status:{$ne:'draft'}},{$or:[{status:{$nin:['rejected','canceled']}},{'payments.0':{$exists:true}}]}],'rows.allocations.purchaseId':{$in:ids}},{session,projection:{_id:1}});
  if(other)snapshot.blockers.push('本单明细已有其他付款申请占用，请先核对原付款单');
  const settlements=await db.collection('supplier_settlements').find({'lines.purchaseId':{$in:ids}},{session,projection:{approvals:1,payments:1}}).toArray();
@@ -61,6 +64,8 @@ async function context(db:Db,orderId:string,session?:ClientSession){
 type Context=Awaited<ReturnType<typeof context>>;
 async function attachmentCandidates(db:Db,ctx:Context,session?:ClientSession){
  const result:Attachment[]=[];
+ const originals=await db.collection('purchase_order_originals').find({orderId:ctx.orderId},{session,projection:{source:1,name:1,mimeType:1,sha256:1}}).limit(20).toArray();
+ for(const f of originals)result.push({key:'original:'+f.source,kind:'original',id:f.source,name:f.name,mimeType:f.mimeType,sha256:f.sha256});
  const imports=await db.collection('purchase_import_sources').find({'registered.purchaseIds':{$in:ctx.ids}},{session,projection:{name:1,mimeType:1,sha256:1}}).limit(10).toArray();
  for(const f of imports)result.push({key:'import:'+f._id,kind:'import',id:String(f._id),name:f.name,mimeType:f.mimeType,sha256:f.sha256});
  if(ctx.sourceIds.length){
@@ -82,6 +87,7 @@ async function readAttachment(db:Db,ctx:Context,key:string,session?:ClientSessio
  const source=(await attachmentCandidates(db,ctx,session)).find(a=>a.key===key);
  if(!source)invoiceFail('原单不属于当前订购单或关联已变化，请重新选择',409);
  let data:string|undefined;
+ if(source.kind==='original')data=(await db.collection('purchase_order_originals').findOne({orderId:ctx.orderId,source:source.id},{session}))?.dataBase64;
  if(source.kind==='import')data=(await db.collection('purchase_import_sources').findOne({_id:source.id as any},{session,projection:{imageBase64:1}}))?.imageBase64;
  if(source.kind==='supplier')data=(await db.collection('supplier_intake_files').findOne({_id:source.id as any,supplierId:ctx.supplierId,kind:'purchase-order'},{session,projection:{dataBase64:1}}))?.dataBase64;
  if(source.kind==='feishu')data=(await db.collection('feishu_approval_versions').findOne({_id:source.versionId as any,sourceId:source.id},{session}))?.files?.find((f:any)=>f.id===source.fileId&&f.status==='saved')?.dataBase64;

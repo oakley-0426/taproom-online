@@ -1,3 +1,4 @@
+import {saveResearchClassifications} from '@/lib/catalog-classification-db';
 import {observeRequestHandler} from '@/lib/operations-observation-server';
 import {reserveProviderWork,ProviderBudgetError} from '@/lib/provider-budget';
 import {rememberedResearchMatches,researchMatchScope} from '@/lib/catalog-match-db';
@@ -78,7 +79,11 @@ async function executeSearch(request:Request,onProgress?:SearchProgressHandler){
    request.signal.throwIfAborted();if(!await actor(request))return reply({message:'登录已失效，请重新登录'},401);await requireCurrentScope();
    // Preview searches do not create catalog rows, shared beers or change the global revision.
    // Keep server-owned evidence so a later save cannot submit fabricated review metadata.
-   await authorizedTransaction(user,needed,'catalog.search-preview',draftId,{name:query.name},async(transactionDb,session)=>transactionDb.collection('catalog_search_drafts').updateOne({_id:draftId as any},{$setOnInsert:{name:query.name,hash,signature,permissionScope,outcome,matchScope:finalMatchScope,matchQuery,matchBeerId,createdBy:user.id,createdAt:new Date()}},{upsert:true,session}));
+   const register=can(user,'catalog.edit');
+   await authorizedTransaction(user,register?[...needed,'catalog.edit']:needed,'catalog.search-preview',draftId,{name:query.name},async(transactionDb,session)=>{
+    if(register)outcome.classifications=await saveResearchClassifications(transactionDb,session,user.id,outcome);
+    await transactionDb.collection('catalog_search_drafts').updateOne({_id:draftId as any},{$setOnInsert:{name:query.name,hash,signature,permissionScope,outcome,matchScope:finalMatchScope,matchQuery,matchBeerId,createdBy:user.id,createdAt:new Date()}},{upsert:true,session});
+   });
    await requireCurrentScope();return reply({ok:true,draftKey:key,outcome});
   }
   const images:any[]=[];
@@ -94,6 +99,7 @@ async function executeSearch(request:Request,onProgress?:SearchProgressHandler){
    fresh.state.processed.push({key:token,hash,result});
    const saved=await saveStore(fresh.state,fresh.revision,async(transactionDb,session)=>{
     await authorizeCommit(transactionDb,session,user,needed);await audit(transactionDb,session,user,'catalog.search',id,{name:query.name});
+    outcome.classifications=await saveResearchClassifications(transactionDb,session,user.id,outcome);
     if(images.length)await transactionDb.collection('beer_images').insertMany(images,{session});
     await transactionDb.collection('catalog_research').insertOne({_id:id as any,id,version:1,values:outcome.values,sources:outcome.sources,status:outcome.status,candidates:outcome.candidates,quantity:query.quantity??null,beerId:null,supplierId:'',cupId:'',researchMode:outcome.mode,evidence:outcome.evidence??[],mediaCandidates:outcome.mediaCandidates??[],...(outcome.review?{review:outcome.review}:{}),...(outcome.searchPro?{searchPro:outcome.searchPro}:{}),researchedAt:new Date(),createdAt:new Date(),createdBy:user.id,order:Date.now()},{session});
    });

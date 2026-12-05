@@ -1,3 +1,4 @@
+import {paidUnitPrice} from './paid-unit-price';
 import {command,current,dayOf,firstAvailableTap,isAvailableReserve,mountArrangement,match,slots,statusNames,type Beer,type Keg,type Store} from './domain';
 import {can,requiredCommandPermissions,type Permission} from './permissions';
 import {optionalCalendarDate,optionalPurchasePrice,purchaseReceiptProgress} from './procurement';
@@ -139,11 +140,12 @@ export function resolveAssistantBusiness(intent:AssistantIntent,context:Assistan
     else if(!purchase&&beer&&!actualMeasureEvidence(context.turns,liters,'liters',beer,state.beers,operations.filter(item=>item.action==='receive').length))localQuestions.push('请明确该酒款每桶多少升，不能使用其他酒款规格或推测容量。');
     if(purchase&&operation.liters!==undefined&&operation.liters!==purchase.liters)localQuestions.push(`本次容量${operation.liters}L与订单${purchase.liters}L不一致，请核对。`);
     if(progress&&count!==undefined&&(progress.remaining<=0||count>progress.remaining))localQuestions.push(`本次实收不能超过订单未收${progress.remaining}桶；已收齐的订购单不会重复入库。`);
-    for(const [key,label] of [['produced','生产日期'],['expires','到期日期'],['arrived','到货日期'],['batch','批次'],['purchasePrice','进货价']] as const){
-     const value=operation[key]??purchase?.[key];if(value===undefined||!beer)continue;
+    const orderPrice=purchase?paidUnitPrice(purchase):undefined;
+    for(const [key,label] of [['produced','生产日期'],['expires','到期日期'],['arrived','到货日期'],['batch','批次'],['purchasePrice','实付价']] as const){
+     const value=operation[key]??(key==='purchasePrice'?orderPrice:purchase?.[key]);if(value===undefined||!beer)continue;
      if(purchase&&key==='purchasePrice'){
-      if(value!==purchase.purchasePrice&&!(value!==''&&purchase.purchasePrice!==''&&Number(value)===Number(purchase.purchasePrice)))localQuestions.push('采购收货沿用订单进货价，本次操作不能覆盖采购成本，请在原采购页面核对。');
-      else if(!receiptOptionalEvidence(context.turns,key,value,beer,state.beers,operations.filter(item=>item.action==='receive').length,today,purchase.id,purchase.purchasePrice))localQuestions.push('本次进货价描述与订单成本不一致，请先在原采购页面核对；收货不会静默覆盖或忽略成本更正。');
+      if(value!==orderPrice&&!(value!==''&&orderPrice!==''&&Number(value)===Number(orderPrice)))localQuestions.push('采购收货沿用订单实付价，本次操作不能覆盖采购成本，请在原采购页面核对。');
+      else if(!receiptOptionalEvidence(context.turns,key,value,beer,state.beers,operations.filter(item=>item.action==='receive').length,today,purchase.id,orderPrice))localQuestions.push('本次实付价描述与订单成本不一致，请先在原采购页面核对；收货不会静默覆盖或忽略成本更正。');
      }else if(!receiptOptionalEvidence(context.turns,key,value,beer,state.beers,operations.filter(item=>item.action==='receive').length,today,purchase?.id,purchase?.[key]))localQuestions.push(`请明确${label}：${value||'留空'}；用户描述和关联订购单中没有这项依据，尚不会写入。`);
     }
     if(localQuestions.length)throw new NeedInformation(localQuestions.join(' '));
@@ -152,7 +154,7 @@ export function resolveAssistantBusiness(intent:AssistantIntent,context:Assistan
     if(purchase)add('purchaseReceive',{purchaseId:purchase.id,expectedUpdatedAt:purchase.updatedAt,count,...metadata});
     else add('receive',{beerId:beer!.id,count,liters,purchasePrice:optionalPurchasePrice(operation.purchasePrice),...metadata});
     const received=state.kegs.filter(item=>!oldIds.has(item.id)),ids=received.map(item=>item.id),batch=received[0],review:AssistantReceiptReview={source:from,beerName:beer!.name,actualCount:count,liters,missingFields:[],...(purchase?{purchaseId:purchase.id,...(can({permissions},'supplier.view')?{supplierName:purchase.supplierName}:{}),orderedCount:progress!.ordered,receivedCount:progress!.received,remainingCount:progress!.remaining,afterReceivedCount:progress!.received+count!,afterRemainingCount:progress!.remaining-count!}:{})};
-    actions.push({id,index:index+1,tool:operation.action,summary:`${beer!.name}：实收${count}桶 × ${liters}L${purchase?'，关联订购单 '+purchase.id:'，直接入库'}`,impact:[`新增桶号：${ids.join('、')}。`,`生产日期：${batch.produced||'未填写'}；到期日期：${batch.expires||'未知，待核查'}；到货日期：${batch.arrived||'未填写'}。`,`批次：${batch.batch||'未填写'}；进货价：${batch.purchasePrice===''||batch.purchasePrice===undefined?'未填写':batch.purchasePrice+'元/桶'}。`,...(progress?[`订单已收 ${progress.received} → ${progress.received+count!} 桶；未收 ${progress.remaining} → ${progress.remaining-count!} 桶。`]:[]),'付款状态保留；不新建酒款主档。'],target:{beerId:beer!.id,beerName:beer!.name,count,liters,ids,...(purchase?{purchaseId:purchase.id}:{}),before:{inventoryCount:before.kegs.filter(item=>item.beerId===beer!.id&&['ready','partial','active','hold'].includes(item.status)).length},after:{inventoryCount:state.kegs.filter(item=>item.beerId===beer!.id&&['ready','partial','active','hold'].includes(item.status)).length}},commandIndexes:[startCommands],receiptReview:review});
+    actions.push({id,index:index+1,tool:operation.action,summary:`${beer!.name}：实收${count}桶 × ${liters}L${purchase?'，关联订购单 '+purchase.id:'，直接入库'}`,impact:[`新增桶号：${ids.join('、')}。`,`生产日期：${batch.produced||'未填写'}；到期日期：${batch.expires||'未知，待核查'}；到货日期：${batch.arrived||'未填写'}。`,`批次：${batch.batch||'未填写'}；实付价：${batch.purchasePrice===''||batch.purchasePrice===undefined?'未填写':batch.purchasePrice+'元/桶'}。`,...(progress?[`订单已收 ${progress.received} → ${progress.received+count!} 桶；未收 ${progress.remaining} → ${progress.remaining-count!} 桶。`]:[]),'付款状态保留；不新建酒款主档。'],target:{beerId:beer!.id,beerName:beer!.name,count,liters,ids,...(purchase?{purchaseId:purchase.id}:{}),before:{inventoryCount:before.kegs.filter(item=>item.beerId===beer!.id&&['ready','partial','active','hold'].includes(item.status)).length},after:{inventoryCount:state.kegs.filter(item=>item.beerId===beer!.id&&['ready','partial','active','hold'].includes(item.status)).length}},commandIndexes:[startCommands],receiptReview:review});
     if(purchase)seenPurchases.add(purchase.id);continue;
    }
    const tap=operation.tap??(operation.action==='mount'?firstAvailableTap(state,explicitTaps):undefined);

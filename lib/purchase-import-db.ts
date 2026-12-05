@@ -213,9 +213,9 @@ export function validatePurchaseImportConfirmation(input:any){
   const keys=['sourceRowId','beerId','supplierId','supplierVersion','liters','count','purchasePrice','logistics','settlementTerms','settlementOverrideConfirmed','identityConfirmed','packagingConfirmed','priceBasisConfirmed','newBeer','newSupplier'];
   if(!row||typeof row!=='object'||Array.isArray(row)||Object.keys(row).some(key=>!keys.includes(key)))throw new PurchaseImportError('明细格式错误；图片登记不接受付款、入库或外部来源字段');
   const sourceRowId=textId(row.sourceRowId,'明细行编号',80);if(seen.has(sourceRowId))throw new PurchaseImportError('同一明细行不能重复登记');seen.add(sourceRowId);
-  if(row.identityConfirmed!==true||row.packagingConfirmed!==true||row.priceBasisConfirmed!==true)throw new PurchaseImportError('请逐行确认酒款身份、桶装规格及每桶进货价');
+  if(row.identityConfirmed!==true||row.packagingConfirmed!==true||row.priceBasisConfirmed!==true)throw new PurchaseImportError('请逐行确认酒款身份、桶装规格及每桶实付价');
   if(typeof row.liters!=='number'||!Number.isFinite(row.liters)||row.liters<=0||row.liters>1000||typeof row.count!=='number'||!Number.isInteger(row.count)||row.count<1||row.count>100)throw new PurchaseImportError('容量须为正数，桶数须为1至100整数');
-  if(typeof row.purchasePrice!=='string'||row.purchasePrice.trim()!==''&&!/^\d{1,8}(?:\.\d{1,2})?$/.test(row.purchasePrice.trim()))throw new PurchaseImportError('请核对每桶进货价，最多两位小数，也可留空');
+  if(typeof row.purchasePrice!=='string'||row.purchasePrice.trim()!==''&&!/^\d{1,8}(?:\.\d{1,2})?$/.test(row.purchasePrice.trim()))throw new PurchaseImportError('请核对每桶实付价，最多两位小数，也可留空');
   if(!Number.isSafeInteger(row.supplierVersion)||row.supplierVersion<0)throw new PurchaseImportError('供应商版本无效，请刷新供应商资料');
   if(!['reserved','transit'].includes(row.logistics)||!['','cash','monthly'].includes(row.settlementTerms)||typeof row.settlementOverrideConfirmed!=='boolean')throw new PurchaseImportError('请核对采购物流及结算方式');
   const newBeer=Object.hasOwn(row,'newBeer')?masterDraft(row.newBeer,{name:240,brewery:120}) as {name:string;brewery:string}:undefined;

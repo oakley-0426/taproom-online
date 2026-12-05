@@ -21,6 +21,7 @@ import {catalogValues,catalogBeer,catalogCupId,operationalFields,reconcileCatalo
 import {readBeerMatchDecisions} from '@/lib/catalog-match-db';
 import {catalogLifecycleSources} from '@/lib/catalog-lifecycle';
 import type {LifecyclePlan} from '@/lib/lifecycle-types';
+import {saveClassification} from '@/lib/catalog-classification-db';
 import {classificationOption,selectedClassificationLabel,type ClassificationOption} from '@/lib/catalog-classifications';
 import {withImageInfo} from '@/lib/catalog-adoption-db';
 import {textConfirmationChoice} from '@/lib/catalog-confirmation';
@@ -68,10 +69,7 @@ async function observedPOST(request:Request){
   const db=await getDb();
   if(['classification','option','supplier','cup'].includes(p.action))return await authorizedTransaction(user,p.action==='supplier'?['catalog.edit','supplier.edit']:['catalog.edit'],'catalog.option',p.action,{name:p.name},async(transactionDb,session)=>{
   if(p.action==='classification'){
-   const option=classificationOption(p),id=createHash('sha256').update('classification:'+option.kind+':'+option.name.normalize('NFC').toLowerCase()).digest('hex');
-   await transactionDb.collection('catalog_options').updateOne({_id:id as any},{$setOnInsert:{...option,createdAt:new Date(),createdBy:user.id}},{upsert:true,session});
-   const saved=await transactionDb.collection('catalog_options').findOne({_id:id as any},{session});if(saved?.base!==option.base)throw Error('同名选项分类冲突，已属于其他基础分类，请使用已有选项');
-   return reply({ok:true,...classificationOption(saved)});
+   return reply({ok:true,...await saveClassification(transactionDb,session,user.id,p)});
   }
   if(p.action==='option'){
    if(!catalogLabelFields.includes(p.field))throw Error('该字段不支持新增资料标签');

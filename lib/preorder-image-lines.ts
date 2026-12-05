@@ -26,3 +26,10 @@ export function expandRecognizedLines<T extends ImageLine>(
   });
   return [...retained.slice(0,index),...expanded,...retained.slice(index+1)];
 }
+
+/** Normalize a single recognition result or a restored draft before merging it into a line.
+ * No price means keep the current value. A fresh single price supersedes both old values. */
+export function preorderPrices({purchasePrice,labelPrice}:{purchasePrice?:string;labelPrice?:string}){
+  const amount=purchasePrice||labelPrice;
+  return amount?{purchasePrice:amount,labelPrice:labelPrice||amount}:{};
+}

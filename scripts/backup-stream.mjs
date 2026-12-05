@@ -26,7 +26,7 @@ function relationState(helpers){
  const files=Object.fromEntries(buckets.map(name=>[name,new Map()]));
  const chunks=Object.fromEntries(buckets.map(name=>[name+'.chunks',new Map()]));
  const libraryIds=new Set();
- return {collections,ids,files,chunks,libraryIds,inspectFeishuVersion:helpers.inspectFeishuVersion,inspectSupplierIntakeFile:helpers.inspectSupplierIntakeFile,validateObservationDocument:helpers.validateObservationDocument};
+ return {collections,ids,files,chunks,libraryIds,inspectOrderOriginal:helpers.inspectOrderOriginal,inspectFeishuVersion:helpers.inspectFeishuVersion,inspectSupplierIntakeFile:helpers.inspectSupplierIntakeFile,validateObservationDocument:helpers.validateObservationDocument};
 }
 function inspectDocument(state,name,doc){
  requireValue(doc&&typeof doc==='object'&&!Array.isArray(doc)&&(typeof doc._id==='string'&&doc._id.length>0||doc._id instanceof BSON.ObjectId&&buckets.some(bucket=>name.startsWith(bucket+'.'))),'备份文档 ID 无效：'+name);
@@ -65,6 +65,7 @@ function inspectDocument(state,name,doc){
   requireValue(typeof doc.dataBase64==='string' && createHash('sha256').update(Buffer.from(doc.dataBase64,'base64')).digest('hex')===doc._id,'付款原件完整性校验失败');
   state.collections[name].push({_id:doc._id});return;
  }
+ if(name==='purchase_order_originals'){state.collections[name].push(state.inspectOrderOriginal(doc));return;}
  if(name==='purchase_import_sources'){
   const {imageBase64,...metadata}=doc;
   requireValue(typeof imageBase64==='string'&&imageBase64.length<=6990508,'备份订购图片原件格式无效');

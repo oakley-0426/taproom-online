@@ -134,7 +134,7 @@ async function runExperienceTests() {
       assert(captionGeometry.width>=80&&captionGeometry.height<=30&&captionGeometry.writingMode==='horizontal-tb', 'brand caption stays on a horizontal line '+JSON.stringify(captionGeometry));
       geometryChecks.push({page:label,viewportWidth:page.viewportSize().width,caption:captionGeometry});
     }
-    const pricingCost=page.getByLabel('进货价格（元）',{exact:true});
+    const pricingCost=page.getByLabel('实付价（元）',{exact:true});
     if(await pricingCost.count()){
       const paddingLeft=await pricingCost.evaluate(element=>Number.parseFloat(getComputedStyle(element).paddingLeft));
       assert(paddingLeft>=36,'cost input reserves at least 36px for its currency symbol; got '+paddingLeft);
@@ -165,7 +165,7 @@ async function runExperienceTests() {
     const trigger=page.getByTestId('feedback-widget-trigger'); await trigger.click(); await page.getByTestId('feedback-widget-dialog').waitFor(); assert.equal(await trigger.getAttribute('aria-expanded'),'true');
     await page.getByRole('button',{name:'关闭反馈面板',exact:true}).click(); await page.getByTestId('feedback-widget-dialog').waitFor({state:'hidden'}); await until(async()=>await trigger.getAttribute('aria-expanded')==='false','feedback panel closes without losing the launcher');
   }
-  const cost = page => page.getByLabel('进货价格（元）', {exact: true});
+  const cost = page => page.getByLabel('实付价（元）', {exact: true});
   const calculate = page => page.getByRole('button', {name: '计算预览', exact: true}).click();
   const cups = page => page.getByRole('group', {name: '选择门店杯型', exact: true});
   const cup = (page, id) => page.getByRole('radio', {name: new RegExp('^选择 ' + id + ' ')});
