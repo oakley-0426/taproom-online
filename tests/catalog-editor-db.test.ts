@@ -18,14 +18,14 @@ try{
  await db.collection('users').insertOne({_id:'staff-editor' as any,username:'staff-editor',role:'staff',passwordVersion:0});const staff=await createSession('staff-editor');
  assert.equal((await api.POST(request(option,'taproom_session='+staff))).status,403);
  assert.equal((await api.POST(request({...option,base:'自由填写'},cookie))).status,400);
- assert.equal((await api.POST(request({...option,name:'欧洲'},cookie))).status,400);
  assert.equal(await db.collection('catalog_options').countDocuments(),0);
+ assert.equal((await api.POST(request({action:'classification',kind:'origin',name:'欧洲'},cookie))).status,200);
  assert.equal((await api.POST(request(option,cookie))).status,200);
  assert.equal((await api.POST(request(option,cookie))).status,200);
  assert.equal((await api.POST(request({...option,base:'美洲'},cookie))).status,409);
  assert.equal((await api.POST(request({action:'classification',kind:'style',name:'柏林酸小麦',base:'酸啤'},cookie))).status,200);
  assert.equal((await api.POST(request({action:'classification',kind:'brewery',name:'试酿酒厂'},cookie))).status,200);
- assert.equal(await db.collection('catalog_options').countDocuments(),3);
+ assert.equal(await db.collection('catalog_options').countDocuments(),4);
  const initial=await readStore('admin'),values=Array(30).fill('');values[0]='测试酸小麦';values[1]='5.5';values[4]='欧洲';
  const payload={id:randomUUID(),version:0,revision:initial.revision,values,beerId:'',supplierId:'',cupId:'',quantity:2,createBeer:true,details:{brewery:'试酿酒厂',style:'酸啤',styleLabel:'柏林酸小麦',origin:'欧洲',originLabel:'德国'}};
  assert.equal((await api.POST(request({...payload,values:values.map((v,i)=>i===0?' ':v)},cookie))).status,400);
@@ -38,7 +38,7 @@ try{
  assert.equal(after.state.beers.length,initial.state.beers.length+1);assert.equal(beer.name,values[0]);assert.equal(beer.style,'酸啤');assert.equal(beer.styleLabel,'柏林酸小麦');assert.equal(beer.origin,'欧洲');assert.equal(beer.originLabel,'德国');
  assert.deepEqual(after.state.kegs,initial.state.kegs);assert.deepEqual(after.state.sessions,initial.state.sessions);assert.deepEqual(after.state.beers.slice(0,4),initial.state.beers);
  const get=async()=>await (await api.GET(new Request(base+'/api/catalog',{headers:{Cookie:cookie}}))).json();
- const page=await get(),row=page.rows.find((r:any)=>r.id===payload.id);assert.equal(row.originLabel,'德国');assert.equal(row.styleLabel,'柏林酸小麦');assert.equal(row.values[4],'欧洲');assert.equal(row.values[28],'0');assert.equal(row.quantity,2);assert.equal(page.classifications.length,3);
+ const page=await get(),row=page.rows.find((r:any)=>r.id===payload.id);assert.equal(row.originLabel,'德国');assert.equal(row.styleLabel,'柏林酸小麦');assert.equal(row.values[4],'欧洲');assert.equal(row.values[28],'0');assert.equal(row.quantity,2);assert.equal(page.classifications.length,4);
  // Older callers that omit optional display names retain them while the base classifications remain the same.
  const update={...payload,beerId:beer.id,createBeer:false,revision:page.revision,version:row.version,values:row.values,details:{brewery:beer.brewery,style:beer.style,origin:beer.origin}};
  const changed=await api.POST(request(update,cookie));assert.equal(changed.status,200,await changed.clone().text());
