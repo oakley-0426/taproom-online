@@ -11,11 +11,11 @@ export default function CatalogLifecycleContext({sources,beers,focusedBeerId,dec
   <p>下表是全局数据总表，维护共享酒款主档和资料行选项。本区读取指定订购明细的供应商、已保存杯型、测算杯价及归档海报；准备选项已保存时，无需再填到共享字段。</p>
   <div className="catalog-lifecycle-selectors">
    {focusedBeerId===undefined&&<label>酒款<select aria-label="查看准备来源的酒款" value={selectedBeer} onChange={event=>{setSelectedBeer(event.target.value);setSelectedPurchase('');}}><option value="">全部酒款</option>{beers.filter(beer=>sources.some(item=>item.beerId===beer.id)).map(beer=><option key={beer.id} value={beer.id}>{beer.brewery} · {beer.name}</option>)}</select></label>}
-   <label>订购明细<select aria-label="选择工作表订购准备上下文" value={source?.purchaseId||''} onChange={event=>setSelectedPurchase(event.target.value)}><option value="">选择本次订购明细</option>{available.map(item=><option key={item.purchaseId} value={item.purchaseId}>{beers.find(beer=>beer.id===item.beerId)?.name||item.beerId} · {item.purchaseId} · {item.supplierName} · {item.liters}L</option>)}</select></label>
+   <label>订购明细<select aria-label="选择工作表订购准备上下文" value={source?.purchaseId||''} onChange={event=>setSelectedPurchase(event.target.value)}><option value="">选择本次订购明细</option>{available.map((item,index)=><option key={item.purchaseId} value={item.purchaseId}>{beers.find(beer=>beer.id===item.beerId)?.name||'酒款待关联'} · 明细 {index+1} · {item.supplierName} · {item.liters}L</option>)}</select></label>
   </div>
   {!source&&<p role="status">{available.length?'同款可有多订单、供应商和准备版本，请先选择具体明细。':'暂无明确关联的订购明细；共享资料可继续维护，不会据此新增库存。'}</p>}
   {source&&<div className="catalog-lifecycle-facts" aria-label="当前订购准备资料">
-   <dl><div><dt>稳定关联</dt><dd>{source.orderNumber&&<>订购单 {source.orderNumber}<br/></>}酒款 {source.beerId}<br/>订购明细 {source.purchaseId}{source.planId&&<><br/>准备方案 {source.planId} · 第 {source.planVersion} 版</>}</dd></div>
+   <dl><div><dt>当前订购明细</dt><dd>{source.orderNumber&&<>订购单 {source.orderNumber}<br/></>}{beers.find(beer=>beer.id===source.beerId)?.name||'酒款待关联'}{source.planId&&<><br/>准备方案 · 第 {source.planVersion} 版</>}</dd></div>
     <div><dt>本单供应商</dt><dd>{source.supplierName}<small>{source.supplierId}</small></dd></div>
     <div><dt>订购与实收</dt><dd>{source.liters}L · 订购 {source.orderedCount} 桶 / 已收 {source.receivedCount} 桶<small>每桶实付价 {source.purchaseCost?'¥'+source.purchaseCost:'待补'}；付款、实收与上枪分别办理</small></dd></div>
     <div><dt>付款与物流</dt><dd>{source.paymentStatus==='paid'?'已付':'未付'} · {logisticsLabels[source.logistics as keyof typeof logisticsLabels]||'待核对'}<small>来自本笔订购记录</small></dd></div><div><dt>已保存方案杯型</dt><dd>{source.cupName||'尚未保存准备方案'}{source.cupId&&<small>{source.cupId}</small>}{source.storePrice&&<small>本单测算杯价 ¥{source.storePrice} · 尚未发布售价</small>}</dd></div>

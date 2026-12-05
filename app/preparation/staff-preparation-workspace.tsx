@@ -90,7 +90,7 @@ export default function StaffPreparationWorkspace({identity}:{identity:SystemPag
    <p className="prep-help">核对本单酒款资料、选择现有杯型、制作海报。所做修改只用于本单，不会改动共享酒款资料或订购单。</p>
    <label>选择酒款明细<select value={order?.purchaseId??''} disabled={loading||waiting||!snapshot?.orders.length} onChange={select}>
     <option value="">请选择一条订购明细</option>
-    {snapshot?.orders.map(item=><option key={item.purchaseId} value={item.purchaseId}>{item.beerName} · {item.liters} L · {item.purchaseId} · {posterIsCurrent(item.plan)?'已备存海报':canMakePoster(item.plan)?'待制作海报':'待核对'}</option>)}
+    {snapshot?.orders.map((item,index)=><option key={item.purchaseId} value={item.purchaseId}>{item.beerName} · {item.liters} L · 明细 {index+1} · {posterIsCurrent(item.plan)?'已备存海报':canMakePoster(item.plan)?'待制作海报':'待核对'}</option>)}
    </select></label>
   </section>
   {loading&&<p role="status">正在读取酒款准备资料…</p>}
