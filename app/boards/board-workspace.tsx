@@ -8,6 +8,7 @@ import BoardKegOperation, {type BoardKegTarget} from './board-keg-operation';
 import LiveBoard,{BeerStock,BoardReserveSummary,liveStyle} from './live-board';
 import {statusNames} from '@/lib/domain';
 import {boardPickOptions} from '@/lib/board-pick-options';
+import {expiryNotice} from '@/lib/board-expiry';
 import type {BoardOverview,BoardLiveRow,BoardStock,BoardOrder,BoardBeer} from '@/lib/board-overview';
 import {publishStoreRefresh,subscribeStoreRefresh} from '@/lib/store-refresh';
 import BoardArtwork from './board-artwork';
@@ -38,6 +39,17 @@ export default function BoardWorkspace({embedded}:{embedded?:EmbeddedSlot}={}){
  const selectedSlot=embedded?.slotId||localSlot,embeddedUserId=embedded?.userId;
  const setSelectedSlot=(id:string|null)=>embedded?(id?embedded.onSelect(id):embedded.onClose()):setLocalSlot(id);
  const [operation,setOperation]=useState<BoardKegTarget|null>(null);
+ const focusedLink=useRef(false);
+ useEffect(()=>{
+  if(embedded||!data||focusedLink.current)return;
+  focusedLink.current=true;
+  const id=new URLSearchParams(window.location.search).get('slotId');
+  if(!id||!/^[A-D][1-5]$/.test(id))return;
+  const button=document.getElementById('board-slot-'+id);
+  button?.closest('section')?.scrollIntoView({block:'nearest',inline:'start'});
+  button?.scrollIntoView({block:'center',inline:'nearest'});
+  button?.focus({preventScroll:true});
+ },[data,embedded]);
  const operationTrigger=useRef<{element:HTMLElement;slotId:string}|null>(null);
  const [directPick,setDirectPick]=useState(false);
  const slotDialog=useRef<HTMLDivElement>(null);
@@ -68,7 +80,7 @@ export default function BoardWorkspace({embedded}:{embedded?:EmbeddedSlot}={}){
   setDraft(value);setRecovery(null);setReview(false);setError('');persist(value,null);return true;
  }
  const update=(patch:Partial<Draft>)=>{setDraft(value=>value?{...value,...patch}:value);setReview(false);setError('');};
- const discard=()=>{if(busy||unknown)return;if(draft&&!window.confirm('取消编辑并丢弃这份草稿？已保存安排保持。'))return;setDraft(null);setRecovery(null);setReview(false);if(directPick)setSelectedSlot(null);persist(null,null);};
+ const discard=()=>{if(busy||unknown)return;if(draft&&!draft.cancel&&!window.confirm('取消编辑并丢弃这份草稿？已保存安排保持。'))return;setDraft(null);setRecovery(null);setReview(false);if(directPick)setSelectedSlot(null);persist(null,null);};
  async function post(attempt:Attempt){const userId=identity.current;if(working.current||!userId||!data?.canEdit)return;working.current=true;setBusy(true);setError('');pending.current=attempt;persist(draftRef.current,attempt);const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);try{
   const response=await fetch('/api/succession',{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':attempt.key,'X-Board-User-Id':userId},body:attempt.body,signal:controller.signal}),result=await response.json();if(!alive.current||identity.current!==userId)return;
   if(!response.ok){if(response.status>=500)throw Error(result.message||'暂未取得回执，请核对原请求');pending.current=null;setUnknown(false);persist(draftRef.current,null);if(response.status===401||response.status===403)clearIdentity();else if(response.status===409){await load();setReview(false);}throw Error(result.message||'安排未保存，输入已保留');}
@@ -86,7 +98,7 @@ export default function BoardWorkspace({embedded}:{embedded?:EmbeddedSlot}={}){
  const closeOperation=useCallback((message?:string)=>{
   if(message){
    setNotice(message);
-   // The explicit mount button disappears when this slot becomes active.
+   // Restore focus to the same slot even when its keg has changed.
    const opener=operationTrigger.current;
    const slot=opener && document.getElementById('board-slot-'+opener.slotId);
    if(opener && slot)opener.element=slot;
@@ -104,14 +116,18 @@ export default function BoardWorkspace({embedded}:{embedded?:EmbeddedSlot}={}){
   setDirectPick(false);
   setSelectedSlot(id);
  }
- function pickSlot(row:BoardLiveRow,trigger:HTMLElement) {
-  if(!edit(row))return;
+ function pickSlot(row:BoardLiveRow,trigger?:HTMLElement,cancel=false) {
+  if(!edit(row,cancel))return;
+  setNotice('');
   openSlot(row.slot.id,trigger);
   setDirectPick(true);
+  if(cancel)setReview(true);
  }
  function closeSlot() {
   if(busy||unknown||embedded&&!window.dispatchEvent(new Event('taproom:navigate',{cancelable:true})))return;
-  if (draft) {persist(draft,pending.current);setRecovery(draft);setDraft(null);setReview(false);}
+  if (draft) {
+   if(!embedded && !window.confirm('当前安排尚未保存，保留草稿并返回？'))return;
+   persist(draft,pending.current);setRecovery(draft);setDraft(null);setReview(false);}
   setSelectedSlot(null);
  }
  function restoreDraft(saved:Draft) {
@@ -124,6 +140,8 @@ export default function BoardWorkspace({embedded}:{embedded?:EmbeddedSlot}={}){
  const readStatus=error?<div className="error-box" role="alert"><p>{error}</p><Button type="button" disabled={loading} onClick={()=>void load()}>重新读取</Button></div>:<p role="status">正在读取酒板与接续安排…</p>;
  if(!data)return embedded?<Dialog open onOpenChange={open=>{if(!open)closeSlot();}}><DialogContent className="board-slot-detail" onCloseAutoFocus={event=>{event.preventDefault();embedded.restoreFocus(embedded.slotId);}}><DialogTitle>{embedded.slotId} 销售位</DialogTitle><DialogDescription>正在核对本位安排</DialogDescription>{readStatus}</DialogContent></Dialog>:<main className="board-workspace">{readStatus}</main>;
  const row=selectedSlot ? data.boards.flatMap(board=>board.live).find(row=>row.slot.id===selectedSlot) : undefined;
+ const operationRow=operation ? data.boards.flatMap(board=>board.live).find(item=>item.slot.id===operation.slotId) : undefined;
+ const pickEnabled=operationRow&&data.canEdit&&!operationRow.pickBlocked&&!blocked&&operation?.sessionId===operationRow.current?.id;
  const pickOptions=row?boardPickOptions(row,data,data.today):[];
  const leftBeer=row?.current ? row.current.beer : row?.waiting?.beer;
  const editing=draft&&draft.slotId===selectedSlot?draft:null;
@@ -138,7 +156,7 @@ export default function BoardWorkspace({embedded}:{embedded?:EmbeddedSlot}={}){
   </div>
   {tab!=='live'&&<p className="board-context-note">{tab==='stock'?'按酒款汇总在店未在枪实物；已预选置顶不代表整款库存已被占用。':'未收数量涵盖未发与在途；分批发收、取消与差异沿用原订单。'}<span className="board-scroll-hint">窄屏可左右滑动查看四块酒板；各板列表可独立上下滚动。</span></p>}
   {tab==='live'?<div id="board-panel" role="tabpanel" aria-labelledby="board-tab-live">
-   <LiveBoard boards={data.boards} onSlot={openSlot} onOperate={openOperation} onPick={data.canEdit?pickSlot:undefined} pickDisabled={blocked} canManageTap={data.canManageTap} canMount={data.canMount} canFinish={data.canFinish}/>
+   <LiveBoard boards={data.boards} today={data.today} onSlot={openSlot} onOperate={openOperation} onPick={data.canEdit?pickSlot:undefined} pickDisabled={blocked} canManageTap={data.canManageTap} canMount={data.canMount}/>
   </div>:<div id="board-panel" role="tabpanel" aria-labelledby={'board-tab-'+tab} className="board-scroll-shell"><div className="board-four-columns">{data.boards.map(board=><section className={'board-column board-color-'+board.index} key={board.id} aria-labelledby={'board-title-'+board.id}><header className="board-column-heading"><span>{String(board.index+1).padStart(2,'0')}</span><h2 id={'board-title-'+board.id}>{board.name}</h2><small>{tab==='stock'?board.stock.length+' 款酒':data.canViewPurchases?board.ordered.length+' 款酒':'权限受限'}</small></header><div className="board-column-list" tabIndex={0} aria-label={board.name+'列表，可上下滚动'}>
 
    {tab==='stock'&&(board.stock.length?board.stock.map(item=><StockCard item={item} canViewCatalog={data.canOpenCatalog} key={item.beer.id}/>):<p className="board-empty">此板暂无已归类的在店未在枪实物。</p>)}
@@ -148,10 +166,13 @@ export default function BoardWorkspace({embedded}:{embedded?:EmbeddedSlot}={}){
   {data.canEdit&&unknown&&<section className="board-recovery" aria-label="保存回执待核对"><strong>保存结果尚未确认</strong><p>原请求与输入已保留。用同一请求核对，避免重复提交或误判取消。</p><Button type="button" disabled={busy} onClick={()=>{if(pending.current)void post(pending.current);}}>核对原请求结果</Button></section>}
   {data.canEdit&&recovery&&!draft&&!unknown&&<section className="board-recovery"><p>发现本账号 {recovery.slotId} 的未完成预选草稿。</p><Button type="button" onClick={()=>restoreDraft(recovery)}>恢复草稿</Button><Button type="button" variant="outline" onClick={()=>{setRecovery(null);persist(null,null);}}>丢弃草稿</Button></section>}
   <p className="board-context-note board-as-of">营业日 {data.today}</p>
-  {operation && operation.userId===data.userId && <BoardKegOperation target={operation} onClose={closeOperation} returnFocus={restoreOperationFocus}/>}
+  {operation && operationRow && operation.userId===data.userId && <BoardKegOperation target={operation} row={operationRow}
+   onPick={pickEnabled?()=>pickSlot(operationRow):undefined}
+   onCancelPick={pickEnabled&&operationRow.plan?.selectedAt?()=>pickSlot(operationRow,undefined,true):undefined}
+   pickNotice={notice} onClose={closeOperation} returnFocus={restoreOperationFocus}/>}
   </>}
   {row&&<Dialog open onOpenChange={open=>{if(!open)closeSlot();}}>
-   <DialogContent ref={slotDialog} className="board-slot-detail" showCloseButton={!busy&&!unknown} onOpenAutoFocus={event=>{
+   <DialogContent ref={slotDialog} className="board-slot-detail" showCloseButton={!busy&&!unknown} onInteractOutside={event=>{if(busy||unknown||draft)event.preventDefault();}} onOpenAutoFocus={event=>{
     const input=directPick&&event.target instanceof HTMLElement&&event.target.querySelector<HTMLInputElement>('.purchase-master-menu input');
     if(input){event.preventDefault();input.focus();}
    }} onCloseAutoFocus={event=>{
@@ -160,7 +181,7 @@ export default function BoardWorkspace({embedded}:{embedded?:EmbeddedSlot}={}){
     const trigger=document.getElementById('board-slot-'+row.slot.id);
     (returnFocus.current?.isConnected?returnFocus.current:trigger)?.focus({preventScroll:true});
    }}>
-    <DialogTitle>{row.slot.id} {directPick&&editing?'选择下一款':'销售位'}</DialogTitle>
+    <DialogTitle>{row.slot.id} {directPick&&editing?(editing.cancel?'取消安排':'选择下一款'):'销售位'}</DialogTitle>
     <DialogDescription>{row.current?(row.current.paused?'暂停供应':'供应中')+' · '+row.current.kegId:row.waiting?'待上枪 · '+row.waiting.kegId:'空位 · 尚未上枪'}</DialogDescription>
     {embedded?.canManageFull&&<Button type="button" variant="outline" disabled={blocked} onClick={()=>{
      if(!window.dispatchEvent(new Event('taproom:navigate',{cancelable:true})))return;
@@ -168,10 +189,10 @@ export default function BoardWorkspace({embedded}:{embedded?:EmbeddedSlot}={}){
      setFullMode(value=>!value);
     }}>{fullMode?'返回快速选款':'完整接续安排'}</Button>}
     {embedded?.canManageFull&&fullMode?<SuccessionWorkspace slotId={row.slot.id} onSelectSlot={embedded.onSelect} interactionBoundary={slotDialog}/>:<>
-    {!directPick&&leftBeer&&<div className="board-current"><BoardArtwork beer={leftBeer}/><div><h3>{leftBeer.name}</h3><BeerStock beer={leftBeer}/>{liveStyle(leftBeer)&&<p>{liveStyle(leftBeer)}</p>}
+    {!directPick&&leftBeer&&<div className="board-current"><BoardArtwork beer={leftBeer}/><div><h3>{leftBeer.name}</h3><BeerStock beer={leftBeer}/>{row.current&&<p>{row.current.liters?row.current.liters+' L · ':''}{row.current.expires?'到期 '+row.current.expires+' '+expiryNotice(row.current.expires,data.today):'效期待核对'}</p>}{liveStyle(leftBeer)&&<p>{liveStyle(leftBeer)}</p>}
      {!editing&&<Button asChild variant="outline" className="mt-2"><a href={beerMasterHref(leftBeer.id,data.canOpenCatalog)}>查看酒款主档</a></Button>}</div></div>}
     {row.current?.issue&&<p className="board-review">{row.current.issue}</p>}
-    <div className="board-next"><BoardReserveSummary row={row}/></div>
+    <div className="board-next"><BoardReserveSummary row={row} today={data.today}/></div>
     {row.plan?.nextBeerId&&row.plan.nextBeerId!==row.reserve?.beer.id&&<small>接续计划：{row.plan.nextBeerName} · {row.nextStatus}</small>}
     {row.plan?.review&&<p className="board-review">{row.plan.review}</p>}
     {error&&<p className="error-box" role="alert">{error}</p>}
@@ -180,11 +201,11 @@ export default function BoardWorkspace({embedded}:{embedded?:EmbeddedSlot}={}){
     {embedded&&recovery&&!draft&&!unknown&&data.canEdit&&<div className="board-recovery"><p>发现本账号 {recovery.slotId} 的未完成预选草稿。</p><Button type="button" onClick={()=>restoreDraft(recovery)}>恢复草稿</Button><Button type="button" variant="outline" onClick={()=>{setRecovery(null);persist(null,null);}}>丢弃草稿</Button></div>}
     {unknown&&pending.current&&data.canEdit&&<Button type="button" disabled={busy} onClick={()=>{if(pending.current)void post(pending.current);}}>核对原请求结果</Button>}
     {row.pickBlocked&&data.canEdit&&<p className="board-review">原安排含供给或交期，请由店长调整。</p>}
-    {!editing&&data.canEdit&&!row.pickBlocked&&<div className="board-card-actions"><Button type="button" variant="outline" disabled={blocked} onClick={()=>edit(row)}>选择下一款</Button>{row.plan?.selectedAt&&<Button type="button" variant="ghost" disabled={blocked} onClick={()=>edit(row,true)}>取消预选</Button>}</div>}
-    {directPick&&editing&&!editing.cancel&&data.canEdit&&!row.pickBlocked&&row.plan?.selectedAt&&<div className="board-card-actions"><Button type="button" variant="ghost" disabled={blocked} onClick={()=>edit(row,true)}>取消预选</Button></div>}
-    {data.canEdit&&!row.pickBlocked&&editing&&<form className="board-pick-form" onSubmit={event=>{event.preventDefault();setReview(true);}} aria-label={row.slot.id+'下一款预选'}>{editing.cancel?<p>取消 {row.slot.id} 当前已保存的预选并释放本计划的供给关联。</p>:<><SearchableMasterSelect interactionBoundary={slotDialog} defaultOpen={directPick} label={row.slot.id+'下一款酒款'} value={editing.nextBeerId} placeholder="搜索在库酒款" options={pickOptions} emptyLabel="暂无在库酒款" disabled={blocked} canCreate={false} createLabel="酒款档案" showCreate={false} onCreate={()=>{}} onSelect={id=>update({nextBeerId:id})}/>{editing.nextBeerId&&!candidate&&<p className="board-review">原选酒款当前不在可选范围，输入仍保留。请核对库存及备桶占用状态。</p>}</>}
+    {!editing&&data.canEdit&&!row.pickBlocked&&<div className="board-card-actions"><Button type="button" variant="outline" disabled={blocked} onClick={()=>edit(row)}>选择下一款</Button>{row.plan?.selectedAt&&<Button type="button" variant="ghost" disabled={blocked} onClick={()=>{if(edit(row,true))setReview(true);}}>取消安排</Button>}</div>}
+    {directPick&&editing&&!editing.cancel&&data.canEdit&&!row.pickBlocked&&row.plan?.selectedAt&&<div className="board-card-actions"><Button type="button" variant="ghost" disabled={blocked} onClick={()=>{if(edit(row,true))setReview(true);}}>取消安排</Button></div>}
+    {data.canEdit&&!row.pickBlocked&&editing&&<form className="board-pick-form" onSubmit={event=>{event.preventDefault();setReview(true);}} aria-label={row.slot.id+'下一款预选'}>{editing.cancel?<p>取消 {row.slot.id} 的「{row.plan?.nextBeerName}」安排并释放关联。取消后若有可用备桶，将按库存规则自动推荐。</p>:<><SearchableMasterSelect interactionBoundary={slotDialog} defaultOpen={directPick} label={row.slot.id+'下一款酒款'} value={editing.nextBeerId} placeholder="搜索在库酒款" options={pickOptions} emptyLabel="暂无在库酒款" disabled={blocked} canCreate={false} createLabel="酒款档案" showCreate={false} onCreate={()=>{}} onSelect={id=>update({nextBeerId:id})}/>{editing.nextBeerId&&!candidate&&<p className="board-review">原选酒款当前不在可选范围，输入仍保留。请核对库存及备桶占用状态。</p>}</>}
      {stale&&<div className="board-review"><p>库存或计划已更新；请对照最新事实重新核对。</p><Button type="button" variant="outline" disabled={blocked} onClick={()=>update({version:row.plan?.version||0,revision:data.revision})}>按最新版本重新核对</Button></div>}
-     {review?<section className="board-pick-confirm" aria-label="确认预选"><strong>{editing.cancel?'确认取消 '+row.slot.id+' 预选':row.slot.id+' → '+(candidate?.beer.name||'待核对')}</strong><p>{editing.cancel?'仅取消本计划，原订单与实物历史保留。':'保存到原下一款接续安排，不新增库存、收货或上枪。'}{!editing.cancel&&(row.plan?.supplyLinked||row.plan?.expectedOn||row.plan?.liters!==null&&row.plan?.liters!==undefined)&&'原日期、规格与供给关联将释放，请在酒板完整接续安排中重新核对。'}</p><Button type="button" disabled={blocked||stale||!editing.cancel&&!candidate} onClick={()=>save(row)}>确认{editing.cancel?'取消安排':'保存预选'}</Button><Button type="button" variant="ghost" disabled={blocked} onClick={()=>setReview(false)}>返回修改</Button></section>:<Button type="submit" disabled={blocked||stale||!editing.cancel&&!candidate}>核对{editing.cancel?'取消':'预选'}</Button>}
+     {review?<section className="board-pick-confirm" aria-label="确认预选"><strong>{editing.cancel?'确认取消 '+row.slot.id+' 预选':row.slot.id+' → '+(candidate?.beer.name||'待核对')}</strong><p>{editing.cancel?'当前供应、原订单与实物历史保持不变。':'保存到原下一款接续安排，不新增库存、收货或上枪。'}{!editing.cancel&&(row.plan?.supplyLinked||row.plan?.expectedOn||row.plan?.liters!==null&&row.plan?.liters!==undefined)&&'原日期、规格与供给关联将释放，请在酒板完整接续安排中重新核对。'}</p><Button type="button" disabled={blocked||stale||!editing.cancel&&!candidate} onClick={()=>save(row)}>确认{editing.cancel?'取消安排':'保存预选'}</Button>{!editing.cancel&&<Button type="button" variant="ghost" disabled={blocked} onClick={()=>setReview(false)}>返回修改</Button>}</section>:<Button type="submit" disabled={blocked||stale||!editing.cancel&&!candidate}>核对{editing.cancel?'取消':'预选'}</Button>}
      <div className="board-card-actions"><Button type="button" variant="outline" disabled={blocked} onClick={discard}>取消编辑</Button><Button type="button" variant="ghost" disabled={blocked} onClick={()=>{persist(editing,pending.current);setDraft(null);setRecovery(editing);setReview(false);setSelectedSlot(null);}}>保留草稿并收起</Button></div>
     </form>}
     {!embedded&&<a className="board-inline-link" href={salesBoardHref(row.slot.id)}>在销售位酒板核对完整安排 ↗</a>}

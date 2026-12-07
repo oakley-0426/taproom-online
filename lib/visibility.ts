@@ -1,4 +1,5 @@
 import {can,type PermissionSubject} from './permissions';
+import {canManageSource} from './source-data';
 import {presentDailyReport} from './daily-board-report';
 export function visibleSupplier(s:any,user:PermissionSubject){if(can(user,'supplier.contacts'))return s;const {contact,phone,wechat,notes,...publicData}=s;return publicData;}
 /** Whitelist catalog metadata without source access: evidence can contain entire original excerpts. */
@@ -16,8 +17,11 @@ export function visibleCatalog(row:any,user:PermissionSubject){
 
 export function visibleStore(s:any,user:PermissionSubject){
  const {processed,owner,...state}=s;
- if(!can(user,'purchase.view')){state.purchases=[];state.events=state.events.filter((event:any)=>typeof event.type!=='string'||!event.type.startsWith('purchase'));}
+ if(!can(user,'purchase.view')){state.kegs=state.kegs.map(({purchasePrice,...keg}:any)=>keg);state.purchases=[];state.events=state.events.filter((event:any)=>typeof event.type!=='string'||!event.type.startsWith('purchase'));}
  else if(!can(user,'supplier.view'))state.purchases=state.purchases.map(({supplierName,supplierId,supplierVersion,defaultSettlementTerms,...purchase}:any)=>purchase);
+ if(!can(user,'beer.view')||!can(user,'history.write')||!canManageSource(user)){
+  state.events=state.events.map((event:any)=>{if(!event.sourceChanges)return event;const {sourceChanges,...safe}=event;return safe;});
+ }
  if(!can(user,'inventory.view')){state.kegs=[];state.sessions=[];state.events=[];state.counts=[];state.nextKeg=0;delete state.mountArrangements;}
  if(!can(user,'report.view')||!can(user,'inventory.view'))state.reports=[];
  else state.reports=state.reports.map(presentDailyReport);

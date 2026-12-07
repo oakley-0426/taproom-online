@@ -1,4 +1,4 @@
-import {can,type PermissionSubject} from './permissions';
+import {can,hasAdministratorAccess,type PermissionSubject} from './permissions';
 import {optionalCalendarDate,purchasePaymentProgress,type Purchase,type SettlementTerms} from './procurement';
 import {arrivalPeriod,type BookingPlan} from './booking-lines';
 import {lineUnitPrice,paidUnitPrice,purchaseAmountCents} from './paid-unit-price';
@@ -7,7 +7,7 @@ import type {Store} from './domain';
 
 export const baseEditPermissions=['purchase.view','purchase.edit','beer.view','supplier.view'] as const;
 export function canEditOrderBase(user:(PermissionSubject&{templateId?:string})|null|undefined){
- return !!user&&!user.isDeveloper&&(user.isOwner===true||user.templateId==='manager')&&baseEditPermissions.every(key=>can(user,key));
+ return !!user&&(hasAdministratorAccess(user)||user.templateId==='manager')&&baseEditPermissions.every(key=>can(user,key));
 }
 export type BaseLine={purchaseId:string;beerId:string;liters:number;count:number;lineAmountCents:number|null;remove?:boolean};
 export type BaseChange={orderId:string;revision:number;orderDate:string;expectedArrival:string;orderNote:string;supplierId:string;supplierVersion:number;lines:BaseLine[]};

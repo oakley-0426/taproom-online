@@ -15,7 +15,7 @@ export type Permission = keyof typeof permissionLabels;
 export const readonlyGrantablePermissions:readonly Permission[]=['inventory.view','beer.view','supplier.view','supplier.contacts','purchase.view','catalog.view','report.view','files.read','model.call'];
 export const beerMaintenancePermissions:readonly Permission[]=['catalog.edit','beer.edit','beer.image','beer.label','beer.receive-create'];
 export function roleAllowsPermission(templateId:string, permission:Permission){
- return templateId==='developer'||templateId==='manager'||!beerMaintenancePermissions.includes(permission);
+ return templateId==='developer'||templateId==='owner'||templateId==='manager'||!beerMaintenancePermissions.includes(permission);
 }
 export const allPermissions = Object.keys(permissionLabels) as Permission[];
 const legacyStaff:Permission[]=['inventory.view','inventory.print','tap.mount','tap.finish','tap.pause','tap.temporary','tap.abnormal','count.participate','beer.view'];
@@ -66,10 +66,15 @@ export function requiredCommandPermissions(type:string,p:any,s:{closedDays:strin
   return [...new Set<Permission>((p.commands as {type:string;payload:Record<string,unknown>}[]).flatMap(item=>requiredCommandPermissions(item.type,item.payload,s,user)))];
  }
  const assignPermission=can(user,'board.operate')&&!can(user,'inventory.assign')?'board.operate':'inventory.assign';
- const mapping:Record<string,Permission[]>={receive:['inventory.receive'],print:['inventory.print'],assign:[assignPermission],kegEdit:['inventory.dates'],mount:['tap.mount'],boardReserveMount:['tap.mount'],finish:['tap.finish'],pause:['tap.pause'],resume:['tap.pause'],temporary:['tap.temporary'],abnormal:['tap.abnormal'],inventoryHold:['exception.hold'],dispose:[p.destination==='returned'?'exception.return':'exception.discard'],countStart:['count.participate'],countScan:['count.participate'],countEnd:['count.end'],close:[p.regenerate?'report.update':'day.close'],open:['day.open'],reopen:['day.open'],beerSave:['beer.edit'],beerProfileUpdate:['beer.view','beer.edit'],beerImage:['beer.image'],beerLabel:['beer.label'],demo:['demo.load']};
+ const mapping:Record<string,Permission[]>={sourceAdjust:['inventory.view','history.write',p.mode==='void'?'exception.discard':'inventory.receive'],receive:['inventory.receive'],print:['inventory.print'],assign:[assignPermission],kegEdit:['inventory.dates'],mount:['tap.mount'],boardReserveMount:['tap.mount'],finish:['tap.finish'],pause:['tap.pause'],resume:['tap.pause'],temporary:['tap.temporary'],abnormal:['tap.abnormal'],inventoryHold:['exception.hold'],dispose:[p.destination==='returned'?'exception.return':'exception.discard'],countStart:['count.participate'],countScan:['count.participate'],countEnd:['count.end'],close:[p.regenerate?'report.update':'day.close'],open:['day.open'],reopen:['day.open'],beerSave:['beer.edit'],beerProfileUpdate:['beer.view','beer.edit'],beerImage:['beer.image'],beerLabel:['beer.label'],demo:['demo.load']};
  const procurement:Record<string,Permission[]>={purchaseCreate:['purchase.view','purchase.edit','supplier.view','beer.view'],purchaseUpdate:['purchase.view','purchase.edit','supplier.view','beer.view'],purchasePayment:['purchase.view','purchase.pay'],purchasePaymentRecord:['purchase.view','purchase.pay'],purchaseReceive:['purchase.view','purchase.receive','inventory.receive']};
  const needed=mapping[type]||procurement[type];if(!needed)throw Error('不支持的操作');const result=[...needed];
  if(['purchaseCreate','purchaseUpdate'].includes(type)){if(p.newBeer)result.push('beer.edit');if(p.newSupplier)result.push('supplier.edit');}
+ if(type==='kegEdit'){
+  if(p.firstAt!==undefined||p.mountedAt!==undefined)result.push('history.write');
+  if(p.physicalTap!==undefined)result.push('inventory.assign');
+  if(p.purchasePrice!==undefined)result.push('purchase.view','purchase.edit');
+ }
  if(type==='purchaseCreate'&&p.paymentStatus==='paid')result.push('purchase.pay');
  if(type==='boardReserveMount'&&p.sessionId)result.push('tap.finish');
  if((type==='mount'||type==='boardReserveMount')&&p.assignForBoard===true)result.push(assignPermission);

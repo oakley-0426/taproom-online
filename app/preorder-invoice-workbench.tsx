@@ -116,7 +116,7 @@ export default function PreorderInvoiceWorkbench({ state, me, orders, purchaseId
   return <dialog ref={dialog} className="booking-invoice" aria-labelledby="booking-invoice-title" onCancel={e => {e.preventDefault();close();}}>
     <header><div><small>{chosen[0]?.supplierName}</small><h2 id="booking-invoice-title">供应商付款单</h2></div><button type="button" disabled={busy} onClick={close}>关闭</button></header>
     {!allowed ? <p role="alert">请选择同一家供应商的明细，并使用有采购付款权限的账号。</p> : <>
-    <p>已选 {chosen.length} 条订购明细 · 未结清桶金额 {money(chosen.some(l => l.estimateCents == null) ? null : chosen.reduce((s,l) => s+(l.estimateCents||0),0))}</p>
+    <p>已选 {chosen.length} 条订购明细 · 未结清酒桶总额（未扣订金） {money(chosen.some(l => l.estimateCents == null) ? null : chosen.reduce((s,l) => s+(l.estimateCents||0),0))}</p>
     <fieldset disabled={busy || loading}><legend>付款单原件</legend>
       <label>选择原件（图片或 PDF，最多 5 MiB）<input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={e => setFile(e.target.files?.[0]||null)}/></label>
       <button type="button" disabled={!file} onClick={() => {if (mayLeave()) void mutate('upload');}}>上传付款单</button>
@@ -141,7 +141,7 @@ export default function PreorderInvoiceWorkbench({ state, me, orders, purchaseId
           {r.allocations.map((a,ai)=>{
             const l=sameSupplier.find(line=>line.purchaseId===a.purchaseId);
             return <div className="booking-invoice-allocation" key={ai}><label>分配到原订明细<select value={a.purchaseId} onChange={e=>setAlloc(ai,{purchaseId:e.target.value})}><option value="">选择具体订购行</option>{candidates.map(l=><option key={l.purchaseId} value={l.purchaseId}>{matches.includes(l)?'名称规格符合 · ':''}{l.orderNumber} · {l.beerName} · {l.liters}L · {l.orderDate} · 预计 {l.expectedArrival||'待补'} · {l.ordered}桶</option>)}</select></label>
-            {l && <small>原订 {l.ordered} 桶 · 实付价 {l.purchaseCost?'¥'+l.purchaseCost+' / 桶':'待补'} · 未结清桶金额 {money(l.estimateCents)}</small>}
+            {l && <small>原订 {l.ordered} 桶 · 订购单价 {l.purchaseCost?'¥'+l.purchaseCost+' / 桶':'待补'} · 未结清酒桶总额（未扣订金） {money(l.estimateCents)}</small>}
             <div className="booking-invoice-values"><label>分配桶数<input type="number" min="1" value={a.quantity||''} onChange={e=>setAlloc(ai,{quantity:Number(e.target.value)})}/></label><label>申请金额（元）<Amount value={a.amountCents} label="分配申请金额" onChange={n=>setAlloc(ai,{amountCents:n})}/></label>
             {editable && <button type="button" onClick={()=>change(idx,{allocations:r.allocations.filter((_,i)=>i!==ai)})}>移除分配</button>}</div></div>;
           })}

@@ -68,7 +68,7 @@ export function employeeEditRestriction(actor:EmployeeManager, target?:EmployeeT
 
 export function permissionGrantRestriction(actor:EmployeeManager, templateId:string, permission:Permission){
   if(templateId==='readonly'&&!readonlyGrantablePermissions.includes(permission))return '只读岗位不可授予操作权限';
-  if(!roleAllowsPermission(templateId,permission))return '仅店长和开发人员可以维护酒款资料';
+  if(!roleAllowsPermission(templateId,permission))return '仅店主、店长和开发人员可以维护酒款资料';
   if(!hasAdministratorAccess(actor)&&(!actor.permissions.includes(permission)||permission.startsWith('employee.')||permission==='template.edit'))return '超出你的可授权范围';
   return null;
 }

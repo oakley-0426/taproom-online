@@ -18,8 +18,8 @@ try{
  await createIndexes(db);
  await db.collection('store_meta').insertOne({_id:'main' as any,owner:'owner',businessDay:state.businessDay,closedDays:[],nextKeg:1,revision:0});
  await db.collection('beers').insertMany(state.beers.map((b,order)=>({...b,_id:b.id as any,order})));
- for(const id of ['owner','manager','editor']){
-  await db.collection('users').insertOne({_id:id as any,username:id,displayName:id,role:id==='owner'?'admin':'staff',templateId:id==='manager'?'manager':'readonly',passwordVersion:0,permissionVersion:0,passwordHash:passwordHash(randomUUID()),allow:['purchase.view','beer.view','supplier.view','purchase.edit']});tokens.set(id,await createSession(id));
+ for(const id of ['owner','manager','editor','developer']){
+  await db.collection('users').insertOne({_id:id as any,username:id,displayName:id,role:id==='owner'?'admin':'staff',templateId:id==='manager'?'manager':'readonly',passwordVersion:0,permissionVersion:0,passwordHash:passwordHash(randomUUID()),...(id==='developer'?{accountType:'developer'}:{allow:['purchase.view','beer.view','supplier.view','purchase.edit']})});tokens.set(id,await createSession(id));
  }
  await db.collection('suppliers').insertOne({_id:'supplier' as any,name:'合成供应商',beerIds:['fixed-normal','fixed-chat'],status:'active',version:1,settlementTerms:'cash'});
  await test('实名角色授权、并发重试、审计追溯和保存重开',async()=>{
@@ -34,5 +34,14 @@ try{
   const reopened=await json(await base.GET(req(url,'owner')));assert.equal(reopened.draft.orderNote,'变更');assert.equal(reopened.draft.lines[0].lineAmountCents,1999);assert.equal(reopened.history.length,1);assert.equal(reopened.history[0].actorName,'manager');assert.equal(reopened.history[0].changes.before[0].orderNote,'初稿');
   await json(await base.POST(req(url,'manager',{...draft,orderNote:'冲突'},key)),409);
   await json(await base.POST(req(url,'manager',draft)),409);
+  const dev=await json(await base.GET(req(url,'developer')));
+  assert.equal(dev.draft.orderNote,'变更');
+  await json(await base.POST(req(url,'developer',{...dev.draft,orderNote:'开发人员更正'})));
+  const verified=await json(await base.GET(req(url,'developer')));
+  assert.equal(verified.draft.orderNote,'开发人员更正');
+  assert.equal(verified.draft.lines[0].lineAmountCents,1999);
+  assert.equal(verified.history.length,2);
+  assert.equal(verified.history[0].actorName,'developer');
+  assert.equal(verified.history[0].changes.before[0].orderNote,'变更');
  });
 }finally{assert.equal(db.databaseName,database);await db.dropDatabase();await client.close();}

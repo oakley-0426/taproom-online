@@ -1,0 +1,27 @@
+body button.source-data-trigger{min-height:36px;line-height:1.35;max-width:100%;white-space:normal;padding:7px 12px;border:1px solid var(--nm-line,#cdd7ce);background:var(--nm-surface,#fff);color:#185a40;font-size:14px}
+body dialog.source-data-dialog{position:fixed;inset:0;margin:auto;padding:0;width:min(540px,calc(100vw - 24px));max-height:calc(100dvh - 32px);background:#fff;color:#253329;border:1px solid #d6dcd1;border-radius:16px;box-shadow:0 20px 55px #11291e30;font-size:14px;line-height:1.55;text-align:left;white-space:normal;overflow:hidden}
+body dialog.source-data-dialog[open]{display:flex;flex-direction:column;pointer-events:auto}
+body dialog.source-data-dialog::backdrop{background:rgba(14,26,18,.48)}
+body .source-data-dialog :is(h2,h3,p,fieldset){margin:0;min-width:0;padding:0;border:0;overflow-wrap:anywhere}
+body .source-data-dialog h2{font-size:19px;font-weight:700;color:#253329}
+body .source-data-dialog h3{font-size:15px;font-weight:600;color:#253329}
+body .source-data-dialog p,body .source-data-dialog small{display:block;color:#546353;font-size:13px}
+body .source-data-dialog [role=alert]{color:#a1301c}
+body .source-data-dialog .source-saved{color:#146443;font-weight:600}
+body .source-data-head,body .source-data-footer{display:flex;flex:none;align-items:center;justify-content:space-between;gap:10px;padding:14px 18px;background:#f5f7ef;border-bottom:1px solid #e0e5db}
+body .source-data-footer{justify-content:flex-end;background:#fff;border-top:1px solid #e0e5db;border-bottom:0;padding-bottom:max(12px,env(safe-area-inset-bottom))}
+body .source-data-body,body .source-data-dialog fieldset{display:grid;gap:12px;min-width:0}
+body .source-data-body{overflow:auto;overscroll-behavior:contain;padding:16px 18px}
+body .source-data-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(175px,100%),1fr));gap:8px}
+body .source-data-dialog a,body .source-data-dialog button{min-height:44px;white-space:normal;overflow-wrap:anywhere}
+body .source-data-dialog a{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#185a40;text-decoration:none;padding:9px 10px}
+body .source-data-links a{border-radius:8px;border:1px solid #d6dcd1;background:#f7faf6}
+body .source-data-dialog a:hover{background:#eaf2e9}
+body .source-data-dialog :is(details, .source-data-event){border-top:1px solid #e0e5db;padding-top:8px}
+body .source-data-dialog summary{font-weight:600;cursor:pointer;padding-block:8px}
+body .source-data-dialog label{display:grid;gap:4px;text-align:left;color:#253329;font-size:14px}
+body .source-data-dialog label.source-data-check{display:flex;align-items:center;gap:8px;min-height:44px}
+body .source-data-dialog :is(input:not([type=checkbox]),select){min-height:44px;font-size:16px;min-width:0;width:100%;border:1px solid #ccd6cf;border-radius:8px;padding:8px;background:white}
+body .source-data-dialog input[type=checkbox]{width:18px;height:18px;flex:none}
+body .source-data-dialog .source-data-event{padding:10px 0;overflow-wrap:anywhere}
+@media(max-width:640px){body button.source-data-trigger{min-height:44px}body .source-data-head,body .source-data-footer,body .source-data-body{padding-inline:14px}}

@@ -1,6 +1,6 @@
 {
   "name": "taproom-internal",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -13,7 +13,7 @@
     "test:monthly-report": "node --import tsx tests/monthly-period.test.ts && node --import tsx tests/monthly-supply.test.ts && node --import tsx tests/monthly-finance.test.ts",
     "test:daily-report-delivery-db": "node --env-file=.env.local --import tsx tests/daily-report-delivery-db.test.ts && node --env-file=.env.local --import tsx tests/daily-report-settings-db.test.ts",
     "test:monthly-report-db": "node --import tsx tests/monthly-report-db.test.ts",
-    "test:boards": "node --import tsx tests/beer-board.test.ts && node --import tsx tests/board-overview.test.ts",
+    "test:boards": "node --import tsx tests/beer-board.test.ts && node --import tsx tests/board-overview.test.ts && node --import tsx tests/keg-purchase-view.test.ts",
     "test:v100": "node --import tsx tests/v100-supplier-order-completion.test.ts && node --import tsx tests/v100-research.test.ts",
     "test:v092": "node tests/v092-runtime.test.mjs && node --import tsx tests/v092-images.test.ts && node --import tsx tests/v092-rating.test.ts && node --import tsx tests/v092-poster-resources.test.ts && node --import tsx tests/v092-poster-copy-layout.test.ts && npm run test:research-fixes",
     "test:v092-db": "node --import tsx tests/v092-rating-db.test.ts && node --import tsx tests/beer-research-integration-db.test.ts",
@@ -44,7 +44,7 @@
     "build": "node scripts/build-supplier-feedback-capture.mjs && node scripts/build-supplier-feedback-widget.mjs && next build --webpack",
     "start": "next start --hostname 127.0.0.1 --port 3000",
     "db:init": "node --env-file=.env.local scripts/init-db.mjs",
-    "test:domain": "node --import tsx tests/domain.mjs",
+    "test:domain": "node --import tsx tests/domain.mjs && node --import tsx tests/source-data.test.ts",
     "typecheck": "tsc --noEmit",
     "test:mongo": "node --env-file=.env.local --import tsx tests/mongo.test.ts",
     "backup": "node --env-file=.env.local --import tsx scripts/backup.mjs",

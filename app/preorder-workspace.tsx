@@ -1,9 +1,11 @@
 'use client';
 
+import {SourceDataButton} from './source-data-button';
 import {OrderBaseEditor} from './order-base-editor';
 import {canEditOrderBase} from '@/lib/order-base-edit';
 import {useEffect,useRef,useState,type ReactNode} from 'react';
 import {flushSync} from 'react-dom';
+import {Search,X} from 'lucide-react';
 import {Button} from '@/components/ui/button';
 import {Input} from '@/components/ui/input';
 import {dayOf,type Store} from '@/lib/domain';
@@ -252,7 +254,7 @@ function CalendarPreorderWorkspace({state,me,revision,mode,disabled=false,onMana
    <label>筛选明细<select value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">全部</option><option value="receive">待到货</option><option value="pay">待付款</option></select></label>
    {supplierLines.filter(l=>filter==='all'||(filter==='receive'?l.remaining>0:l.ordered-l.cancelled>l.settled)).map(l=>row(l))}{!supplierLines.length&&<p>该供应商暂无订购。</p>}</>}</>}
    <PendingReservations rows={read.pendingReservations||[]} canViewCatalog={can(me,'catalog.view')}/>
-   {selectedGroup&&<section id="booking-original" className="preorder-original"><div className="preorder-toolbar"><h3>原订购单 · {orderBeerNames(selectedGroup)}</h3>{onManageOrder&&<Button variant="outline" disabled={disabled||!!invoice} onClick={()=>onManageOrder(selectedGroup.id)}>管理此订单</Button>}<Button variant="ghost" disabled={disabled} onClick={()=>openOrder('')}>关闭原单</Button></div>{canPay&&<OrderApprovalPanel key={JSON.stringify([selectedGroup.id,me.id,[...me.permissions].sort()])} orderId={selectedGroup.id} identity={JSON.stringify([me.id,[...me.permissions].sort()])} initialOpen={approvalEntry} disabled={disabled||!!invoice} canConfigure={can(me,'supplier.view')&&can(me,'purchase.view')&&canPay} onSaved={refreshAll}/>}{lines.filter(l=>l.orderId===selectedGroup.id).map(l=>row(l,true))}</section>}
+   {selectedGroup&&<section id="booking-original" className="preorder-original"><div className="preorder-toolbar"><h3>原订购单 · {orderBeerNames(selectedGroup)}</h3>{onManageOrder&&<Button variant="outline" disabled={disabled||!!invoice} onClick={()=>onManageOrder(selectedGroup.id)}>删除订单与回收站</Button>}<Button variant="ghost" disabled={disabled} onClick={()=>openOrder('')}>关闭原单</Button></div>{canPay&&<OrderApprovalPanel key={JSON.stringify([selectedGroup.id,me.id,[...me.permissions].sort()])} orderId={selectedGroup.id} identity={JSON.stringify([me.id,[...me.permissions].sort()])} initialOpen={approvalEntry} disabled={disabled||!!invoice} canConfigure={can(me,'supplier.view')&&can(me,'purchase.view')&&canPay} onSaved={refreshAll}/>}{lines.filter(l=>l.orderId===selectedGroup.id).map(l=>row(l,true))}</section>}
    {selectedLines.length>0&&<div className="preorder-selection" role="region" aria-label="已选待付款明细"><strong>{selectedLines[0].supplierName} · 已选 {selectedLines.length} 条</strong><div className="supplier-actions"><Button disabled={disabled||!!invoice} onClick={()=>{if(window.dispatchEvent(new Event('taproom:navigate',{cancelable:true})))setInvoice(selectedLines.map(l=>l.purchaseId));}}>上传付款单并核对</Button><Button variant="ghost" disabled={!!invoice} onClick={resetSelection}>清空选择</Button></div></div>}
    {invoice&&<InvoiceWorkbench state={state} me={me} purchaseIds={invoice} orders={groups} onClose={()=>setInvoice(null)} onSaved={refreshAll}/>}</>}
  </section>;
@@ -262,7 +264,7 @@ function CalendarPreorderWorkspace({state,me,revision,mode,disabled=false,onMana
 type OrderView='orders'|'lines'|'suppliers';
 type OrderFilter='all'|'receive'|'pay'|'missing'|'complete';
 type DetailTab='items'|'arrival'|'payment'|'files';
-const detailTabs: {id:DetailTab;label:string}[]=[{id:'items',label:'酒款明细'},{id:'arrival',label:'到货与物流'},{id:'payment',label:'付款与审批'},{id:'files',label:'附件与记录'}];
+const detailTabs: {id:DetailTab;label:string}[]=[{id:'items',label:'订购底单'},{id:'arrival',label:'到货与物流'},{id:'payment',label:'付款与审批'},{id:'files',label:'附件与记录'}];
 
 export default function PreorderWorkspace(props:Props){
  return props.mode==='calendar'?<CalendarPreorderWorkspace {...props}/>:<UnifiedOrdersWorkspace key={JSON.stringify([props.me.id,[...props.me.permissions].sort()])} {...props}/>;
@@ -273,6 +275,8 @@ function UnifiedOrdersWorkspace({state,me,revision,disabled=false,onManageOrder,
  const [query,setQuery]=useState(''),[supplier,setSupplier]=useState(''),[from,setFrom]=useState(''),[to,setTo]=useState(''),[filter,setFilter]=useState<OrderFilter>('all'),[view,setView]=useState<OrderView>('orders');
  const [orderId,setOrderId]=useState(''),[focusId,setFocusId]=useState(''),[tab,setTab]=useState<DetailTab>('items'),[approvalEntry,setApprovalEntry]=useState(false);
  const [selected,setSelected]=useState<string[]>([]),[invoice,setInvoice]=useState<string[]|null>(null),[locationEntry,setLocationEntry]=useState('');
+ const [editVersion,setEditVersion]=useState(0),[savedBase,setSavedBase]=useState('');
+ const [combineFrom,setCombineFrom]=useState<{filter:OrderFilter;view:OrderView}|null>(null);
  const dialog=useRef<HTMLDialogElement>(null),returnTarget=useRef<HTMLElement|null>(null),focusedEntry=useRef(''),resolvedLocation=useRef('');
  const identity=JSON.stringify([me.id,[...me.permissions].sort()]);
  const groups=read?.orders||[],lines:Line[]=groups.flatMap(group=>group.lines.map(line=>({...line,orderId:group.id,number:group.number})));
@@ -321,9 +325,24 @@ function UnifiedOrdersWorkspace({state,me,revision,disabled=false,onManageOrder,
   const frame=requestAnimationFrame(()=>{const target=tab==='files'?document.getElementById('purchase-detail-'+focusId):dialog.current?.querySelector<HTMLElement>('[data-workspace-line="'+CSS.escape(focusId)+'"]');if(target){target.scrollIntoView({block:'start'});target.focus({preventScroll:true});focusedEntry.current=key;}});
   return()=>cancelAnimationFrame(frame);
  },[group?.id,focusId,tab,locationEntry,renderPurchaseDetails]);
+ function baseSaved(id:string){
+  setSavedBase(id);
+  setApprovalEntry(false);
+  setEditVersion(n=>n+1);
+  setSelected([]);
+  refreshAll();
+ }
+ function combine(){
+  if(!guard())return;
+  if(combineFrom){
+   setFilter(combineFrom.filter);setView(combineFrom.view);setCombineFrom(null);setSelected([]);
+  }else{
+   setCombineFrom({filter,view});setFilter('pay');setView('lines');
+  }
+ }
  function closeDetails(restoreFocus=true){
   if(!guard())return false;
-  dialog.current?.close();flushSync(()=>{setOrderId('');setFocusId('');setApprovalEntry(false);});
+  setSavedBase('');dialog.current?.close();flushSync(()=>{setOrderId('');setFocusId('');setApprovalEntry(false);});
   const url=new URL(location.href);for(const key of ['bookingOrder','bookingLine','purchaseId','paymentApproval'])url.searchParams.delete(key);
   if(url.hash==='#booking-original'||url.hash.startsWith('#purchase-detail-')||url.hash==='#feishu-payment-form')url.hash='';
   history.replaceState(history.state,'',url.pathname+url.search+url.hash);setLocationEntry(url.pathname+url.search+url.hash);
@@ -333,17 +352,17 @@ function UnifiedOrdersWorkspace({state,me,revision,disabled=false,onManageOrder,
  function openOrder(id:string,purchaseId='',nextTab:DetailTab='items'){
   if(!guard())return;
   returnTarget.current=document.activeElement instanceof HTMLElement?document.activeElement:null;
-  setOrderId(id);setFocusId(purchaseId);setTab(nextTab);setApprovalEntry(false);
+  setSavedBase('');setOrderId(id);setFocusId(purchaseId);setTab(nextTab);setApprovalEntry(false);
   const url=new URL(location.href);url.searchParams.set('bookingOrder',id);if(purchaseId)url.searchParams.set('bookingLine',purchaseId);else url.searchParams.delete('bookingLine');url.searchParams.delete('purchaseId');url.searchParams.delete('paymentApproval');url.hash='';history.replaceState(history.state,'',url.pathname+url.search);
  }
- function switchTab(value:DetailTab){if(guard()){setTab(value);setApprovalEntry(false);}}
+ function switchTab(value:DetailTab){if(guard()){setTab(value);setApprovalEntry(false);dialog.current?.scrollTo({top:0});}}
  function receive(line:Line){if(!closeDetails(false))return;if(onReceive)onReceive(line.purchaseId);else location.assign('/orders?receivePurchaseId='+encodeURIComponent(line.purchaseId));}
  function lineDue(line:Line){const item=purchases.get(line.purchaseId);if(line.planned)return line.ordered-line.cancelled>line.settled;if(!item)return !line.complete;const payment=purchasePaymentProgress(item);return !payment.legacyPaidUnknown&&payment.outstandingCents!==0;}
  function lineComplete(line:Line){return line.remaining===0&&!lineDue(line);}
  function amount(line:Line){const item=purchases.get(line.purchaseId);return line.planned?line.estimateCents:item?purchasePaymentProgress(item).outstandingCents:null;}
  function moneyLabel(rows:Line[]){const values=rows.map(amount),unknown=values.filter(value=>value===null).length,known=values.reduce<number>((total,value)=>total+(value??0),0);return unknown?unknown===values.length?'金额待核对':cash(known)+' + '+unknown+' 款待核对':cash(known);}
  function paymentLabel(rows:Line[]){if(rows.every(line=>!lineDue(line)))return rows.some(line=>{const item=purchases.get(line.purchaseId);return line.sourcePaidAmountUnknown||!!item&&purchasePaymentProgress(item).legacyPaidUnknown;})?'已标记付款 · 金额待核对':'已结清';if(rows.some(line=>Number(line.paidCents)>0))return '部分付款';if(rows.some(line=>line.paidCents===null))return '实付待核对';return '未付款';}
- function approvalSummary(rows:Line[]){const labels=[...new Set(rows.flatMap(line=>line.approvals.map(item=>approvalLabel[item.status]||item.status)))];return labels.length?'付款单审批：'+labels.join('、'):'审批见详情';}
+ function approvalSummary(rows:Line[]){const labels=[...new Set(rows.flatMap(line=>line.approvals.map(item=>approvalLabel[item.status]||item.status)))];return labels.length?'付款单审批：'+labels.join('、'):'';}
  function amountCaption(rows:Line[]){return rows.some(l=>l.planned&&Number(l.paidCents)>0&&l.settled===0)?'未结清桶金额（含订金）':'待付金额';}
  const selectedLines=lines.filter(line=>selected.includes(line.purchaseId)&&line.planned&&lineDue(line)),selectedSupplier=selectedLines[0]?.supplierId;
  function choose(line:Line){if(!guard())return;setSelected(previous=>previous.includes(line.purchaseId)?previous.filter(id=>id!==line.purchaseId):[...previous,line.purchaseId]);}
@@ -354,34 +373,95 @@ function UnifiedOrdersWorkspace({state,me,revision,disabled=false,onManageOrder,
  const supplierOptions=[...new Map(lines.filter(line=>line.supplierId).map(line=>[line.supplierId,line.supplierName])).entries()].sort((a,b)=>a[1].localeCompare(b[1],'zh-CN'));
  const visiblePending=pendingRows.filter(item=>matchesText(item.beerName+' '+item.supplierName)&&(!supplier||item.supplierName===supplierOptions.find(([id])=>id===supplier)?.[1]));
  const counts={all:groups.length,receive:groups.filter(item=>item.lines.some(line=>line.remaining>0)).length,pay:groups.filter(item=>item.lines.some(line=>lineDue({...line,orderId:item.id,number:item.number}))).length,missing:pendingRows.length,complete:groups.filter(item=>item.lines.every(line=>lineComplete({...line,orderId:item.id,number:item.number}))).length};
- function clearFilters(){if(guard()){setQuery('');setSupplier('');setFrom('');setTo('');setFilter('all');}}
+ function clearFilters(){if(guard()){setQuery('');setSupplier('');setFrom('');setTo('');setFilter(combineFrom?'pay':'all');}}
  function orderRow(item:PurchaseOrderGroup){
   const rows=lines.filter(line=>line.orderId===item.id),remaining=rows.reduce((n,line)=>n+line.remaining,0),received=rows.reduce((n,line)=>n+line.received,0),quantity=rows.reduce((n,line)=>n+line.ordered-line.cancelled,0),names=[...new Set(rows.map(line=>line.beerName))],suppliers=[...new Set(rows.map(line=>line.supplierName||'供应商待核对'))];
-  return <article className="ow-order" key={item.id} aria-label={'订购单 '+item.number}><div className="ow-order-main"><strong>{suppliers.join('、')}</strong><p className="ow-beer-summary">{names.slice(0,2).join('、')}{names.length>2?' 等 '+names.length+' 款':''}</p><small>{rows[0]?.orderDate||'订购日待补'} · {item.number}</small><small>{approvalSummary(rows)}</small></div><div className="ow-progress"><span className={'ow-status'+(remaining?' is-pending':'')}>{quantity===0?'已取消':remaining?received?'部分到货':'待到货':'已收齐'}</span><small>已收 {received} / {quantity} 桶</small></div><div className="ow-amount"><strong>{moneyLabel(rows)}</strong><small>{amountCaption(rows)} · {paymentLabel(rows)}</small></div><Button variant="ghost" disabled={disabled||!!invoice} onClick={()=>openOrder(item.id)}>查看详情 →</Button>{canEditOrderBase(me)&&<OrderBaseEditor orderId={item.id} disabled={disabled||!!invoice} onSaved={refreshAll}/>}</article>;
+  const approval=approvalSummary(rows);
+  return <article className="ow-order" key={item.id} aria-label={'订购单 '+item.number}><div className="ow-order-main"><strong>{suppliers.join('、')}</strong><p className="ow-beer-summary">{names.slice(0,2).join('、')}{names.length>2?' 等 '+names.length+' 款':''}</p><small>{rows[0]?.orderDate||'订购日待补'} · {item.number}</small>{approval&&<small className="ow-audit">{approval}</small>}</div><div className="ow-progress"><span className={'ow-status'+(quantity===0?' is-cancelled':remaining?' is-pending':'')}>{quantity===0?'已取消':remaining?received?'部分到货':'待到货':'已收齐'}</span><small>已收 {received} / {quantity} 桶</small>{quantity>0&&<progress aria-label="已收桶数" max={quantity} value={received}/>}</div><div className="ow-amount"><strong>{moneyLabel(rows)}</strong><small>{amountCaption(rows)} · {paymentLabel(rows)}</small></div><div className="ow-row-buttons"><Button variant="ghost" disabled={disabled||!!invoice} onClick={()=>openOrder(item.id)}>查看详情 →</Button>{canEditOrderBase(me)&&<OrderBaseEditor orderId={item.id} purchases={state.purchases} beforeOpen={guard} disabled={disabled||!!invoice} onSaved={()=>baseSaved(item.id)}/>}</div></article>;
  }
- function lineRow(line:Line){return <article className="ow-order ow-line" key={line.purchaseId}><div className="ow-order-main"><strong>{line.beerName}</strong><p>{line.supplierName||'供应商待核对'}</p><small>{line.orderDate||'订购日待补'} · {line.number}</small></div><div className="ow-progress"><span>{line.liters} L · {line.ordered-line.cancelled} 桶</span><small>已收 {line.received} · 未收 {line.remaining} 桶</small></div><div className="ow-amount"><strong>{moneyLabel([line])}</strong><small>{amountCaption([line])} · {paymentLabel([line])}</small></div><div className="ow-line-actions"><Button variant="ghost" disabled={disabled||!!invoice} onClick={()=>openOrder(line.orderId,line.purchaseId)}>查看明细 →</Button>{canPay&&line.planned&&lineDue(line)&&<label className="ow-select"><input type="checkbox" aria-label={'选择付款明细 '+line.beerName+' '+line.lineId} checked={selectedLines.some(item=>item.purchaseId===line.purchaseId)} disabled={disabled||!!invoice||!!selectedSupplier&&selectedSupplier!==line.supplierId} onChange={()=>choose(line)}/>选入付款单</label>}</div></article>;}
+ function lineRow(line:Line){return <article className="ow-order ow-line" key={line.purchaseId}><div className="ow-order-main"><strong>{line.beerName}</strong><p>{line.supplierName||'供应商待核对'}</p><small>{line.orderDate||'订购日待补'} · {line.number}</small></div><div className="ow-progress"><span>{line.liters} L · {line.ordered-line.cancelled} 桶</span><small>已收 {line.received} · 未收 {line.remaining} 桶</small></div><div className="ow-amount"><strong>{moneyLabel([line])}</strong><small>{amountCaption([line])} · {paymentLabel([line])}</small></div><div className="ow-line-actions"><Button variant="ghost" disabled={disabled||!!invoice} onClick={()=>openOrder(line.orderId,line.purchaseId)}>查看明细 →</Button>{canPay&&line.planned&&lineDue(line)&&<label className="ow-select"><input type="checkbox" aria-label={'选择付款明细 '+line.beerName+' '+line.lineId} checked={selectedLines.some(item=>item.purchaseId===line.purchaseId)} disabled={disabled||!!invoice||!!selectedSupplier&&selectedSupplier!==line.supplierId} onChange={()=>choose(line)}/>加入合并付款</label>}</div></article>;}
+ const detailTotals=groupLines.map(line=>{
+  const item=purchases.get(line.purchaseId);
+  return item?purchasePaymentProgress(item):null;
+ });
+ function summaryAmount(amounts:(number|null|undefined)[]){
+  return amounts.some(value=>value==null)?'金额待核对':cash(amounts.reduce<number>((total,value)=>total+(value??0),0));
+ }
+ const remainingAmounts=detailTotals.map(total=>total?.outstandingCents);
+ const hasCredit=remainingAmounts.some(value=>value!=null&&value<0);
  const rawDetails=(rows:Line[])=>rows.map(line=><div key={line.purchaseId} className="ow-original-record">{renderPurchaseDetails?renderPurchaseDetails(line.purchaseId,closeDetails):<p>原始明细暂不可用，请返回列表重新打开。</p>}</div>);
  return <section className="orders-unified-workspace" aria-label="订购单统一工作区">
-  <div className="ow-filter-tabs" role="group" aria-label="筛选订单状态">{([{id:'all',label:'全部订单'},{id:'receive',label:'待收货'},{id:'pay',label:'待付款'},{id:'missing',label:'待补资料'},{id:'complete',label:'已完成'}] as const).map(item=><button key={item.id} type="button" aria-pressed={filter===item.id} disabled={disabled||!!invoice} onClick={()=>{if(guard())setFilter(item.id);}}>{item.label}<span>{counts[item.id]}{item.id==='missing'?' 款':' 单'}</span></button>)}</div>
-  <div className="ow-filters"><label className="ow-search">搜索订购单<Input type="search" value={query} placeholder="酒款、酒厂、供应商或订单号" disabled={disabled||!!invoice} onChange={e=>{if(guard())setQuery(e.target.value);}}/></label><label>供应商<select value={supplier} disabled={disabled||!!invoice} onChange={e=>{if(guard())setSupplier(e.target.value);}}><option value="">全部供应商</option>{supplierOptions.map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>{filter!=='missing'&&<><label>订购日起<Input type="date" value={from} disabled={disabled||!!invoice} onChange={e=>{if(guard())setFrom(e.target.value);}}/></label><label>订购日止<Input type="date" value={to} disabled={disabled||!!invoice} onChange={e=>{if(guard())setTo(e.target.value);}}/></label></>}{filter!=='missing'&&<label>查看方式<select value={view} disabled={disabled||!!invoice} onChange={e=>{if(guard())setView(e.target.value as OrderView);}}><option value="orders">按订单查看</option><option value="lines">按酒款明细</option><option value="suppliers">按供应商分组</option></select></label>}</div>
+  <div className="ow-filter-tabs" role="group" aria-label="筛选订单状态">{([{id:'all',label:'全部订单'},{id:'receive',label:'待收货'},{id:'pay',label:'待付款'},{id:'missing',label:'待补资料'},{id:'complete',label:'已完成'}] as const).map(item=><button key={item.id} type="button" aria-pressed={filter===item.id} disabled={disabled||!!invoice} onClick={()=>{if(guard()){setFilter(item.id);if(combineFrom&&item.id!=='pay'){setSelected([]);setCombineFrom(null);setView(combineFrom.view);}}}}>{item.label}<span>{counts[item.id]}{item.id==='missing'?' 款':' 单'}</span></button>)}</div>
+  <div className="ow-filters"><label className="ow-search">搜索订购单<span><Search size={16} aria-hidden="true"/><Input type="search" value={query} placeholder="酒款、酒厂、供应商或订单号" disabled={disabled||!!invoice} onChange={e=>{if(guard())setQuery(e.target.value);}}/></span></label><label>供应商<select value={supplier} disabled={disabled||!!invoice} onChange={e=>{if(guard())setSupplier(e.target.value);}}><option value="">全部供应商</option>{supplierOptions.map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>{filter!=='missing'&&<><label>订购日起<Input type="date" value={from} disabled={disabled||!!invoice} onChange={e=>{if(guard())setFrom(e.target.value);}}/></label><label>订购日止<Input type="date" value={to} disabled={disabled||!!invoice} onChange={e=>{if(guard())setTo(e.target.value);}}/></label></>}{filter!=='missing'&&<label>查看方式<select value={view} disabled={disabled||!!invoice} onChange={e=>{if(guard()){setView(e.target.value as OrderView);if(e.target.value==='orders'){setSelected([]);setCombineFrom(null);}}}}><option value="orders">按订单查看</option><option value="lines">按酒款明细</option><option value="suppliers">按供应商分组</option></select></label>}</div>
   {from&&to&&from>to&&filter!=='missing'&&<p className="error-box" role="alert">起始日期不能晚于结束日期，请调整筛选。</p>}
   {error&&<p role="alert" className="error-box">{error} <Button variant="outline" disabled={loading} onClick={()=>refresh(value=>value+1)}>重新读取</Button></p>}
   {loading&&<p role="status" className="muted">正在读取订购单…</p>}
-  {read&&<><div className="ow-result-heading"><span role="status">{filter==='missing'?'显示 '+visiblePending.length+' 款待补资料':view==='lines'?'显示 '+visibleLines.length+' 条明细 / '+shown.length+' 单':'显示 '+shown.length+' / '+groups.length+' 笔订单'}</span><Button variant="ghost" disabled={disabled||!!invoice} onClick={clearFilters}>清空筛选</Button></div>
+  {read&&<><div className="ow-result-heading">
+    <div className="ow-list-tools">{canPay&&<Button variant="outline" disabled={disabled||!!invoice} onClick={combine}>{combineFrom?'退出合并付款':'合并付款'}</Button>}
+    <span role="status">{filter==='missing'?'显示 '+visiblePending.length+' 款待补资料':view==='lines'?'显示 '+visibleLines.length+' 条明细 / '+shown.length+' 单':'显示 '+shown.length+' / '+groups.length+' 笔订单'}</span></div><Button variant="ghost" disabled={disabled||!!invoice} onClick={clearFilters}>清空筛选</Button></div>
+   {combineFrom&&<p className="ow-helper">请勾选同一家供应商的待付款明细，再上传付款单核对。退出合并付款会清空选择。</p>}
+   {!group&&savedBase&&<p role="status" className="ow-helper">底单已更正。{loading?'正在更新列表…':''}</p>}
    {filter==='missing'?<><PendingReservations rows={visiblePending} canViewCatalog={can(me,'catalog.view')}/>{!visiblePending.length&&<div className="ow-empty">没有符合条件的待补资料。</div>}</>:<>
-    <div className="ow-order-list">{view==='orders'&&shown.map(orderRow)}{view==='lines'&&visibleLines.map(lineRow)}{view==='suppliers'&&[...new Set(visibleLines.map(line=>line.supplierId))].map(id=><section key={id} className="ow-supplier-group"><h3>{visibleLines.find(line=>line.supplierId===id)?.supplierName||'供应商待核对'}</h3>{visibleLines.filter(line=>line.supplierId===id).map(lineRow)}</section>)}{!shown.length&&<div className="ow-empty"><h3>{groups.length?'没有符合条件的订单':'还没有订购单'}</h3><p>{groups.length?'调整酒款、供应商、日期或状态条件。':'从上方新建订购单或导入原单开始，实际收货时才增加库存。'}</p></div>}</div>
+    <div className="ow-order-list">
+     {shown.length>0&&view!=='suppliers'&&<div className="ow-columns" aria-hidden="true">
+      <span>{view==='orders'?'供应商与酒款':'酒款与供应商'}</span><span>收货进度</span><span>待付与结算</span><span>操作</span>
+     </div>}
+     {view==='orders'&&shown.map(orderRow)}{view==='lines'&&visibleLines.map(lineRow)}{view==='suppliers'&&[...new Set(visibleLines.map(line=>line.supplierId))].map(id=><section key={id} className="ow-supplier-group"><h3>{visibleLines.find(line=>line.supplierId===id)?.supplierName||'供应商待核对'}</h3>{visibleLines.filter(line=>line.supplierId===id).map(lineRow)}</section>)}{!shown.length&&<div className="ow-empty"><h3>{groups.length?'没有符合条件的订单':'还没有订购单'}</h3><p>{groups.length?'调整酒款、供应商、日期或状态条件。':'从上方新建订购单或导入原单开始，实际收货时才增加库存。'}</p></div>}</div>
     {filter==='all'&&pendingRows.length>0&&<div className="ow-pending-entry"><span><b>资料待补 {pendingRows.length} 款</b><small>补成正式订单后计入到货与待付款汇总</small></span><Button variant="ghost" disabled={disabled||!!invoice} onClick={()=>{if(guard()){setFilter('missing');setQuery('');setSupplier('');}}}>去补资料 →</Button></div>}
    </>}
-   {selectedLines.length>0&&<div className="ow-selection" role="region" aria-label="已选待付款明细"><span>{selectedLines[0].supplierName} · 已选 {selectedLines.length} 条</span><div className="supplier-actions"><Button disabled={disabled||!!invoice} onClick={()=>{if(guard())setInvoice(selectedLines.map(line=>line.purchaseId));}}>上传付款单并核对</Button><Button variant="ghost" disabled={disabled||!!invoice} onClick={()=>{if(guard())setSelected([]);}}>清空选择</Button></div></div>}
+   {!group&&selectedLines.length>0&&<div className="ow-selection" role="region" aria-label="已选待付款明细"><span>{selectedLines[0].supplierName} · 已选 {selectedLines.length} 条 · {amountCaption(selectedLines)} {moneyLabel(selectedLines)}</span><div className="supplier-actions"><Button disabled={disabled||!!invoice} onClick={()=>{if(guard())setInvoice(selectedLines.map(line=>line.purchaseId));}}>上传付款单并核对</Button><Button variant="ghost" disabled={disabled||!!invoice} onClick={()=>{if(guard())setSelected([]);}}>清空选择</Button></div></div>}
   </>}
   <dialog className="ow-detail-dialog" ref={dialog} aria-labelledby="ow-detail-title" onCancel={event=>{event.preventDefault();closeDetails();}}>
-   {group&&<><header className="ow-detail-header"><div><p>订购单详情</p><h2 id="ow-detail-title">{[...new Set(groupLines.map(line=>line.supplierName||'供应商待核对'))].join('、')}</h2><small>{group.number} · {groupLines[0]?.orderDate||'订购日待补'} · {groupLines.length} 款</small></div><Button variant="ghost" aria-label="关闭订单详情并返回列表" disabled={disabled||!!invoice} onClick={()=>closeDetails()}>关闭</Button></header>
-    <div className="ow-detail-summary"><span>已收 <b>{groupLines.reduce((n,line)=>n+line.received,0)}</b> / {groupLines.reduce((n,line)=>n+line.ordered-line.cancelled,0)} 桶</span><span>{amountCaption(groupLines)} <b>{moneyLabel(groupLines)}</b></span>{onManageOrder&&<Button variant="ghost" disabled={disabled||!!invoice} onClick={()=>{const id=group.id;if(closeDetails(false))onManageOrder(id);}}>管理此订单</Button>}</div>
+   {group&&<>
+    <header className="ow-detail-header">
+     <div className="ow-heading"><h2 id="ow-detail-title">{[...new Set(groupLines.map(line=>line.supplierName||'供应商待核对'))].join('、')}</h2>
+      <small>{group.number} · {groupLines[0]?.orderDate||'订购日待补'} · {groupLines.length} 款</small>
+     </div>
+     <div className="ow-head-actions">
+      {canEditOrderBase(me)&&<OrderBaseEditor key={group.id} orderId={group.id} purchases={state.purchases} beforeOpen={guard} disabled={disabled||!!invoice||loading} onSaved={()=>baseSaved(group.id)}/>}
+      {onManageOrder&&<details className="ow-more" onKeyDown={e=>{if(e.key==="Escape"&&e.currentTarget.open){e.preventDefault();e.stopPropagation();e.currentTarget.open=false;e.currentTarget.querySelector("summary")?.focus();}}} onBlur={e=>{if(e.relatedTarget&&!e.currentTarget.contains(e.relatedTarget))e.currentTarget.open=false;}}>
+       <summary>更多操作</summary>
+       <div><Button variant="ghost" disabled={disabled||!!invoice} onClick={()=>{const id=group.id;if(closeDetails(false))onManageOrder(id);}}>删除订单与回收站</Button></div>
+      </details>}
+      <Button variant="ghost" aria-label="关闭订单详情并返回列表" disabled={disabled||!!invoice} onClick={()=>closeDetails()} title="关闭"><X aria-hidden="true" size={20}/></Button>
+     </div>
+    </header>
+    <div className="ow-detail-summary" aria-label="收货与付款汇总">
+     <span>收货进度<b>已收 {groupLines.reduce((n,line)=>n+line.received,0)} / {groupLines.reduce((n,line)=>n+line.ordered-line.cancelled,0)} 桶</b></span>
+     <span>实际已付<b>{summaryAmount(groupLines.map(line=>line.paidCents))}</b></span>
+     <span className="ow-due">预计待付<b>{hasCredit?'有差额待核对':summaryAmount(remainingAmounts)}</b></span>
+    </div>
+    {savedBase===group.id&&<p role="status" className="ow-helper">底单已更正。{loading?'正在更新订单…':''}</p>}
+    {error&&<p role="alert" className="error-box">{error}<Button variant="outline" disabled={loading} onClick={()=>refresh(value=>value+1)}>重新读取</Button></p>}
     <div className="ow-detail-tabs" role="group" aria-label="订单详情栏目">{detailTabs.map(item=><button key={item.id} type="button" aria-pressed={tab===item.id} disabled={disabled||!!invoice} onClick={()=>switchTab(item.id)}>{item.label}</button>)}</div>
-    <div className="ow-detail-body" id="booking-original">
-     {tab==='items'&&groupLines.map(line=><article key={line.purchaseId} className="ow-detail-line" data-workspace-line={line.purchaseId} tabIndex={-1}><header><div><h3>{line.beerName}</h3><small>{line.liters} L / 桶 · 明细 {line.lineId}</small></div><strong>{moneyLabel([line])}</strong></header><dl><div><dt>订购 / 实收 / 取消</dt><dd>{line.ordered} / {line.received} / {line.cancelled} 桶</dd></div><div><dt>预计到货</dt><dd>{arrival(line.expectedArrival)}</dd></div><div><dt>实付价（元/桶）</dt><dd>{line.purchaseCost?'¥'+line.purchaseCost:'待核对'}</dd></div></dl>{line.orderNote&&<p>订购备注：{line.orderNote}</p>}<div className="supplier-actions">{canReceive&&line.remaining>0&&<Button disabled={disabled||!!invoice} onClick={()=>receive(line)}>到店收货</Button>}<Button variant="outline" disabled={disabled||!!invoice} onClick={()=>{if(guard()){setFocusId(line.purchaseId);setTab('files');}}}>查看原始明细</Button></div></article>)}
-     {tab==='arrival'&&<>{groupLines.map(line=><article key={line.purchaseId} className="ow-detail-line"><h3>{line.beerName}</h3><p>已收 {line.received} 桶 · 未收 {line.remaining} 桶 · 取消 {line.cancelled} 桶</p><p>预计 {arrival(line.expectedArrival)}{line.originalArrival&&' · 首次预计 '+arrival(line.originalArrival)}</p>{line.planned&&canEdit&&line.remaining>0&&!disabled&&<PlanChange line={line} revision={read!.revision} onDone={refreshAll}/>}<div className="supplier-actions">{canReceive&&line.remaining>0&&<Button disabled={disabled||!!invoice} onClick={()=>receive(line)}>到店收货</Button>}<Button variant="outline" disabled={disabled||!!invoice} onClick={()=>{if(guard()){setFocusId(line.purchaseId);setTab('files');}}}>物流记录与原始凭证</Button></div></article>)}</>}
-     {tab==='payment'&&<>{canPay&&<OrderApprovalPanel key={'approval:'+group.id+identity} orderId={group.id} identity={identity} initialOpen={approvalEntry} disabled={disabled||!!invoice} canConfigure={can(me,'supplier.view')&&can(me,'purchase.view')&&canPay} onConfigure={()=>closeDetails(false)} onSaved={refreshAll}/>}<h3 className="ow-subheading">单据与实际付款</h3>{groupLines.filter(line=>line.planned).map(line=><article key={line.purchaseId} className="ow-detail-line"><h4>{line.beerName}</h4><dl><div><dt>未结清桶金额</dt><dd>{cash(line.estimateCents)}</dd></div><div><dt>实际已付</dt><dd>{line.sourcePaidAmountUnknown?'源表已付，金额待核对':cash(line.paidCents)}</dd></div><div><dt>已核对单据余额</dt><dd>{line.checkedAmountCents===null?'无已核对单据':cash(line.actualBalanceCents)}</dd></div><div><dt>结清 / 有效桶数</dt><dd>{line.settled} / {line.ordered-line.cancelled} 桶</dd></div><div><dt>实付价（元/桶）</dt><dd>{line.purchaseCost?'¥'+line.purchaseCost:'待核对'}</dd></div><SettlementDifference line={line}/></dl><div className="supplier-actions">{canPay&&<Button disabled={disabled||!!invoice} onClick={()=>{if(guard())setInvoice([line.purchaseId]);}}>查看付款单 / 办理实付</Button>}{canPay&&lineDue(line)&&<label className="ow-select"><input type="checkbox" checked={selectedLines.some(item=>item.purchaseId===line.purchaseId)} disabled={disabled||!!invoice||!!selectedSupplier&&selectedSupplier!==line.supplierId} onChange={()=>choose(line)}/>选入跨单付款</label>}</div></article>)}{rawDetails(groupLines.filter(line=>!line.planned))}{!canPay&&<p className="muted">当前账号可查看付款进度，办理付款需要对应权限。</p>}</>}
+    <div className="ow-detail-body" id="booking-original" key={editVersion}>
+     {tab==='items'&&groupLines.map(line=><article key={line.purchaseId} className="ow-detail-line ow-product" data-workspace-line={line.purchaseId} tabIndex={-1}><header><div><h3>{line.beerName}</h3><small>{line.liters} L / 桶 · 明细 {line.lineId}</small>{line.beerId&&<SourceDataButton me={me} beerId={line.beerId} purchaseId={line.purchaseId} disabled={disabled||!!invoice||loading}/>}</div><strong><small>订购金额{line.cancelled>0?'（取消前）':''}</small> {cash(line.originalEstimateCents)}</strong></header>
+      <dl>
+       <div><dt>订购单价</dt><dd>{line.purchaseCost?'¥'+line.purchaseCost+' / 桶':'待核对'}</dd></div>
+       <div><dt>订购数量</dt><dd>{line.ordered} 桶{line.cancelled>0&&<small> · 已取消 {line.cancelled} 桶</small>}</dd></div>
+       <div><dt>实际收货</dt><dd>{line.received} 桶{line.remaining>0&&<small> · 待收 {line.remaining} 桶</small>}</dd></div>
+       <div><dt>预计到货</dt><dd>{arrival(line.expectedArrival)}</dd></div>
+      </dl>{line.orderNote&&<p>订购备注：{line.orderNote}</p>}<div className="supplier-actions">{canReceive&&line.remaining>0&&<Button disabled={disabled||!!invoice} onClick={()=>receive(line)}>到店收货</Button>}<Button variant="outline" disabled={disabled||!!invoice} onClick={()=>{if(guard()){setFocusId(line.purchaseId);setTab('files');}}}>查看原始明细</Button></div></article>)}
+     {tab==='arrival'&&<>{groupLines.map(line=><article key={line.purchaseId} className="ow-detail-line ow-arrival"><header><h3>{line.beerName}</h3><span className={'ow-status'+(line.remaining?' is-pending':'')}>{line.remaining?'待收 '+line.remaining+' 桶':line.ordered===line.cancelled?'已取消':'已收齐'}</span></header>
+       <dl><div><dt>实际收货</dt><dd>已收 {line.received} 桶 · 未收 {line.remaining} 桶 · 取消 {line.cancelled} 桶</dd></div><div><dt>预计到货</dt><dd>{arrival(line.expectedArrival)}{line.originalArrival&&line.originalArrival!==line.expectedArrival&&<small> · 首次预计 {arrival(line.originalArrival)}</small>}</dd></div></dl>{line.planned&&canEdit&&line.remaining>0&&!disabled&&<PlanChange line={line} revision={read!.revision} onDone={refreshAll}/>}<div className="supplier-actions">{canReceive&&line.remaining>0&&<Button disabled={disabled||!!invoice} onClick={()=>receive(line)}>到店收货</Button>}<Button variant="outline" disabled={disabled||!!invoice} onClick={()=>{if(guard()){setFocusId(line.purchaseId);setTab('files');}}}>物流记录与原始凭证</Button></div></article>)}</>}
+     {tab==='payment'&&<>
+      {canPay&&<OrderApprovalPanel key={'approval:'+group.id+identity} orderId={group.id} identity={identity} initialOpen={approvalEntry} disabled={disabled||!!invoice} canConfigure={can(me,'supplier.view')&&can(me,'purchase.view')&&canPay} onConfigure={()=>closeDetails(false)} onSaved={refreshAll}/>}
+      {groupLines.some(line=>line.planned)&&<h3 className="ow-subheading">按酒款核对付款单</h3>}
+      {groupLines.filter(line=>line.planned).map(line=><article key={line.purchaseId} className="ow-detail-line ow-payment-line">
+       <header><div><h4>{line.beerName}</h4>
+        <small>订购单价 {line.purchaseCost?'¥'+line.purchaseCost+' / 桶':'待核对'} · 已结清 {line.settled} / {line.ordered-line.cancelled} 桶</small>
+       </div>
+       {canPay&&<Button variant="outline" disabled={disabled||!!invoice} onClick={()=>{if(guard())setInvoice([line.purchaseId]);}}>{line.checkedAmountCents===null?'核对本款付款单':'查看本款付款单'}</Button>}</header>
+       <dl>
+        <div><dt>订购金额{line.cancelled>0?'（取消前）':''}</dt><dd>{cash(line.originalEstimateCents)}</dd></div>
+        <div><dt>实际已付</dt><dd>{line.sourcePaidAmountUnknown?'源表已付，金额待核对':cash(line.paidCents)}</dd></div>
+        <div><dt>付款单余额</dt><dd>{line.checkedAmountCents===null?'尚未核对':cash(line.actualBalanceCents)}</dd></div>
+        <SettlementDifference line={line}/>
+       </dl>
+      </article>)}
+      {rawDetails(groupLines.filter(line=>!line.planned))}
+      {!canPay&&<p className="muted">当前账号可查看付款进度，办理付款需要对应权限。</p>}
+     </>}
      {tab==='files'&&<>{rawDetails(focusId?groupLines.filter(line=>line.purchaseId===focusId):groupLines)}{focusId&&groupLines.length>1&&<Button variant="ghost" disabled={disabled||!!invoice} onClick={()=>{if(guard())setFocusId('');}}>查看本单全部原始明细</Button>}{groupLines.map(line=><details key={line.purchaseId} className="ow-record-history"><summary>{line.beerName} · 变更与实付记录（{line.history.length}）</summary><p>录入人 {line.createdBy} · {new Date(line.createdAt).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai'})}</p>{line.history.length?<ul>{line.history.map((entry,index)=><li key={index}>{new Date(entry.at).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai'})} · {changeLabel[entry.kind]} {entry.quantity} 桶 · {entry.by}{entry.from&&' · '+arrival(entry.from)+' → '+arrival(entry.to||'')}{entry.amountCents!==undefined&&' · '+cash(entry.amountCents)}{entry.reason&&' · '+entry.reason}</li>)}</ul>:<p>暂无变更记录。</p>}</details>)}</>}
     </div>
    </>}

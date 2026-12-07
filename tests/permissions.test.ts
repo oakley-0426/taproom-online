@@ -42,11 +42,13 @@ stored.deny=[];stored.passwordVersion=1;await assert.rejects(()=>authorizeCommit
 const legacy=await resolveUser(fakeDb,{_id:'legacy',username:'old',role:'admin'});assert.equal(legacy.templateId,'legacy-admin');assert(can(legacy,'supplier.edit'));assert(!can(legacy,'inventory.assign'));
 const owner=await resolveUser(fakeDb,{_id:'owner',username:'boss',role:'staff'});assert(owner.isOwner);assert(!can(owner,'employee.create'));assert(!can(owner,'supplier.edit'));assert(can(owner,'inventory.assign'));
 const masterWrites=['catalog.edit','beer.edit','beer.image','beer.label','beer.receive-create'] as const;
-for(const [templateId,id] of [['owner','owner'],['staff','staff'],['readonly','viewer'],['legacy-admin','old'],['developer','unverified']]){
+for(const [templateId,id] of [['owner','unverified-owner'],['staff','staff'],['readonly','viewer'],['legacy-admin','old'],['developer','unverified']]){
  const subject=await resolveUser(fakeDb,{_id:id,role:'admin',templateId,allow:[...masterWrites,'inventory.receive','beer.view']});
  for(const permission of masterWrites)assert(!can(subject,permission),templateId+' cannot maintain beer data via a grant');
  assert(can(subject,'inventory.receive'));assert(can(subject,'beer.view'));assert(canPrepareOrder(subject,'beer.edit'));assert(canPrepareOrder(subject,'catalog.edit'));assert(!canPrepareOrder(subject,'beer.image'));
 }
+const actualOwner=await resolveUser(fakeDb,{_id:'owner',username:'boss',role:'admin'});
+for(const p of masterWrites)assert(can(actualOwner,p));
 const developer=await resolveUser(fakeDb,{_id:'dev',accountType:'developer'});
 for(const p of masterWrites)assert(can(developer,p));
 stored.templateId='manager';stored.passwordVersion=0;stored.deny=['beer.label'];

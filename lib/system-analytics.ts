@@ -11,7 +11,7 @@ export type AnalyticsSources={suppliers:AnalyticsSupplier[];internalAccounts:Ana
 export type AnalyticsPurchaseRow={id:string;orderNumber:string;beerId:string;beerName:string;supplierId:string;supplierName:string;supplierNameSnapshot:string;orderedKegs:number;receivedKegs:number;outstandingKegs:number;liters:number;purchasePrice:string;knownAmount:number|null;paymentStatus:string;logistics:string;createdAt:string;href:string};
 export type AnalyticsSupplierRow={supplierId:string;supplierName:string;status:string;lines:number;orderedKegs:number;receivedKegs:number;outstandingKegs:number;knownAmount:number;missingPriceLines:number;submissions:number;pendingSubmissions:number;beerCount:number};
 export type AnalyticsSubmissionRow=AnalyticsSubmission&{supplierName:string;submittedAt:string;href:string};
-export type AnalyticsTapRow={tap:number;sessionId:string|null;kegId:string|null;beerId:string|null;beerName:string;paused:boolean;slot:string;firstAt:string|null};
+export type AnalyticsTapRow={tap:number|null;sessionId:string|null;kegId:string|null;beerId:string|null;beerName:string;paused:boolean;slot:string;firstAt:string|null};
 export type SystemManagementSnapshot={
  generatedAt:string;timezone:'Asia/Shanghai';filter:AnalyticsFilter;revision:number;businessDay:string;
  metrics:{beers:number;suppliers:number;physicalKegs:number;occupiedTaps:number;pausedTaps:number;orderedKegs:number;receivedKegs:number;outstandingKegs:number;knownPurchaseAmount:number;missingPriceLines:number;pendingSubmissions:number};
@@ -22,7 +22,7 @@ export type SystemManagementSnapshot={
  activity:{events:number;reports:number;stocktakes:number};notes:string[];
 };
 
-const inventoryStatuses=[['ready','未上枪'],['active','在售'],['partial','部分剩余'],['hold','异常待处理'],['empty','已售罄'],['discarded','已报废'],['returned','已退货']] as const;
+const inventoryStatuses=[['ready','未上枪'],['active','在售'],['partial','部分剩余'],['hold','异常待处理'],['empty','已售罄'],['discarded','已报废'],['returned','已退货'],['voided','已更正出库']] as const;
 const submissionStatuses=[['pending_review','待审核'],['accepted','已接受'],['rejected','已退回'],['changes_requested','待补充']] as const;
 const physicalStatuses=new Set(['ready','active','partial','hold']);
 export function shanghaiDay(value:string|Date):string{
@@ -55,7 +55,7 @@ export function buildSystemAnalytics(state:Store,revision:number,sources:Analyti
  }).sort((a,b)=>b.outstandingKegs-a.outstandingKegs||a.supplierName.localeCompare(b.supplierName,'zh-CN'));
  const activeSessions=state.sessions.filter(row=>!row.end),taps:AnalyticsTapRow[]=Array.from({length:20},(_,index)=>{
   const tap=index+1,binding=activeSessions.find(row=>row.tap===tap),keg=binding?state.kegs.find(row=>row.id===binding.kegId):null;
-  return {tap,sessionId:binding?.id||null,kegId:keg?.id||null,beerId:keg?.beerId||null,beerName:keg?beerById.get(keg.beerId)?.name||'酒款主档缺失':'空闲',paused:binding?.paused===true,slot:binding?.slot||'',firstAt:keg?.firstAt||null};
+  return {tap:binding&&binding.tapSource!=='specified'?null:tap,sessionId:binding?.id||null,kegId:keg?.id||null,beerId:keg?.beerId||null,beerName:keg?beerById.get(keg.beerId)?.name||'酒款主档缺失':'空闲',paused:binding?.paused===true,slot:binding?.slot||'',firstAt:keg?.firstAt||null};
  });
  const liveKegs=state.kegs.filter(row=>physicalStatuses.has(row.status)).map(row=>({id:row.id,beerId:row.beerId,beerName:beerById.get(row.beerId)?.name||'酒款主档缺失',status:row.status,liters:row.liters,slot:row.slot,expires:row.expires,arrived:row.arrived,firstAt:row.firstAt}));
  const trend=new Map<string,number>();for(const row of submissions){const day=shanghaiDay(row.createdAt);trend.set(day,(trend.get(day)||0)+1);}
@@ -68,6 +68,6 @@ export function buildSystemAnalytics(state:Store,revision:number,sources:Analyti
   submissions:{rows:submissions,byStatus:submissionStatuses.map(([key,label])=>({key,label,count:submissions.filter(row=>row.status===key).length})),trend:[...trend].sort(([a],[b])=>a.localeCompare(b)).map(([day,count])=>({day,count}))},
   accounts:{internal:{total:internal.length,enabled:internal.filter(row=>!row.disabled).length,disabled:internal.filter(row=>row.disabled).length,mustChangePassword:internal.filter(row=>row.mustChangePassword).length,rows:internal},suppliers:{total:accounts.length,enabled,disabled:accounts.filter(row=>row.disabled).length,blockedByMaster:accounts.filter(row=>!row.disabled&&supplierById.get(row.supplierId)?.status!=='active').length,mustChangePassword:accounts.filter(row=>row.mustChangePassword).length,unopened:sources.suppliers.filter(row=>!accounts.some(account=>account.supplierId===row.id)).length}},
   activity:{events:state.events.filter(row=>inRange(row.occurredAt,filter)).length,reports:state.reports.filter(row=>inRange(row.at,filter)).length,stocktakes:state.counts.filter(row=>inRange(row.start,filter)).length},
-  notes:['实时库存包括未上枪、在售、部分剩余与异常待处理酒桶；暂停仍占用物理酒头，不估算剩余升数。','日期含首尾，按Asia/Shanghai自然日筛选采购创建、供应商提交及活动记录；实收及欠货为该批采购截至快照的累计进度。库存、酒头、主档与账号始终显示当前快照。','已知采购金额＝已记录每桶单价×订购桶数；缺失或无效单价独立列示，不当作零成本。付款状态不是实际支付流水，金额不代表营业收入、利润或应付账款。','采购实收数取原采购关联的酒桶编号数量，欠货＝订购数−实收数；供应商资料接受不等于采购、付款或入库。','酒款名称和供应商名称显示当前主档；采购、提交另保留当时供应商名称。采购及提交按记录全量汇总，未按名称猜测合并。'],
+  notes:['实时库存包括未上枪、在售、部分剩余与异常待处理酒桶；暂停和未设置酒头编号的绑定均计入占用数，不估算剩余升数。','日期含首尾，按Asia/Shanghai自然日筛选采购创建、供应商提交及活动记录；实收及欠货为该批采购截至快照的累计进度。库存、酒头、主档与账号始终显示当前快照。','已知采购金额＝已记录每桶单价×订购桶数；缺失或无效单价独立列示，不当作零成本。付款状态不是实际支付流水，金额不代表营业收入、利润或应付账款。','采购实收数取原采购关联的酒桶编号数量，欠货＝订购数−实收数；供应商资料接受不等于采购、付款或入库。','酒款名称和供应商名称显示当前主档；采购、提交另保留当时供应商名称。采购及提交按记录全量汇总，未按名称猜测合并。'],
  };
 }

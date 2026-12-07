@@ -1,3 +1,5 @@
+import {claimTap,correctKegBatch} from './keg-batch';
+import {canAdjustSource,correctableReceipt,protectedBoardKegs} from './source-data';
 import {paidUnitPrice} from './paid-unit-price';
 import {boardRotation,eligibleForImplicitReserve} from './board-rotation';
 import {dailyBoardSnapshot,dailyBoardText,type DailyBoardSnapshot} from './daily-board-report';
@@ -17,9 +19,9 @@ export function beerOperatingRole(beer: Pick<Beer,'id'|'tags'|'operatingRole'>):
  return ['fixed-normal','fixed-chat','fixed-east','fixed-maao'].includes(beer.id) ? '常驻' : '';
 }
 export type Beer={operatingRole?:OperatingRole;board?:BeerBoardId|'';ibu?:string;breweryEnglishName?:string;catalogCupId?:string;styleLabel?:string;originLabel?:string;catalog?:Record<string,string>;imageUrl?:string;id:string;name:string;brewery:string;style:string;origin:string;abv:string;tags:string[]};
-export type Keg={openingInventory?:boolean;openingInventoryAt?:string;purchasePrice?:string;purchaseId?:string;id:string;beerId:string;liters:number;slot:string;produced:string;expires:string;arrived:string;status:'ready'|'active'|'partial'|'hold'|'empty'|'discarded'|'returned';firstAt:string|null;remaining:string;batch:string};
+export type Keg={shelfLifeDays?:number;openingInventory?:boolean;openingInventoryAt?:string;purchasePrice?:string;purchaseId?:string;id:string;beerId:string;liters:number;slot:string;produced:string;expires:string;arrived:string;status:'ready'|'active'|'partial'|'hold'|'empty'|'discarded'|'returned'|'voided';firstAt:string|null;remaining:string;batch:string};
 export type Session={id:string;kegId:string;tap:number;tapSource?:'automatic'|'specified'|'unknown';slot:string;start:string;end:string|null;endKind?:string;boardReserveMount?:boolean;previousWaitingKegId?:string;successorKegId?:string|null;successorPlanVersion?:number;paused:boolean;historical?:boolean};
-export type Event={actorId?:string;id:string;type:string;kegId?:string;slot?:string;summary:string;actor:string;occurredAt:string;recordedAt:string;day:string;reason:string};
+export type Event={sourceBeerId?:string;sourceChanges?:{field:string;before:string;after:string}[];sourceAdjustment?:{mode:'add'|'void';before:number;after:number};actorId?:string;id:string;type:string;kegId?:string;slot?:string;summary:string;actor:string;occurredAt:string;recordedAt:string;day:string;reason:string};
 export type Report={id:string;day:string;version:number;text:string;at:string;boardSnapshot?:DailyBoardSnapshot};
 export type Count={id:string;start:string;end:string|null;expected:{id:string;status:string;tap:number|null;tapUnspecified?:boolean}[];seen:{id:string;at:string;tap:number|null}[];summary:string;actor:string};
 // Empty slot is a real unarranged binding, never a synthetic sales position.
@@ -32,17 +34,20 @@ export const slots:Slot[]=BEER_BOARDS.flatMap((board,index)=>Array.from({length:
  const id=String.fromCharCode(65+index)+(offset+1);
  return {id,board:index,title:id,rule:''};
 }));
-export const statusNames:Record<string,string>={ready:'未开桶',active:'上枪中',partial:'余酒待用',hold:'异常待处理',empty:'已售罄',discarded:'已报废',returned:'已退货'};
+export const statusNames:Record<string,string>={ready:'未开桶',active:'上枪中',partial:'余酒待用',hold:'异常待处理',empty:'已售罄',discarded:'已报废',returned:'已退货',voided:'已更正出库'};
 export const uid=()=>crypto.randomUUID();
 export const dayOf=(iso:string)=>new Date(new Date(iso).getTime()+8*3600000).toISOString().slice(0,10);
 export {match} from './beer-board';
 export function availablePhysicalTaps(state: Pick<Store, 'sessions'>): number[] {
- const occupied = new Set(state.sessions.filter(session => !session.end).map(session => session.tap));
+ const active = state.sessions.filter(session => !session.end);
+ if(active.length>=20)return [];
+ const occupied = new Set(active.filter(session=>session.tapSource!=='automatic').map(session => session.tap));
  return Array.from({length: 20}, (_, index) => index + 1).filter(tap => !occupied.has(tap));
 }
 
 export function firstAvailableTap(state: Pick<Store, 'sessions'>, reserved?: ReadonlySet<number>): number | undefined {
- return availablePhysicalTaps(state).find(tap => !reserved?.has(tap));
+ const used = new Set(state.sessions.filter(row=>!row.end).map(row=>row.tap));
+ return Array.from({length:20},(_,i)=>i+1).find(tap=>!used.has(tap)&&!reserved?.has(tap));
 }
 
 function tapProvided(value:unknown) {
@@ -169,6 +174,30 @@ export function command(original:Store,type:string,p:any,actor:{id:string;name:s
  const subject=actor.permissions?{...actor,permissions:actor.permissions}:undefined;
  const required=requiredCommandPermissions(type,p,original,subject,options.parentCommand);if(subject&&required.some(permission=>!can(subject,permission)))fail('权限不足或已被撤销');
  const scopedBoard=can(subject,'board.operate')&&!can(subject,'inventory.assign');
+ if(type==='sourceAdjust'){
+  if(!canAdjustSource(subject,p.mode==='void'))fail('无权更正实物库存');
+  if(!['add','void'].includes(p.mode)||p.confirmed!==true||p.occurredAt||p.businessDay)fail('请重新核对更正方式');
+  if(p.mode==='add'&&(!Number.isSafeInteger(p.count)||p.count<1||p.count>100||
+   !Number.isFinite(p.liters)||p.liters<0.01||p.liters>1000||Number(p.liters.toFixed(2))!==p.liters))fail('补录桶数应为 1–100 的整数，容量为 0.01–1000 L，最多两位小数');
+  const reason=text(p.reason,'更正原因');
+  const b=original.beers.find(beer=>beer.id===p.beerId)||fail('酒款不存在，请刷新');
+  const before=original.kegs.filter(k=>k.beerId===b.id&&['ready','active','partial','hold'].includes(k.status)).length;
+  if(p.expectedCount!==before)fail('实物数量已变化，请刷新核对');
+  const closed=original.closedDays.includes(original.businessDay);
+  if(closed)text(p.correctionReason,'营业结束后的补录原因');
+  const state=p.mode==='add'?command(original,'receive',{beerId:b.id,count:p.count,liters:p.liters,reason,correctionReason:closed?reason:undefined},actor,now).state:structuredClone(original);
+  const affected=state.kegs.slice(original.kegs.length);
+  if(p.mode==='void'){
+   const k=state.kegs.find(row=>row.id===p.kegId&&row.beerId===b.id);
+   if(!k||!correctableReceipt(state,k,protectedBoardKegs(state,dayOf(now))))fail('仅能更正未使用、未分配、未占用备桶且无订单关联的手工入库桶');
+   k.status='voided';affected.push(k);
+  }
+  const after=before+(p.mode==='add'?affected.length:-1);
+  const summary='实物库存更正 · '+b.name+' · '+before+' → '+after+' 桶';
+  for(const k of affected)state.events.push({id:uid(),type,kegId:k.id,sourceAdjustment:{mode:p.mode,before,after},summary:(p.mode==='void'?'撤销误录 · ':'')+summary+' · '+k.id,actor:actor.name,actorId:actor.id,occurredAt:now,recordedAt:now,day:state.businessDay,reason});
+  validate(state);
+  return {state,result:{message:summary,ids:affected.map(k=>k.id),before,after,mode:p.mode}};
+ }
  if(type==='boardReserveMount'){
   const target=boardReserveTarget(original,p.boardSlot,p.kegId,p.sessionId,p.boardWaitingId,dayOf(now));
   if(scopedBoard&&target.assign&&target.incoming.status==='partial')fail('余酒须由店长明确采用');
@@ -315,7 +344,8 @@ export function command(original:Store,type:string,p:any,actor:{id:string;name:s
   const slot=slots.find(x=>x.id===p.slot);if(p.slot&&!slot)fail('销售位无效');if(slot)needAdmin();
   const ids=[];for(let i=0;i<count;i++){const k:Keg={id:`K-${String(s.nextKeg++).padStart(6,'0')}`,beerId:b.id,liters,slot:slot?.id||'',produced,expires,arrived,status:'ready',firstAt:null,remaining:'未知',batch:String(p.batch||'').slice(0,100),purchasePrice:optionalPurchasePrice(p.purchasePrice)};s.kegs.push(k);ids.push(k.id);event(`入库 ${b.name} · ${k.id} · ${liters}L`,k);}result={message:`${count}桶已入库`,ids};
  }else if(type==='kegEdit'){
-  needAdmin();const k=keg(),produced=optionalCalendarDate(p.produced,'生产日期'),expires=optionalCalendarDate(p.expires,'到期日期');text(p.reason,'更正原因');const arrived=p.arrived===undefined?k.arrived:optionalCalendarDate(p.arrived,'实际到货日期');checkBatchDates(produced,expires,arrived,today);if(k.status==='active'&&expires&&expires<today)fail('在售桶不能更正为已过期，请先异常下枪');const old=`${k.produced||'未填'} / ${k.expires||'未填'} / 到货${k.arrived||'未知'}`;k.produced=produced;k.expires=expires;k.arrived=arrived;event(`更正批次日期 ${k.id}：${old} → ${produced||'未填'} / ${expires||'未填'} / 到货${arrived||'未知'}`,k);
+  needAdmin();const k=keg();text(p.reason,'更正原因');
+  event(correctKegBatch(s,k,p,today,now),k);
  }else if(type==='assign'){
   needAdmin();const k=keg(),slot=slots.find(x=>x.id===p.slot)||fail('请选择销售位');const binding=current(s,k.id);if(!['ready','partial'].includes(k.status)&&!(k.status==='active'&&binding&&binding.slot===''))fail('仅可用备用桶或待安排的在枪桶能分配');if(binding&&s.sessions.some(x=>!x.end&&x.id!==binding.id&&x.slot===slot.id))fail('销售位已有酒在枪上');if(!binding&&!isAvailableReserve(k,today))fail('此桶已超过到期日期，不能分配为可用备用');
   if(scopedBoard){
@@ -332,7 +362,8 @@ export function command(original:Store,type:string,p:any,actor:{id:string;name:s
    if(target.assign){if(scopedBoard&&k.status==='partial')fail('余酒须由店长明确采用');if(p.assignForBoard!==true)fail('未分配的酒桶须有销售位分配授权');needAdmin();}
    k.slot=target.slot;
   }else k.slot=arrangement.slot;
-  optionalCalendarDate(k.expires,'到期日期');if(k.expires&&k.expires<today)fail('此桶已超过到期日期');if(s.sessions.some(x=>!x.end&&x.tap===tap))fail('酒头已被占用');if(k.slot&&s.sessions.some(x=>!x.end&&x.slot===k.slot))fail('销售位已有酒在枪上');if(s.sessions.some(x=>!x.end&&s.kegs.find(y=>y.id===x.kegId)?.beerId===k.beerId))fail('同款酒不能同时占用两个酒头');if(p.scannedCode!==undefined&&p.scannedCode!==k.id)fail('辅助核对的桶号与所选酒桶不一致');if(p.connectionConfirmed!==true)fail(p.liveMount===true?'请先核对酒桶和销售位安排':'请确认实际接桶与管路处理');const prior=mountReservePriority(s,k,today);if(prior?.expires&&k.expires&&prior.expires<k.expires)text(p.reason,`跳过较早到期桶 ${prior.id} 的原因`);const latest=s.sessions.filter(x=>x.kegId===k.id).map(x=>x.end||x.start).sort().at(-1);if(latest&&occurredAt<latest)fail('时间不能早于上一段记录');k.status='active';k.firstAt=k.firstAt||occurredAt;const previous=p.renewalSessionId?s.sessions.find(row=>row.id===p.renewalSessionId):undefined;
+  optionalCalendarDate(k.expires,'到期日期');if(k.expires&&k.expires<today)fail('此桶已超过到期日期');if(tapProvided(p.tap)&&p.automaticTap!==true&&!p.renewalSessionId)claimTap(s,tap);
+  if(s.sessions.some(x=>!x.end&&x.tap===tap))fail('酒头已被占用');if(k.slot&&s.sessions.some(x=>!x.end&&x.slot===k.slot))fail('销售位已有酒在枪上');if(s.sessions.some(x=>!x.end&&s.kegs.find(y=>y.id===x.kegId)?.beerId===k.beerId))fail('同款酒不能同时占用两个酒头');if(p.scannedCode!==undefined&&p.scannedCode!==k.id)fail('辅助核对的桶号与所选酒桶不一致');if(p.connectionConfirmed!==true)fail(p.liveMount===true?'请先核对酒桶和销售位安排':'请确认实际接桶与管路处理');const prior=mountReservePriority(s,k,today);if(prior?.expires&&k.expires&&prior.expires<k.expires)text(p.reason,`跳过较早到期桶 ${prior.id} 的原因`);const latest=s.sessions.filter(x=>x.kegId===k.id).map(x=>x.end||x.start).sort().at(-1);if(latest&&occurredAt<latest)fail('时间不能早于上一段记录');k.status='active';k.firstAt=k.firstAt||occurredAt;const previous=p.renewalSessionId?s.sessions.find(row=>row.id===p.renewalSessionId):undefined;
   const tapSource=options.inheritedTapSource ?? (previous?(previous.tapSource??'unknown'):!tapProvided(p.tap)||p.automaticTap===true?'automatic':'specified');
   const binding:Session={id:uid(),kegId:k.id,tap,tapSource,slot:k.slot,start:occurredAt,end:null,paused:false,...(p.occurredAt?{historical:true}:{})};
   s.sessions.push(binding);
@@ -379,5 +410,18 @@ export function command(original:Store,type:string,p:any,actor:{id:string;name:s
  }else if(type==='open'){needAdmin();if(!s.closedDays.includes(s.businessDay))fail('请先结束当前营业日');const next=date(p.day,'新营业日');if(next<=s.businessDay||next>today)fail('新营业日须晚于上一日，且不晚于今天');s.businessDay=next;event(`开始营业日 ${next}`);result={message:'新营业日已开始'};
  }else if(type==='demo'){
   needAdmin();if(s.kegs.length)fail('仅空库存可以载入测试数据');const ago=(n:number)=>new Date(Date.parse(now)-n*86400000).toISOString().slice(0,10);for(let i=0;i<slots.length;i++){const sl=slots[i];const b:Beer={id:uid(),name:`演示酒款 ${sl.id}`,brewery:'演示酒厂',style:'其他',origin:'未知',abv:'',tags:[],board:BEER_BOARDS[sl.board].id};s.beers.push(b);for(let j=0;j<(i%4===0?1:2);j++){const k:Keg={id:`K-${String(s.nextKeg++).padStart(6,'0')}`,beerId:b.id,liters:20,slot:sl.id,produced:ago(20),expires:ago(-60),arrived:ago(5),status:j===0&&i<16?'active':'ready',firstAt:j===0&&i<16?new Date(Date.parse(now)-(i%5*24+5)*3600000).toISOString():null,remaining:'未知',batch:'演示批次'};s.kegs.push(k);if(k.status==='active')s.sessions.push({id:uid(),kegId:k.id,tap:(i*7)%20+1,slot:sl.id,start:k.firstAt!,end:null,paused:i===3});}}event('载入测试库存；日期和容量仅为演示');result={message:'测试库存已载入'};
- }else fail('不支持的操作');validate(s);return {state:s,result};
+ }else fail('不支持的操作');
+ if(['beerSave','beerProfileUpdate','beerImage','beerLabel'].includes(type)){
+  const id=result.beerId||p.beerId,entry=s.events.at(-1);
+  const before=original.beers.find(row=>row.id===id),after=s.beers.find(row=>row.id===id);
+  if(entry&&entry.type===type&&after){
+   entry.sourceBeerId=id;
+   const fields={name:'酒名',brewery:'酒厂',style:'风格',styleLabel:'风格分类',origin:'产地',originLabel:'产地分类',abv:'酒精度',ibu:'苦度',operatingRole:'经营角色',board:'所属酒板'} as const;
+   entry.sourceChanges=(Object.keys(fields) as Array<keyof typeof fields>).flatMap(key=>{
+    const old=before?.[key]||'',next=after[key]||'';
+    return old===next?[]:[{field:fields[key],before:old,after:next}];
+   });
+  }
+ }
+ validate(s);return {state:s,result};
 }

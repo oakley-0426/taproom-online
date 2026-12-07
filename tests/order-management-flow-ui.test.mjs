@@ -36,7 +36,7 @@ try{
  const snapshot=await api('/api/store');assert(snapshot.me.permissions.includes('purchase.manage'));
  const order=await api('/api/procurement/orders','POST',{number:'合成联动验收订单',revision:snapshot.revision,confirmed:true,orderDate:'2026-11-16',orderNote:'isolated full application QA',lines:['fixed-normal','fixed-chat'].map(beerId=>({beerId,supplierId:supplier.id||supplier._id,supplierVersion:supplier.version,liters:20,count:2,purchasePrice:'1000',logistics:'reserved',settlementTerms:'monthly',labelPrice:'1200',expectedArrival:'2026-12'}))});
  const originals=await db.collection('purchases').find().sort({order:1}).toArray();assert.equal(originals.length,2);
- await page.goto(base+'/orders');await page.getByRole('button',{name:'订单管理',exact:true}).click();
+ await page.goto(base+'/orders');await page.getByRole('button',{name:'删除与回收站',exact:true}).click();
  let dialog=page.getByRole('dialog',{name:'订单管理'});await dialog.getByRole('heading',{name:'合成联动验收订单',exact:true}).waitFor();
  assert.equal(await dialog.evaluate(e=>e.scrollWidth<=e.clientWidth+1),true);await page.screenshot({path:path.join(evidence,'desktop-list.png')});
  await dialog.getByRole('button',{name:'删除订单',exact:true}).click();await dialog.getByLabel('删除原因',{exact:true}).fill('合成重复登记，验证系统联动');await dialog.getByRole('checkbox').check();await dialog.getByRole('button',{name:'确认移入回收站',exact:true}).click();
@@ -44,7 +44,7 @@ try{
  await until(async()=>await dialog.getByText('共 0 张订单',{exact:true}).count()===1,'Management list did not refresh');
  assert.equal((await api('/api/procurement/orders')).orders.length,0);assert.equal(await db.collection('kegs').countDocuments(),0);
  await dialog.getByRole('button',{name:'关闭管理',exact:true}).click();await dialog.waitFor({state:'detached'});await page.getByRole('heading',{name:'还没有订购单',exact:true}).waitFor();cases.push('real order delete updates management and parent procurement without reload');
- await page.getByRole('button',{name:'订单管理',exact:true}).click();dialog=page.getByRole('dialog',{name:'订单管理'});await dialog.getByRole('button',{name:/^回收站/}).click();await dialog.getByRole('heading',{name:'合成联动验收订单',exact:true}).waitFor();await page.screenshot({path:path.join(evidence,'desktop-recycle.png')});
+ await page.getByRole('button',{name:'删除与回收站',exact:true}).click();dialog=page.getByRole('dialog',{name:'订单管理'});await dialog.getByRole('button',{name:/^回收站/}).click();await dialog.getByRole('heading',{name:'合成联动验收订单',exact:true}).waitFor();await page.screenshot({path:path.join(evidence,'desktop-recycle.png')});
  await page.setViewportSize({width:390,height:844});assert.equal(await dialog.evaluate(e=>e.scrollWidth<=e.clientWidth+1),true);await page.screenshot({path:path.join(evidence,'mobile-recycle.png')});
  await dialog.getByRole('button',{name:'恢复订单',exact:true}).click();await dialog.getByLabel('恢复原因',{exact:true}).fill('合成确认恢复原订单');await dialog.getByRole('checkbox').check();await page.screenshot({path:path.join(evidence,'mobile-restore-confirm.png')});await dialog.getByRole('button',{name:'确认恢复订单',exact:true}).click();
  await until(async()=>await db.collection('purchases').countDocuments()===2,'Restore did not return active lines');

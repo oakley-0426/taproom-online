@@ -17,7 +17,9 @@ import SupplierLibraryBrowser from './supplier-library-browser';
 type BeerForm=BeerInformationForm;
 const blank:BeerForm={imageUrl:'',id:'',name:'',brewery:'',style:'待分类',origin:'未知',abv:'',tags:[]};
 
-export default function BeersPanel({userId,initialBeerId,s,admin,busy,act,imageAllowed=admin,onPrice,onOpenCatalog,stockAllowed=false,purchaseAllowed=false,supplierCatalogAllowed=false}:{supplierCatalogAllowed?:boolean;userId?:string;initialBeerId?:string;stockAllowed?:boolean;purchaseAllowed?:boolean;onPrice?:(beerId?:string)=>void;onOpenCatalog?:()=>void;imageAllowed?:boolean;s:Store;admin:boolean;busy:boolean;act:(type:string,p:any)=>Promise<any>}){
+import {SourceDataButton} from './source-data-button';
+import type {SourceUser} from '@/lib/source-data';
+export default function BeersPanel({me,userId,initialBeerId,s,admin,busy,act,imageAllowed=admin,onPrice,onOpenCatalog,stockAllowed=false,purchaseAllowed=false,supplierCatalogAllowed=false}:{me?:SourceUser;supplierCatalogAllowed?:boolean;userId?:string;initialBeerId?:string;stockAllowed?:boolean;purchaseAllowed?:boolean;onPrice?:(beerId?:string)=>void;onOpenCatalog?:()=>void;imageAllowed?:boolean;s:Store;admin:boolean;busy:boolean;act:(type:string,p:any)=>Promise<any>}){
  const [source,Source]=useState('store');
  const [query,Q]=useState(''),[form,F]=useState<BeerForm>({...blank}),[baseline,B]=useState(JSON.stringify(blank)),[editing,E]=useState(false),[uploading,U]=useState(false),[imageError,IE]=useState('');
  const [draftReady,DR]=useState(false),[recovery,RC]=useState<BeerInformationDraft|null>(null),[draftError,DE]=useState('');
@@ -74,6 +76,7 @@ export default function BeersPanel({userId,initialBeerId,s,admin,busy,act,imageA
    <BeerFlowSummary s={s} beerId={b.id} stockAllowed={stockAllowed} purchaseAllowed={purchaseAllowed}/>
    {imageAllowed&&<section className="beer-card-section" aria-label="更换酒体图"><h3>酒体图</h3><BeerImageUpload value={b.catalog?.['7']??b.imageUrl??''} label="罐瓶实拍图" disabled={busy||uploading} onBusy={U} onChange={async url=>{const result=await act('beerImage',{beerId:b.id,imageUrl:url});if(!result)throw Error('图片已上传，酒款资料尚未确认保存。请核对提示后重试。');}}/><p className="muted">上传后直接保存；海报酒标在酒款资料工作表维护。</p></section>}
    {admin&&<Button variant="outline" disabled={busy||uploading} onClick={()=>edit(b)}>编辑资料</Button>}
+   {me&&<SourceDataButton me={me} beerId={b.id} disabled={busy||uploading}/>}
    {onPrice&&<Button variant="outline" disabled={busy||uploading} onClick={()=>onPrice(b.id)}>临时试算此酒价格</Button>}
   </article>)}</div>
   {!shownBeers.length&&<div className="empty-state beer-library-empty" role="status"><h2>未找到匹配的酒款</h2>{query?<><p>请更换关键词或清除搜索。</p><Button variant="outline" onClick={()=>Q('')}>清除搜索</Button></>:<p>请刷新后核对酒款资料。</p>}</div>}

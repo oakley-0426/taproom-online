@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
+import {builtInTemplates} from '../lib/permissions';
 import {initial} from '../lib/domain';
 import {baseEditPermissions,canEditOrderBase,correctOrderBase,type BaseChange} from '../lib/order-base-edit';
 import {purchaseOrders} from '../lib/purchase-orders';
@@ -22,10 +23,15 @@ test('更正已付且已收货底单金额，保留真实付款与收货记录',
 test('底单拒绝少于实收桶数的更正',()=>{
  const {change,apply}=fixture();change.lines[0].count=2;assert.throws(apply,/桶数/);
 });
-test('全权限员工仍须属于店主或店长',()=>{
+test('底单允许开发人员、店主和有权限的店长，普通员工不能凭模板名或单项授权提权',()=>{
  const employee={permissions:baseEditPermissions,templateId:'employee'};
  assert.equal(canEditOrderBase(employee),false);assert.equal(canEditOrderBase({...employee,templateId:'manager'}),true);
- assert.equal(canEditOrderBase({...employee,isOwner:true}),true);assert.equal(canEditOrderBase({...employee,isDeveloper:true}),false);
+ assert.equal(canEditOrderBase({...employee,isOwner:true}),true);
+ assert.equal(canEditOrderBase({...employee,templateId:'developer'}),false);
+ assert.equal(canEditOrderBase({templateId:'manager',permissions:['purchase.view']}),false);
+ const developer={templateId:'developer',isOwner:false,isDeveloper:true,permissions:builtInTemplates.developer.permissions};
+ assert.equal(canEditOrderBase(developer),true);
+ assert.equal(canEditOrderBase({...developer,mustChangePassword:true}),false);
 });
 test('部分已付更正为小于已付时记录抵扣，历次实付记录保持不变',()=>{
  const {p,apply,change}=fixture();p.paymentStatus='unpaid';

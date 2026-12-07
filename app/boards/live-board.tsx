@@ -2,10 +2,10 @@
 
 import {BoardHeading, BoardRail} from './board-rail';
 import {ChevronDown} from 'lucide-react';
-import {Button} from '@/components/ui/button';
 import BoardMountTime from './board-mount-time';
 import BoardArtwork from './board-artwork';
 import type {BoardBeer, BoardLiveRow, BoardOverview} from '@/lib/board-overview';
+import {expiryNotice} from '@/lib/board-expiry';
 
 export function liveStyle(beer?: BoardBeer | null) {
   return [beer?.styleLabel, beer?.style].map(value => value?.trim()).find(value =>
@@ -14,90 +14,108 @@ export function liveStyle(beer?: BoardBeer | null) {
 }
 
 export function BeerStock({beer}: {beer: BoardBeer}) {
-  return <span className="board-live-stock">在库 {beer.stockCount} 桶</span>;
+  return <span className="board-live-stock">同款在库 {beer.stockCount} 桶</span>;
 }
 
 function reserveName(row: BoardLiveRow) {
-  return row.reserve?.beer.name || (row.candidates.length ? '待选备款' : '库存为空');
+  return row.reserve?.beer.name || (row.candidates.length ? '待选备款' : '暂无可用备桶');
 }
 
-export function BoardReserveSummary({row}: {row: BoardLiveRow}) {
+function ExpiryFlag({expires, today}: {expires?: string; today: string}) {
+  const notice = expiryNotice(expires, today);
+  return notice ? <span className={'board-live-issue'+(notice==='已过期'?' is-expired':'')}>{notice}</span> : null;
+}
+
+export function BoardReserveSummary({row, today, compact = false}: {row: BoardLiveRow; today: string; compact?: boolean}) {
   const {reserve} = row;
   return <>
-    <span className="board-next-label">备款</span>
+    <span className="board-next-label">下一款
+      {reserve ? <span className="board-ready">{row.plan?.selectedAt && row.plan.nextBeerId===reserve.beer.id ? '已备妥' : '自动推荐'}</span> : <span className="board-missing">缺备款</span>}
+      <ExpiryFlag expires={reserve?.expires} today={today}/>
+    </span>
     <strong className="board-next-name">{reserveName(row)}</strong>
     {reserve && <>
-      <BeerStock beer={reserve.beer}/>
-      <span className="board-next-status">备桶 {reserve.kegId}</span>
+      <span className="board-next-spec">{reserve.liters} L · <BeerStock beer={reserve.beer}/></span>
+      {!compact && <span className="board-next-status">备桶 {reserve.kegId} · 到期 {reserve.expires || '待核对'}</span>}
     </>}
   </>;
 }
 
+function BoardSummary({rows}: {rows: BoardLiveRow[]}) {
+  const paused = rows.filter(row=>row.current?.paused).length;
+  const serving = rows.filter(row=>row.current && !row.current.paused).length;
+  const missing = rows.filter(row=>!row.reserve).length;
+  return <span className="board-live-summary">
+    <span>{rows.length} 个销售位</span>
+    <span className="board-ready">供应中 {serving}</span>
+    <span className={paused ? 'board-paused-count' : ''}>暂停 {paused}</span>
+    <span className={missing ? 'board-missing' : ''}>缺备款 {missing}</span>
+  </span>;
+}
+
 type Props = {
   boards: BoardOverview['boards'];
+  today: string;
   onSlot: (slotId: string, trigger: HTMLElement) => void;
   onOperate: (row: BoardLiveRow, trigger: HTMLElement, mode?: 'reserve') => void;
   onPick?: (row: BoardLiveRow, trigger: HTMLElement) => void;
   pickDisabled: boolean;
   canManageTap: boolean;
   canMount: boolean;
-  canFinish: boolean;
 };
 
-export default function LiveBoard({boards, onSlot, onOperate, onPick, pickDisabled, canManageTap, canMount, canFinish}: Props) {
+export default function LiveBoard({boards, today, onSlot, onOperate, onPick, pickDisabled, canManageTap, canMount}: Props) {
   return <BoardRail label="在枪酒板">
     {boards.map(board => <section key={board.id} className={'board-live-browser board-color-' + board.index}
       aria-labelledby={'board-live-title-' + board.id}>
-      <BoardHeading board={board} boards={boards} prefix="board-live-title-" summary={board.live.length+'个销售位 · 每位1在售＋1备用'}/>
+      <BoardHeading board={board} boards={boards} prefix="board-live-title-" summary={<BoardSummary rows={board.live}/>}/>
       <div className="board-live-slots">
         {board.live.map(row => {
           const {slot, current, plan, waiting, reserve} = row;
-          const beer = current ? current.beer : waiting?.beer;
+          const active = current || waiting;
+          const beer = active?.beer;
           const style = liveStyle(beer);
-          const action = reserve || plan?.selectedAt ? '调整备款' : '选择备款';
+          const action = reserve || plan?.selectedAt ? '更换备款' : '选择备款';
           const pick = row.pickBlocked ? undefined : onPick;
           const next = <>
-            <BoardReserveSummary row={row}/>
+            <BoardReserveSummary row={row} today={today} compact/>
             {pick && <span className="board-next-action">{action} <ChevronDown aria-hidden size={14}/></span>}
           </>;
           const canOperate = current ? canManageTap : canMount;
-          const showMount = reserve && canMount && (!current || canFinish);
+          const status = current ? (current.paused ? '暂停供应' : '供应中') : waiting ? '待上枪' : '尚未上枪';
           const left = <>
               <span className="board-live-leading">
                 <span className="board-live-id">{slot.id}</span>
                 {beer && <BoardArtwork beer={beer} compact/>}
               </span>
               <span className="board-live-info">
-                {beer && <span className="board-live-beer">
-                  <strong className="board-live-name">{beer.name}</strong>
-                  <BeerStock beer={beer}/>
-                  {style && <span className="board-live-meta board-live-style">{style}</span>}
-                </span>}
+                {beer && <strong className="board-live-name">{beer.name}</strong>}
                 <span className="board-live-supply">
-                  <span className={'board-live-state' + (current?.paused ? ' is-paused' : current ? ' is-active' : '')}>
-                    {current ? (current.paused ? '暂停供应' : '供应中') : waiting ? '待上枪 · ' + waiting.kegId : '尚未上枪'}
-                  </span>
+                  <span className={'board-live-state' + (current?.paused ? ' is-paused' : current ? ' is-active' : '')}>{status}</span>
+                  <ExpiryFlag expires={active?.expires} today={today}/>
                   {(current?.issue || plan?.review) && <span className="board-live-issue">待核对</span>}
                 </span>
+                {beer && <span className="board-live-meta">
+                  {style && <span className="board-live-style">{style}</span>}
+                  {active?.liters && <span>{active.liters} L</span>}
+                  <BeerStock beer={beer}/>
+                </span>}
                 {current && <BoardMountTime mountedAt={current.mountedAt}/>}
               </span>
           </>;
           return <article key={slot.id} className="board-live-card" data-slot-id={slot.id}>
             <div className="board-live-left">
               <button id={'board-slot-' + slot.id} className="board-live-detail-trigger" type="button" aria-haspopup="dialog"
-                aria-label={[slot.id, beer?.name, canOperate ? (current ? '维护在枪状态' : '办理上枪') : '销售位详情'].filter(Boolean).join(' ')}
-                onClick={event => canOperate ? onOperate(row, event.currentTarget) : onSlot(slot.id, event.currentTarget)}>
+                aria-label={[slot.id, beer?.name, status, expiryNotice(active?.expires, today), canOperate ? (current ? '维护在枪状态' : '办理上枪') : '销售位详情'].filter(Boolean).join(' ')}
+                onClick={event => canOperate ? onOperate(row, event.currentTarget, !active && reserve ? 'reserve' : undefined) : onSlot(slot.id, event.currentTarget)}>
                 {left}
               </button>
             </div>
             <div className="board-live-backup">
-            {pick ? <button type="button" className="board-live-next" aria-haspopup="dialog"
-              aria-label={[slot.id, action, reserveName(row), reserve && ('在库 ' + reserve.beer.stockCount + ' 桶，备桶 ' + reserve.kegId)].filter(Boolean).join('，')}
-              disabled={pickDisabled} onClick={event => pick(row, event.currentTarget)}>{next}</button>
-              : <div className="board-live-next">{next}</div>}
-            {showMount && <Button type="button" size="sm" className="board-live-mount" aria-haspopup="dialog"
-              aria-description={slot.id+' · '+reserve.beer.name+' · '+reserve.kegId}
-              onClick={event => onOperate(row, event.currentTarget, 'reserve')}>上枪</Button>}
+              {pick ? <button type="button" className="board-live-next" aria-haspopup="dialog"
+                aria-label={[slot.id, action, reserveName(row), reserve && ('同款在库 ' + reserve.beer.stockCount + ' 桶'), expiryNotice(reserve?.expires, today)].filter(Boolean).join('，')}
+                disabled={pickDisabled} onClick={event => pick(row, event.currentTarget)}>{next}</button>
+                : <div className="board-live-next">{next}</div>}
             </div>
           </article>;
         })}

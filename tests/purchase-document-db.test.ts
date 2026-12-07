@@ -76,7 +76,7 @@ try{
   assert(status.purchaseOptions.beers.every((beer:any)=>Object.keys(beer).sort().join(',')==='brewery,id,name'));
   assert.deepEqual(status.purchaseOptions.suppliers,[{id:'supplier',name:'合成玖璋供应商'}]);
   assert.equal(status.purchaseOptions.canCreateBeer,false);assert.equal(status.purchaseOptions.canCreateSupplier,false);
-  const ownerStatus=await output(await api.GET(request(undefined,'owner')));assert.equal(ownerStatus.purchaseOptions.canCreateBeer,false);assert.equal(ownerStatus.purchaseOptions.canCreateSupplier,true);
+  const ownerStatus=await output(await api.GET(request(undefined,'owner')));assert.equal(ownerStatus.purchaseOptions.canCreateBeer,true);assert.equal(ownerStatus.purchaseOptions.canCreateSupplier,true);
   assert(!JSON.stringify(status.purchaseOptions).includes('PRIVATE'));
   for(const who of ['reader','modelOnly',...orderWritePermissions.map(permission=>'missing-'+permission)]){
    const limited=await output(await api.GET(request(undefined,who)));assert.equal(limited.purchaseOptions,undefined);

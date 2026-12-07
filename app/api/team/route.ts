@@ -31,7 +31,7 @@ async function change(r:Request,create:boolean){
      ?[...new Set([...requested,...staffOperationPermissions.filter(permission=>before.includes(permission))])]
      :requested;
     if(p.templateId==='readonly'&&permissions.some(x=>!readonlyGrantablePermissions.includes(x)))throw Error('只读岗位不可配置操作权限');
-    if(permissions.some(permission=>!roleAllowsPermission(p.templateId,permission)))throw new PermissionError('仅店长和开发人员可以维护酒款资料');
+    if(permissions.some(permission=>!roleAllowsPermission(p.templateId,permission)))throw new PermissionError('仅店主、店长和开发人员可以维护酒款资料');
     await db.collection('permission_templates').updateOne({_id:p.templateId as any},{$set:{name:base.name,permissions,updatedAt:new Date(),...(p.templateId==='staff'?{staffOperationsPolicyVersion}:{})},$inc:{version:1}},{upsert:true,session});
     await db.collection('users').updateMany({templateId:p.templateId},{$inc:{permissionVersion:1}},{session});
     await audit(db,session!,fresh,'template.update',p.templateId,{before,after:permissions});return {ok:true};
@@ -50,7 +50,7 @@ async function change(r:Request,create:boolean){
     const effective=effectivePermissions(base,allow,deny);
     if(!hasAdministratorAccess(fresh)&&(effective.some(x=>!fresh.permissions.includes(x))||effective.some(x=>x.startsWith('employee.')||x==='template.edit')))throw new PermissionError('不得超出自己的授权范围或授予员工管理权限');
     if(p.templateId==='readonly'&&effective.some(x=>!readonlyGrantablePermissions.includes(x)))throw Error('只读员工不可授予操作权限');
-    if(effective.some(permission=>!roleAllowsPermission(p.templateId,permission)))throw new PermissionError('仅店长和开发人员可以维护酒款资料');
+    if(effective.some(permission=>!roleAllowsPermission(p.templateId,permission)))throw new PermissionError('仅店主、店长和开发人员可以维护酒款资料');
     if(p.templateId==='developer'&&(allow.length||deny.length))throw Error('开发人员固定拥有完整管理员能力，无需个人权限覆盖');
     update.templateId=p.templateId;update.accountType=p.templateId==='developer'?'developer':'internal';update.allow=allow;update.deny=deny;
     if(typeof p.name!=='string'||!p.name.trim()||p.name.length>80)throw Error('姓名须为1—80字');update.displayName=p.name.trim();

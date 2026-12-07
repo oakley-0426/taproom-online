@@ -1,5 +1,5 @@
 /* One order workspace; registration and exceptional workflows retain their original components. */
-.orders-workspace .orders-page-actions{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:20px}
+.orders-workspace .orders-page-actions{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:0}
 .orders-workspace .orders-page-actions .preorder-create-area{margin:0;min-width:0;container-type:normal;flex:0 1 auto}
 .orders-workspace .orders-page-actions.is-creating .preorder-create-area{width:100%;container-type:inline-size}
 .orders-workspace .orders-page-secondary{display:flex;flex-wrap:wrap;align-items:flex-start;gap:10px;min-width:0}
@@ -12,6 +12,28 @@
 .orders-workspace .preorder-payment-next{margin:0 0 12px;max-width:560px}
 .orders-workspace #procurement-stage-content:empty{display:none}
 .orders-workspace .orders-page-secondary:has(.supplier-catalog-picker){width:100%}
-@media(max-width:640px){.orders-workspace .orders-page-actions{gap:10px;margin-bottom:16px}.orders-workspace .orders-page-secondary{width:100%;gap:8px}.orders-workspace .orders-page-secondary>button{flex:1;min-height:44px}.orders-workspace .orders-page-extras{margin-top:14px}.orders-workspace .preorder-create-area{width:100%}.orders-workspace #preorder-create{width:100%}}
+@media(max-width:640px){.orders-workspace .orders-page-actions{gap:10px;margin-bottom:0}.orders-workspace .orders-page-secondary{width:100%;gap:8px}.orders-workspace .orders-page-secondary>button{flex:1;min-height:44px}.orders-workspace .orders-page-extras{margin-top:14px}.orders-workspace .preorder-create-area{width:100%}.orders-workspace #preorder-create{width:100%}}
 
 .orders-workspace #preorder-create{white-space:nowrap;min-width:150px}
+
+/* The primary action and draft form a pair, separate from the other tools. */
+.procurement-workspace.orders-workspace {gap:14px;grid-template-columns:minmax(0,1fr)}
+.orders-workspace .orders-page-actions:not(.is-creating) {align-items:center}
+.orders-workspace .orders-page-actions:not(.is-creating) .preorder-create-area:not(:empty) {
+ display:flex;align-items:center;gap:8px;flex-wrap:wrap
+}
+.orders-workspace .orders-page-actions:not(.is-creating) .preorder-create-area>:is(section,p) {flex-basis:100%}
+.orders-workspace .orders-page-actions:not(.is-creating) :is(.orders-page-secondary,.preorder-create-area)>button {
+ min-height:44px;font-size:14px;padding-inline:14px;white-space:normal
+}
+.orders-workspace .orders-page-secondary {align-items:center;gap:8px}
+.orders-workspace .orders-page-secondary>button:last-child:not(:first-child) {border-color:transparent;background:transparent;color:#576353}
+.orders-workspace .orders-page-secondary>button:last-child:not(:first-child):hover {background:#f2f3ec}
+.orders-workspace .orders-page-actions:has(.preorder-create-area:empty):has(.orders-page-secondary:empty) {display:none}
+@media(max-width:640px) {
+ .procurement-workspace.orders-workspace {gap:10px;padding:12px}
+ .orders-workspace .orders-page-actions:not(.is-creating) .preorder-create-area {width:100%;flex:1 0 100%}
+ .orders-workspace .orders-page-actions:not(.is-creating) #preorder-create {width:auto;flex:1}
+ .orders-workspace .orders-page-actions:not(.is-creating) .orders-page-secondary {gap:4px}
+ .orders-workspace .orders-page-actions:not(.is-creating) .orders-page-secondary>button {font-size:13px;padding-inline:6px;flex:1 1 auto}
+}

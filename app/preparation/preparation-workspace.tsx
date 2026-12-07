@@ -1,4 +1,5 @@
 'use client';
+import {SourceDataButton} from '../source-data-button';
 import {paidUnitPrice} from '@/lib/paid-unit-price';
 import {BEER_BOARDS,beerBoardName} from '@/lib/beer-board';
 import {observe,observationFetch,observationId} from '../operations-observation-client';
@@ -200,7 +201,7 @@ export default function PreparationWorkspace(){
  async function register(){if(registrationReceipt.current||!proposal||sourceReadError||!source||source.status!=='APPROVED')return;await task('正在正式登记',async()=>{if(!await draft.save())throw Error('草稿未取得保存回执，请先保存原稿');const data=await post('/api/system-assistant',{mode:'execute',token:proposal.token,confirmed:true});await finishRegistration(data);});}
  async function useCurrentBeer(){
   if(!beer||!serverBeerHash||informationEdited||!snapshot||!canPrepareOrder(snapshot.me,'beer.edit'))return;
-  const issue=beerAbvIssue(beer.abv,{required:true});if(issue){setError(issue+'，请店长或开发人员补全酒款资料。');return;}
+  const issue=beerAbvIssue(beer.abv,{required:true});if(issue){setError(issue+'，请店主、店长或开发人员补全酒款资料。');return;}
   const next={...payloadRef.current,forms:{...payloadRef.current.forms,beerBaseHash:serverBeerHash,beerConfirmedHash:serverBeerHash},activeStage:'pricing' as const};
   if(await draft.save(next))setDirection(1);
  }
@@ -294,7 +295,7 @@ export default function PreparationWorkspace(){
   {creating&&<section className="prep-card prep-create-order preorder-create-area" aria-labelledby="prep-create-heading"><div className="prep-card-heading"><div><span className="prep-section-label">第一步</span><h2 id="prep-create-heading">创建订购单</h2><p className="prep-help">保存后直接准备本单酒款。已有订购单可从上方选择，无需重新创建。</p></div></div>{canEdit?<PurchaseOrderCreate key={identity} state={snapshot.state} revision={snapshot.revision} me={snapshot.me} draftScope="preparation" onSaved={()=>{}} onCreated={orderCreated} onActiveChange={setCreationActive} disabled={blocked}/>:<p className="prep-help" role="status">当前账号未获创建订购单权限，可选择已有订购单继续准备。</p>}</section>}
   {createdOrder&&!purchase&&<div className="prep-notice" role="status">订购单已保存，正在读取本单准备明细；无需重复建单。<Button variant="outline" onClick={()=>void load()}>读取已保存订购单</Button></div>}
   {!creating&&selection&&<div key={stage} className="prep-stage" data-direction={direction} data-stage={stage}>
-   <div className="prep-stage-heading"><h2 ref={transitionHeading} tabIndex={-1}>{selected.label}</h2><span>{sourcePending?'待核对 · 尚未正式登记':beer?.name||order?.number}</span></div>
+   <div className="prep-stage-heading"><h2 ref={transitionHeading} tabIndex={-1}>{selected.label}</h2>{beer&&<SourceDataButton me={snapshot.me} beerId={beer.id} purchaseId={purchase?.id} disabled={blocked}/>}<span>{sourcePending?'待核对 · 尚未正式登记':beer?.name||order?.number}</span></div>
    {stage==='information'&&<div className={sourcePending?"prep-reference-layout":"prep-reference-layout prep-research-layout"} style={{'--prep-image-width':imageWidth+'%'} as CSSProperties}>
     {sourcePending&&<div className="prep-reference-tools"><div><strong>对照原单填写</strong><span>左侧看图，右侧逐款核对与完善资料</span></div><label>图片宽度 <input aria-label="原图区域宽度" type="range" min="32" max="60" value={imageWidth} onChange={event=>setImageWidth(Number(event.target.value))}/><output>{imageWidth}%</output></label></div>}
     {sourcePending&&<section className="prep-card prep-original"><div className="prep-card-heading"><div><span className="prep-section-label">原始资料</span><h3>订单图片明细</h3></div>{images.length>1&&<select aria-label="选择原始订单图片" value={image?.id||''} disabled={blocked} onChange={event=>setForms({selectedFileId:event.target.value})}>{images.map(file=><option key={file.id} value={file.id}>{file.name}</option>)}</select>}</div>{image?.url?<OrderImageViewer src={image.url} label={'原始订单：'+(source?.number||image.name)}/>:<div className="prep-image-empty"><FileImage size={32}/><p>{source?'此单尚无可用图片，请核对同步附件状态。':'此订单尚未关联原始单据图片。'}</p><small>原图与准备记录独立保留，现有订单仍可继续准备。</small></div>}{source&&<p className="prep-source-caption">{source.number||source.instanceId} · {sourcePending?'待人工核对':'已关联原单'}{source.needsReview?' · 来源变更待核对':''}</p>}{sourcePending&&image&&<Button variant="outline" disabled={blocked||!can(snapshot.me,'model.call')||sourceChanged} onClick={()=>void recognize()}>从原图整理待核对明细</Button>}</section>}

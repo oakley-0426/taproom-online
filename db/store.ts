@@ -61,6 +61,12 @@ export async function saveStore(state:Store,revision:number,related?:(db:Db,sess
  // revision fence, before this transaction writes its own edited state.
  if(beforeWrite)await beforeWrite(db,session);
  const previousSessions=await db.collection('tap_sessions').find({},{session}).toArray(),previousKegs=await db.collection('kegs').find({},{session}).toArray();
+ // A corrected physical number may swap with an automatic capacity key.
+ // Release only keys moving in this transaction, before restoring both full
+ // active rows. The existing unique indexes and revision fence stay in force.
+ const priorTap=new Map<string,number>(previousSessions.filter((row:Document)=>row.active).map((row:Document)=>[row.id,row.tap]));
+ const moving=state.sessions.filter(row=>!row.end&&priorTap.has(row.id)&&priorTap.get(row.id)!==row.tap);
+ if(moving.length)await db.collection('tap_sessions').updateMany({id:{$in:moving.map(row=>row.id)},active:true},{$set:{active:false}},{session});
  const kegBeerIds=new Map(state.kegs.map(keg=>[keg.id,keg.beerId]));
  for(const [field,collection] of Object.entries(mapping)){
   const rows=state[field as keyof typeof mapping] as any[],old=field==='sessions'?previousSessions:field==='kegs'?previousKegs:await db.collection(collection).find({},{session}).toArray(),byId=new Map(old.map((v:any)=>[String(v._id),v]));

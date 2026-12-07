@@ -161,7 +161,7 @@ try{
  const slotRow=id=>rail.locator('.board-live-card').filter({has:page.locator('#board-slot-'+id)});
  const nextChoice=id=>slotRow(id).locator('button.board-live-next');
  const dialog=page.getByRole('dialog');
- const mountButton=id=>slotRow(id).locator('.board-live-backup').getByRole('button',{name:'上枪',exact:true});
+ const mountEntry=id=>page.locator('#board-slot-'+id);
  const currentName=id=>slotRow(id).locator('.board-live-name');
  let navigationCount=0,openingNavigation=0;
  page.on('request',request=>{
@@ -175,13 +175,12 @@ try{
   assert.equal(new URL(page.url()).pathname,'/boards');
   assert.equal(navigationCount,openingNavigation,'Opening an operation keeps the board document');
  }
- async function checkReturned(id,side='left'){
+ async function checkReturned(id){
   await dialog.waitFor({state:'hidden'});
-  await page.waitForFunction(({id,side})=>{
-   const row=document.querySelector('[data-slot-id="'+id+'"]');
-   const trigger=side==='reserve'?row?.querySelector('.board-live-backup .board-live-mount'):document.getElementById('board-slot-'+id);
+  await page.waitForFunction(id=>{
+   const trigger=document.getElementById('board-slot-'+id);
    return trigger && trigger===document.activeElement;
-  },{id,side});
+  },id);
   assert.equal(new URL(page.url()).pathname,'/boards');
   assert.equal(navigationCount,openingNavigation,'Closing an operation keeps the board document');
  }
@@ -201,7 +200,7 @@ try{
   const text=await preview.innerText();
   assert(text.includes(slot)&&text.includes(kegId),'The preview identifies the sales position and upcoming keg');
   if(previousKegId) assert(text.includes(previousKegId),'The replacement preview identifies the outgoing keg');
-  assert.doesNotMatch(await dialog.innerText(),/\d+\s*号酒头|物理酒头/);
+  assert.equal(await dialog.getByLabel('酒头编号').isVisible(),false,'Physical number is initially collapsed');
  }
  async function submitAction(name){
   const correction=dialog.getByLabel('补录原因');
@@ -226,14 +225,15 @@ try{
     const action=card.querySelector('.board-live-next').getBoundingClientRect();
     const detailBox=details.getBoundingClientRect();
     return {actionOnRight:action.left>=detailBox.right-1 && action.right<=rect.right+1 && action.width>=44 && action.height>=44,name:text('.board-live-name'),state:text('.board-live-state'),
-     mountLabel:text('.board-live-backup button.board-live-mount'),leftBeerDetails:details.querySelectorAll('.board-artwork,.board-live-style,.board-live-stock').length,
+     visibleText:card.innerText,leftBeerDetails:details.querySelectorAll('.board-artwork,.board-live-style,.board-live-stock').length,
      reserveName:text('.board-next-name'),reserve:text('.board-next-label'),next:text('.board-live-next'),id:details.id,top:rect.top,bottom:rect.bottom,left:rect.left,width:rect.width,height:rect.height,
      overflow:info.scrollWidth-info.clientWidth,textFits};
    });
-   return {left:bounds.left,right:bounds.right,top:bounds.top,width:bounds.width,rows};
+   return {left:bounds.left,right:bounds.right,top:bounds.top,width:bounds.width,rows,summary:Array.from(board.querySelectorAll('.board-live-summary > span'),item=>item.textContent)};
   }));
   const expected=boardOverview(state,plans,[],date,{canViewPurchases:true,canViewImages:true}).boards;
   assert.equal(boards.length,4);
+  assert.equal(await rail.getByRole('button',{name:/^(上枪|下枪|售罄下枪|暂停供应|恢复供应|售罄并换桶)$/}).count(),0);
   const railBox=await rail.boundingBox();
   const visibleBoards=boards.filter(board=>board.left>=railBox.x-2&&board.right<=railBox.x+railBox.width+2);
   const viewportWidth=page.viewportSize().width;
@@ -246,6 +246,8 @@ try{
     assert(board.left>=previous.right-1,'Boards follow each other horizontally');
    }
    assert.equal(board.rows.length,5);
+   const live=expected[index].live;
+   assert.deepEqual(board.summary,['5 个销售位','供应中 '+live.filter(r=>r.current&&!r.current.paused).length,'暂停 '+live.filter(r=>r.current?.paused).length,'缺备款 '+live.filter(r=>!r.reserve).length]);
    board.rows.forEach((row,i)=>{
     assert.equal(row.id,'board-slot-'+'ABCD'[index]+(i+1));
     assert(row.actionOnRight,'Selection occupies its own right-hand target: '+row.id);
@@ -253,7 +255,8 @@ try{
     const projected=expected[index].live[i];
     if(projected.current) assert.equal(row.state,projected.current.paused?'暂停供应':'供应中');
     const visibleBeer=projected.current?.beer||projected.waiting?.beer;
-    assert.equal(row.mountLabel,projected.reserve?'上枪':'','The labeled mount action belongs to the displayed physical backup: '+row.id);
+    assert.doesNotMatch(row.visibleText,/K-[0-9]{6}/,'Internal keg IDs remain out of the overview');
+    if(visibleBeer) assert.match(row.visibleText,/同款在库/);
     assert.equal(row.name,visibleBeer?.name||'','Left beer is the actual or promoted keg: '+row.id);
     if(!visibleBeer) assert.equal(row.leftBeerDetails,0,'An empty slot has no artwork, style or stock count: '+row.id);
     if(projected.reserve) assert.equal(row.reserveName,projected.reserve.beer.name,'Right side retains its physical backup: '+row.id);
@@ -315,11 +318,11 @@ try{
   assert.equal(await emptySlot.locator('.board-next-name').innerText(),'待选备款');
   assert.doesNotMatch(await page.locator('#board-slot-B3').innerText(),new RegExp(fixedMaster.name));
   const d1=slotRow('D1');
-  assert.equal(await d1.locator('.board-next-label').innerText(),'备款');
+  assert.match(await d1.locator('.board-next-label').innerText(),/缺备款/);
   assert.equal(await d1.locator('.board-next-name').innerText(),'待选备款');
   assert.equal(await d1.locator('.board-live-timing').count(),0);
   assert.equal(await a1.locator('.board-mount-start time').getAttribute('datetime'),state.sessions[0].start);
-  assert.match(await a1.locator('.board-mount-start').innerText(),/2026.11.10.*10:00/);
+  assert.match(await a1.locator('.board-mount-start').innerText(),/11.10.*10:00/);
   await a1.locator('.board-mount-elapsed').getByText('2天 3小时',{exact:true}).waitFor();
   assert.match(await page.locator('#board-slot-A2 .board-live-state').innerText(),/供应中/);
   assert.match(await page.locator('#board-slot-D1 .board-live-state').innerText(),/尚未上枪/);
@@ -335,31 +338,33 @@ try{
   const outgoing=state.sessions.find(s=>s.slot==='A5'&&!s.end);
   const a5=slotRow('A5');
   await a5.locator('.board-next-name').filter({hasText:rotating[2].name}).waitFor();
-  await a5.locator('.board-next-status').filter({hasText:'备桶 '+a5Backup.id}).waitFor();
+  assert.doesNotMatch(await a5.innerText(),new RegExp(a5Backup.id));
   await openAction(currentName('A5'));
   await dialog.getByText(new RegExp(outgoing.kegId)).first().waitFor();
   await dialog.getByRole('button',{name:'售罄下枪',exact:true}).click();
+  await dialog.getByRole('button',{name:/^仅售罄下枪/}).click();
   await submitAction('确认售罄下枪');
   await checkReturned('A5');
-  await a5.locator('.board-live-state').filter({hasText:'待上枪 · '+a5Backup.id}).waitFor();
+  await a5.locator('.board-live-state').filter({hasText:'待上枪'}).waitFor();
   assert.equal(await a5.locator('.board-live-name').innerText(),rotating[2].name);
   assert.equal(await a5.locator('.board-live-timing').count(),0,'A promoted reserve has no mount time before confirmation');
   assert.doesNotMatch(await a5.locator('.board-live-next').innerText(),new RegExp(a5Backup.id));
   const returning=state.kegs.find(keg=>keg.beerId===rotating[1].id&&keg.status==='ready');
   assert(returning && returning.id!==outgoing.kegId,'The previous beer returns only through another physical keg');
   await a5.locator('.board-next-name').filter({hasText:rotating[1].name}).waitFor();
-  await a5.locator('.board-next-status').filter({hasText:'备桶 '+returning.id}).waitFor();
+  assert.doesNotMatch(await a5.innerText(),new RegExp(returning.id));
   const remountAt='2026-11-10T04:00:00.000Z';
   storeNow=remountAt;
   // The physical reserve and the promoted keg have different IDs at this point.
-  await openAction(mountButton('A5'));
-  await checkLockedReserve(returning.id);
-  await page.keyboard.press('Escape');await checkReturned('A5','reserve');
+  await nextChoice('A5').click();
+  await dialog.locator('.board-next-status').filter({hasText:returning.id}).waitFor();
+  await dialog.getByRole('button',{name:'取消编辑'}).click();
+  await dialog.waitFor({state:'hidden'});
   await openAction(currentName('A5'));
   const kegSelect=dialog.getByLabel('选择酒桶（按到期日期排序）');
   await kegSelect.waitFor();
   assert.equal(await kegSelect.inputValue(),a5Backup.id,'Promoted physical keg is preselected');
-  assert.equal(await dialog.getByLabel('物理酒头').count(),0);
+  assert.equal(await dialog.getByLabel('酒头编号').isVisible(),false);
   await verifyMountPreview('A5',a5Backup.id);
   await dialog.getByRole('checkbox',{name:/已核对酒桶与酒板/}).check();
   await submitAction('确认上枪');
@@ -369,7 +374,7 @@ try{
   await a5.locator('.board-live-state').filter({hasText:/^供应中$/}).waitFor();
   await a5.locator('.board-mount-elapsed b').filter({hasText:'2天 1小时'}).waitFor();
   assert.equal(await a5.locator('.board-mount-start time').getAttribute('datetime'),remountAt);
-  await a5.locator('.board-next-status').filter({hasText:'备桶 '+returning.id}).waitFor();
+  assert.doesNotMatch(await a5.innerText(),new RegExp(returning.id));
   assert.equal(await a5.locator('.board-next-name').innerText(),rotating[1].name);
 
   const firstBoard=rail.locator('.board-live-browser').first();
@@ -386,7 +391,7 @@ try{
   await rail.focus();await page.keyboard.press('Home');await page.waitForFunction(()=>document.querySelector('.board-live-rail').scrollLeft<=1);
   await page.keyboard.press('End');await page.waitForFunction(()=>{const el=document.querySelector('.board-live-rail');return el.scrollLeft>=el.scrollWidth-el.clientWidth-1;});
   const writesBeforeCancel=storeWrites.length;
-  assert.equal(await mountButton('D5').count(),0);
+  assert.equal(await rail.locator('.board-live-mount').count(),0);
   await openAction(page.locator('#board-slot-D5'),{keyboard:true});
   await dialog.getByRole('heading',{name:'核对酒板并上枪',exact:true}).waitFor();
   assert.equal(await dialog.getByLabel('选择酒桶（按到期日期排序）').inputValue(),'','An empty slot has no fictitious keg');
@@ -401,6 +406,14 @@ try{
  });
  await scenario('详情编辑取消、右侧直接选酒、保存回读、置顶及取消联动',async()=>{
   const row=page.getByRole('dialog'),action=nextChoice('A1'),a1=slotRow('A1');
+  await openAction(currentName('A1'));
+  await dialog.getByRole('button',{name:'更换备款',exact:true}).click();
+  await page.locator('.board-slot-detail').getByRole('button',{name:'取消编辑'}).click();
+  await page.locator('.jb-dialog .jb-actions').waitFor();
+  assert.equal(await page.locator('.jb-dialog .jb-actions button').count(),4);
+  assert.deepEqual(mockedWrites,[]);
+  await page.keyboard.press('Escape');
+  await checkReturned('A1');
   await action.click();
   await row.getByRole('button',{name:'取消编辑'}).click();
   await row.waitFor({state:'hidden'});
@@ -416,7 +429,7 @@ try{
   assert.deepEqual(mockedWrites,[],'Review alone performs no write');
   await row.getByRole('button',{name:'确认保存预选'}).click();
   await row.waitFor({state:'hidden'});
-  await action.getByText('调整备款',{exact:true}).waitFor();
+  await action.getByText('更换备款',{exact:true}).waitFor();
   await action.filter({hasText:'正常人'}).waitFor();
   await stock.filter({hasText:'在库 2 桶'}).waitFor();
   await reserve.filter({hasText:'正常人'}).waitFor();
@@ -424,7 +437,7 @@ try{
   await tab(page,'在库状态').click();
   await page.locator('.board-beer-card').first().getByText('已预选',{exact:true}).waitFor();
   await page.reload();
-  await nextChoice('A1').filter({hasText:'正常人'}).filter({hasText:'备桶 K-'}).waitFor();
+  await nextChoice('A1').filter({hasText:'正常人'}).filter({hasText:'已备妥'}).waitFor();
   await stock.filter({hasText:'在库 2 桶'}).waitFor();
   await reserve.filter({hasText:'正常人'}).waitFor();
 
@@ -433,13 +446,17 @@ try{
   for(const keg of eligible)apply('kegEdit',{kegId:keg.id,produced:keg.produced,arrived:'2026-11-02',expires:'2026-11-05',reason:'合成到期核对'});
   await page.getByRole('button',{name:'刷新数据'}).click();
   await reserve.filter({hasText:'待选备款'}).waitFor();
-  assert.equal(await action.locator('.board-next-status').count(),0,'Expired stock cannot be presented as a reserve');
+  assert.match(await action.locator('.board-next-label').innerText(),/缺备款/,'Expired stock cannot be presented as a reserve');
   for(const keg of eligible)apply('kegEdit',{kegId:keg.id,produced:keg.produced,arrived:keg.arrived,expires:keg.expires,reason:'恢复合成日期'});
   await page.getByRole('button',{name:'刷新数据'}).click();
   await stock.filter({hasText:'在库 2 桶'}).waitFor();
-  await action.click();
-  await row.locator('.board-next').getByText('正常人',{exact:true}).waitFor();
-  await row.getByRole('button',{name:'取消预选'}).click();await row.getByRole('button',{name:'核对取消'}).click();await row.getByRole('button',{name:'确认取消安排'}).click();
+  await openAction(currentName('A1'));
+  await dialog.getByRole('button',{name:'取消安排',exact:true}).click();
+  await page.locator('.board-slot-detail').getByRole('button',{name:'确认取消安排'}).click();
+  await page.locator('.board-slot-detail').waitFor({state:'hidden'});
+  await page.locator('.jb-dialog .jb-success').waitFor();
+  await dialog.getByRole('button',{name:'取消安排',exact:true}).waitFor({state:'detached'});
+  await page.keyboard.press('Escape');
   await row.waitFor({state:'hidden'});
   await reserve.filter({hasText:'正常人'}).waitFor();
   await stock.filter({hasText:'在库 2 桶'}).waitFor();
@@ -468,7 +485,7 @@ try{
   await row.getByRole('button',{name:'确认保存预选'}).click();
   await row.waitFor({state:'hidden'});
   await slotRow('D1').locator('.board-next-name').filter({hasText:untagged.name}).waitFor();
-  await mountButton('D1').waitFor();
+  await mountEntry('D1').filter({hasText:'尚未上枪'}).waitFor();
   assert.deepEqual(mockedWrites,['save','cancel','save']);
   const explicitKeg=state.kegs.find(keg=>keg.beerId==='fixed-maao'&&keg.status==='ready');
   apply('assign',{slot:'B3',kegId:explicitKeg.id});
@@ -489,10 +506,10 @@ try{
     await page.keyboard.press('Escape');await checkReturned('D5');
    }else{
     const stock=state.kegs.find(k=>k.beerId==='fixed-maao'&&k.status==='ready');
-    await openAction(mountButton('B3'));
+    await openAction(mountEntry('B3'));
     await checkLockedReserve(stock.id);
     const bounds=await dialog.boundingBox();assert(bounds.x>=-1&&bounds.x+bounds.width<=width+1,'Mobile operation dialog fits the viewport');
-    await page.keyboard.press('Escape');await checkReturned('B3','reserve');
+    await page.keyboard.press('Escape');await checkReturned('B3');
    }
   }
   await page.setViewportSize({width:375,height:490});
@@ -504,8 +521,9 @@ try{
   assert.equal(await rail.evaluate(el=>el.scrollLeft),0);
   assert.equal(await page.getByRole('dialog').count(),0);
   user={...owner,permissions:['beer.view','inventory.view','tap.mount']};await page.reload();
-  await mountButton('B3').waitFor();
-  assert.equal(await mountButton('A1').count(),0,'A mount-only account cannot replace a bound keg');
+  await mountEntry('B3').waitFor();
+  assert.match(await mountEntry('B3').getAttribute('aria-label'),/办理上枪/);
+  assert.match(await mountEntry('A1').getAttribute('aria-label'),/销售位详情/,'A mount-only account cannot replace a bound keg');
   user={...owner,permissions:['beer.view','inventory.view']};await page.reload();
   await page.locator('#board-slot-A1').waitFor({state:'attached'});
   assert.equal(await rail.locator('button.board-live-next').count(),0,'Read-only role has no selection actions');
@@ -544,7 +562,7 @@ try{
   }
   await maintain('A1','恢复供应','确认恢复供应');
   await slotRow('A1').locator('.board-live-state').filter({hasText:'供应中'}).waitFor();
-  await maintain('A1','暂停酒枪','确认暂停','合成检修');
+  await maintain('A1','暂停供应','确认暂停','合成检修');
   await slotRow('A1').locator('.board-live-state').filter({hasText:'暂停供应'}).waitFor();
   const ended=id=>state.sessions.findLast(session=>session.slot===id);
   await maintain('A2',/^临时下枪/,'确认临时下枪','合成留存余酒');
@@ -553,11 +571,11 @@ try{
   await maintain('A3',/^异常下枪/,'确认异常下枪','合成异常核对');
   assert.equal(ended('A3').endKind,'abnormal');
   assert.equal(state.kegs.find(keg=>keg.id===ended('A3').kegId).status,'hold');
-  await openAction(mountButton('B3'));
+  await openAction(mountEntry('B3'));
   const assigned=state.kegs.find(keg=>keg.beerId==='fixed-maao'&&keg.status==='ready');
   assert.equal(assigned.slot,'B3');
   await checkLockedReserve(assigned.id);
-  assert.equal(await dialog.getByLabel('物理酒头').count(),0);
+  assert.equal(await dialog.getByLabel('酒头编号').isVisible(),false);
   await verifyMountPreview('B3',assigned.id);
   await dialog.screenshot({path:path.join(evidence,'boards-mount-preview.png')});
   await dialog.getByRole('checkbox',{name:/已核对酒桶与酒板/}).check();
@@ -568,7 +586,9 @@ try{
   const before=state.sessions.find(session=>session.slot==='A5'&&!session.end);
   const target=boardOverview(state,plans,[],date).boards[0].live.find(row=>row.slot.id==='A5').reserve;
   assert(target && target.kegId!==before.kegId);
-  await openAction(mountButton('A5'));
+  await openAction(currentName('A5'));
+  await dialog.getByRole('button',{name:'售罄下枪',exact:true}).click();
+  await dialog.getByRole('button',{name:/^售罄并换桶/}).click();
   await checkLockedReserve(target.kegId);
   await verifyMountPreview('A5',target.kegId,before.kegId);
   await dialog.screenshot({path:path.join(evidence,'boards-replacement-preview.png')});

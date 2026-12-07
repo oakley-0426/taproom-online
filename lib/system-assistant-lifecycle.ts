@@ -58,7 +58,7 @@ function orderFor(context:AssistantContext,ref:unknown){return one(purchaseOrder
  * expiry, allocation, same-beer and paused-binding constraints. It never persists. */
 export function assistantKegOperation(context:AssistantContext,keg:Keg):AssistantKegOperation{
  const binding=current(context.state,keg.id),free=availablePhysicalTaps(context.state);
- const result:AssistantKegOperation={id:keg.id,status:keg.status,statusLabel:statusNames[keg.status],slot:keg.slot,...(binding?{tap:binding.tap,paused:binding.paused}:{}),canMount:false,availableTaps:[]};
+ const result:AssistantKegOperation={id:keg.id,status:keg.status,statusLabel:statusNames[keg.status],slot:keg.slot,...(binding?{...(binding.tapSource==='specified'?{tap:binding.tap}:{}),paused:binding.paused}:{}),canMount:false,availableTaps:[]};
  if(binding)return {...result,mountBlocker:binding.paused?'当前绑定已暂停，仍占用酒头与销售位；请按原绑定恢复或下枪':'当前已在枪上，请办理暂停或下枪'};
  if(!free.length)return {...result,mountBlocker:'20个物理酒头均已占用，暂停仍占绑定'};
  try{

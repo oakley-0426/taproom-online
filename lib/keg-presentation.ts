@@ -2,7 +2,7 @@ import {mountArrangement,type Keg,type Session,type Store} from './domain';
 
 /** Describe saved stock without treating every unbound historical keg as cold-room stock. */
 export function kegLocationLabel(keg: Pick<Keg, 'status'>, binding?: Pick<Session, 'slot'> | null) {
-  if (['returned', 'discarded', 'empty'].includes(keg.status)) return '历史记录';
+  if (['returned', 'discarded', 'empty', 'voided'].includes(keg.status)) return '历史记录';
   if (binding) return binding.slot?'酒板 '+binding.slot:'待安排销售位';
   return keg.status === 'active' ? '绑定待核查' : '冷库';
 }

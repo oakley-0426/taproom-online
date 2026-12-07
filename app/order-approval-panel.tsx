@@ -23,7 +23,7 @@ const privateUrl=(value:string|undefined)=>typeof value==='string'&&value.starts
 const approvalUrl=(value:string|undefined)=>{try{const u=new URL(value||'');return u.protocol==='https:'&&['applink.feishu.cn','www.feishu.cn'].includes(u.hostname)?u.href:'';}catch{return '';}};
 const blank=():Draft=>({paymentDate:dayOf(new Date().toISOString()),settlementTerms:'cash',attachmentKey:''});
 function workspace(value:unknown):value is Workspace {const v=value as Workspace;return !!v?.order&&Array.isArray(v.order.lines)&&Array.isArray(v.attachments)&&Array.isArray(v.blockingReasons)&&typeof v.capability?.ready==='boolean'&&Number.isSafeInteger(v.revision);}
-export function orderApprovalActionLabel(status:string|undefined,paid=false){return paid?'已付清':status==='submitted'||status==='approved'?'查看付款审批':status==='unknown'||status==='submitting'?'核对审批结果':status==='rejected'||status==='canceled'?'修改后重新申请':'发起付款审批';}
+export function orderApprovalActionLabel(status:string|undefined,paid=false){return paid?'查看付款记录':status==='approved'?'查看审批并登记付款':status==='submitted'?'查看付款审批':status==='unknown'||status==='submitting'?'核对审批结果':status==='rejected'||status==='canceled'?'修改后重新申请':status==='matched'||status==='draft'?'继续填写申请':'填写付款申请';}
 
 function ImagePreview({url,name,onClose}:{url:string;name:string;onClose:()=>void}){
  const dialog=useRef<HTMLDialogElement>(null),[zoom,setZoom]=useState(false);
@@ -139,7 +139,7 @@ export default function OrderApprovalPanel({orderId,identity,initialOpen=false,d
  const totalPending=missingAmounts.length>0||data?.order.totalCents===null;
  const remainingReasons=data?.blockingReasons.filter(reason=>!missingAmounts.length||reason!=='请先核对整单每款酒的单价、数量及应付金额'&&(reason!=='整单付款金额无效或超过支持范围'||Number(data.order.totalCents)>10000000000))||[];
  return <section ref={card} tabIndex={-1} className="order-approval-panel" aria-label="整单付款审批">
-   <header className="order-approval-heading"><div><h3>付款审批</h3><p>整单申请 · 一次付清</p></div><div className="order-approval-heading-actions"><span className={'order-approval-status status-'+(invoice?.status||'none')}>{status}</span><Button variant={open?'ghost':'default'} disabled={disabled||busy||unknown||loading} aria-expanded={open} onClick={()=>open?close():setOpen(true)}>{open?'收起付款审批':orderApprovalActionLabel(invoice?.status,data?.order.paid)}</Button></div></header>
+   <header className="order-approval-heading"><div><h3>整单付款审批</h3><p>整单一次付清，审批通过后另行登记实际付款。</p></div><div className="order-approval-heading-actions"><span className={'order-approval-status status-'+(invoice?.status||'none')}>{status}</span><Button variant={open?'ghost':'default'} disabled={disabled||busy||unknown||loading} aria-expanded={open} onClick={()=>open?close():setOpen(true)}>{open?'收起付款审批':orderApprovalActionLabel(invoice?.status,data?.order.paid)}</Button></div></header>
    {loading&&<p role="status">正在读取整单付款资料…</p>}
    {error&&<p className="error-box" role="alert">{error}{!data&&<Button variant="outline" onClick={()=>void read()}>重新读取</Button>}</p>}
    {open&&data&&<div className="order-approval-body">

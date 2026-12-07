@@ -7,6 +7,7 @@ import {verifyPurchaseSupplier} from '@/lib/procurement-db';
 import {readStore,readStoreWithRelated,saveStore} from '@/db/store';
 import {validate} from '@/lib/domain';
 
+const editDenied='当前账号无权编辑底单，请联系开发人员、店主或店长。';
 const reply=(data:unknown,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'private, no-store'}});
 async function snapshot(userId:string,orderId:string){
  return readStoreWithRelated(userId,async(db,session,{state})=>{
@@ -21,7 +22,7 @@ async function snapshot(userId:string,orderId:string){
 function failure(e:unknown){return e instanceof BaseEditError?reply({message:e.message},e.status):e instanceof PermissionError?reply({message:e.message},403):reply({message:'底单读取或保存失败，请刷新核对。'},503);}
 export async function GET(request:Request){
  try{
-  const user=await actor(request);if(!user||!canEditOrderBase(user))return reply({message:'仅店主和店长可编辑底单'},403);
+  const user=await actor(request);if(!user||!canEditOrderBase(user))return reply({message:editDenied},403);
   const snap=await snapshot(user.id,new URL(request.url).searchParams.get('orderId')||'');
   const {group,suppliers}=snap.related,rows=group.purchaseIds.map(id=>snap.state.purchases.find(p=>p.id===id)!);
   const first=rows[0],plan=first.booking;
@@ -33,7 +34,7 @@ export async function GET(request:Request){
 export async function POST(request:Request){
  try{
   if(!sameOrigin(request))return reply({message:'来源不匹配'},403);
-  const user=await actor(request);if(!user||!canEditOrderBase(user))return reply({message:'仅店主和店长可编辑底单'},403);
+  const user=await actor(request);if(!user||!canEditOrderBase(user))return reply({message:editDenied},403);
   const key=request.headers.get('Idempotency-Key');if(!key||!/^[-\w]{1,120}$/.test(key))return reply({message:'请求标识无效'},400);
   const raw=await request.text();if(raw.length>40000)return reply({message:'请求过大'},413);
   let change:BaseChange;try{change=JSON.parse(raw);}catch{return reply({message:'请求格式无效'},400);}validateBaseChange(change);
@@ -47,7 +48,7 @@ export async function POST(request:Request){
   const result={orderId:change.orderId,message:'底单已保存'};state.processed.push({key:token,hash,result});validate(state);
   const saved=await saveStore(state,snap.revision,undefined,async(db,session)=>{
    const fresh=await authorizeCommit(db,session,user,[...baseEditPermissions,...(state.closedDays.includes(state.businessDay)?['history.write' as const]:[])]);
-   if(!canEditOrderBase(fresh))throw new PermissionError('仅店主和店长可编辑底单');
+   if(!canEditOrderBase(fresh))throw new PermissionError(editDenied);
    await verifyPurchaseSupplier(db,session,supplier);
    const first=snap.related.history.length===0;
    await audit(db,session,fresh,'purchaseOrder.baseEdit',change.orderId,{at,revision:snap.revision,before,after,...(first?{originalPurchases:originals}:{})});

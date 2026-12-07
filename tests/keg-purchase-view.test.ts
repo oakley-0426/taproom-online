@@ -1,0 +1,25 @@
+import assert from 'node:assert/strict';
+import {initial,command} from '../lib/domain';
+import {purchaseFigures,kegPurchase} from '../lib/keg-purchase-view';
+import {visibleStore} from '../lib/visibility';
+import type {Purchase} from '../lib/procurement';
+
+const owner={id:'fixture-owner',name:'合成验收'};
+let s=command(initial(owner.id),'purchaseCreate',{beerId:'fixed-normal',supplierId:'example',supplierName:'合成供应商',supplierVersion:1,defaultSettlementTerms:'monthly',settlementTerms:'monthly',logistics:'transit',count:2,liters:20,purchasePrice:'725'},owner).state;
+s=command(s,'purchaseReceive',{purchaseId:s.purchases[0].id,count:2,confirmed:true},owner).state;
+const k=s.kegs[0],p=s.purchases[0];
+assert.equal(kegPurchase(s,k),p);
+assert.equal(kegPurchase(s,{...k,id:'K-999999'}),undefined);
+assert.equal(purchaseFigures(p).actual,'尚未付款');
+assert.equal(purchaseFigures({...p,paymentStatus:'paid'}).actual,'待核对');
+const partial:Purchase={...p,paymentOpeningBalanceCents:60000,paymentRecords:[]};
+assert.equal(purchaseFigures(partial).actual,'待结算');
+const paid:Purchase={...partial,paymentStatus:'paid',paymentOpeningBalanceCents:145000};
+assert.equal(purchaseFigures(paid).actual,'¥725.00');
+const corrected={...paid,originalSettlement:{totalCents:145000,paidCents:145000},purchasePrice:'750'};
+assert.deepEqual(purchaseFigures(corrected),{order:'¥750',actual:'¥725.00',status:'已付清'});
+const visible=visibleStore(s,{permissions:['inventory.view','beer.view']});
+assert.equal(visible.kegs[0].purchasePrice,undefined);
+assert.equal(visible.purchases.length,0);
+assert(k.purchasePrice);
+console.log('PASS keg price sources, payment evidence, linked receipts and staff redaction');

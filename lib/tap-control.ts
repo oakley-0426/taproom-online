@@ -82,7 +82,7 @@ export function buildTapControlProposal(state:Store,revision:number,user:Authori
  if(intent.kegId)candidates=candidates.filter(k=>k.id===intent.kegId);
  if(intent.beerName)candidates=candidates.filter(k=>normalize(state.beers.find(b=>b.id===k.beerId)?.name||'')===normalize(intent.beerName!));
  if(intent.action!=='mount'&&intent.tap!==undefined){
-  const live=state.sessions.filter(s=>!s.end&&s.tap===intent.tap);
+  const live=state.sessions.filter(s=>!s.end&&s.tapSource==='specified'&&s.tap===intent.tap);
   candidates=candidates.filter(k=>live.some(s=>s.kegId===k.id));
  }
  if(candidates.length!==1)return {questions:[candidates.length?'匹配到多个实物酒桶，请提供完整桶号后重新识别。':'没有找到符合全部描述的酒桶或当前绑定，请核对完整桶号、酒名及酒头。']};

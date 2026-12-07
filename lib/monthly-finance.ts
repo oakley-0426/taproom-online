@@ -30,11 +30,11 @@ function group<T>(rows: T[], key: (row: T) => string) {
 }
 const stockNames: Record<Keg['status'],StockState> = {
   ready:'未开桶', active:'供应中', partial:'余酒待用', hold:'异常待处理',
-  empty:'已离库', discarded:'已离库', returned:'已离库'
+  empty:'已离库', discarded:'已离库', returned:'已离库', voided:'已离库'
 };
 
 function historicalState(keg: Keg, sessions: Session[], events: Event[], cutoff: number, received: boolean): StockState {
-  if (events.some(e => e.type === 'dispose' && dateMs(e.occurredAt) < cutoff)) return '已离库';
+  if (events.some(e => (e.type === 'dispose' || e.type==='sourceAdjust'&&e.sourceAdjustment?.mode==='void') && dateMs(e.occurredAt) < cutoff)) return '已离库';
   const bindings = sessions.filter(s => dateMs(s.start) < cutoff).sort((a,b) => dateMs(b.start) - dateMs(a.start));
   const latest = bindings[0];
   if (latest?.endKind === 'finish' && dateMs(latest.end) < cutoff) return '已离库';

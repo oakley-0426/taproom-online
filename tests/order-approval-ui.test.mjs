@@ -65,23 +65,22 @@ try{
   return route.continue();
  });
  page=await context.newPage();page.setDefaultTimeout(10000);page.on('pageerror',e=>errors.push(e.message));
- await scenario('未核对金额不显示为零，缺项可定位且禁止办理',async()=>{
+ await scenario('未核对金额不显示为零，缺价行逐条标明且禁止提交',async()=>{
   fixture.order.totalCents=0;fixture.order.lines.forEach(l=>l.amountCents=null);
   fixture.blockingReasons=['请先核对整单每款酒的单价、数量及应付金额','整单付款金额无效或超过支持范围'];
   await page.goto(base);await page.getByRole('button',{name:'保存付款草稿',exact:true}).waitFor();
-  assert.match(await page.locator('.order-approval-total').textContent(),/待核对/);
+  assert.equal(await page.locator('.order-approval-total').textContent(),'金额待补齐');
   assert(!/¥0\.00/.test(await page.locator('.order-approval-total').textContent()));
   assert(await page.getByRole('button',{name:'保存付款草稿',exact:true}).isDisabled());
   assert.equal(requests.length,0);
-  const originalLinks=page.getByRole('link',{name:/^核对原单：/});assert.equal(await originalLinks.count(),2);
-  for(let i=0;i<2;i++){
-   const url=new URL(await originalLinks.nth(i).getAttribute('href'),base);
-   assert.equal(url.searchParams.get('bookingOrder'),fixture.order.id);assert.equal(url.searchParams.get('purchaseId'),fixture.order.lines[i].purchaseId);
-   assert.equal(url.searchParams.has('paymentApproval'),false,'detail navigation must not reopen and scroll to the approval');
-   assert.equal(url.hash,'#purchase-detail-'+fixture.order.lines[i].purchaseId);
+  const missing=page.locator('.order-approval-lines li.needs-review');
+  assert.equal(await missing.count(),fixture.order.lines.length);
+  for(const [i,line] of fixture.order.lines.entries()){
+   assert.equal(await missing.nth(i).locator('.order-approval-line-name b').textContent(),line.name);
+   assert.equal(await missing.nth(i).locator('.order-approval-line-amount strong').textContent(),'待补齐');
   }
-  await page.getByRole('button',{name:'定位待核对酒款',exact:true}).click();
-  assert(await page.locator('.order-approval-lines li').first().evaluate(el=>el===document.activeElement||el.contains(document.activeElement)),'missing-line navigation moves keyboard focus');
+  assert(await page.getByRole('button',{name:'提交飞书付款审批',exact:true}).isDisabled());
+  await page.getByText('请在订购单补齐每款实付金额后申请付款。',{exact:true}).waitFor();
   assert.equal(await page.getByText('整单付款金额无效或超过支持范围',{exact:true}).count(),0,'missing money does not repeat the consequential invalid-total warning');
   await screenshot('desktop-unchecked.png');
   await page.setViewportSize({width:390,height:844});await screenshot('mobile-unchecked.png');

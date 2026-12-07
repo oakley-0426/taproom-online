@@ -35,7 +35,7 @@ function cell(value:unknown,field:AnalyticsFieldDefinition):AnalyticsCell{
  return typeof value==='string'&&value.trim()?value:null;
 }
 export function formatAnalyticsValue(value:unknown,source:AnalyticsSource,field:string):string{
- const definition=fieldDefinition(source,field),normalized=definition.type==='money'?numeric(value):cell(value,definition);if(normalized===null)return missingLabel;
+ const definition=fieldDefinition(source,field),normalized=definition.type==='money'?numeric(value):cell(value,definition);if(normalized===null)return source==='taps'&&field==='tap'?'未设置':missingLabel;
  if(definition.type==='date')return dateDay(normalized)!;
  if(definition.type==='boolean')return normalized?'是':'否';
  if(definition.type==='money')return Number(normalized).toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -45,7 +45,8 @@ export function formatAnalyticsValue(value:unknown,source:AnalyticsSource,field:
 function rowsFrom(source:AnalyticsSource,input:readonly unknown[]):AnalyticsRow[]{
  const fields=sourceDefinition(source).fields;
  return input.map(value=>{
-  const raw=value as Record<string,unknown>,id=source==='suppliers'?raw.supplierId:source==='taps'&&Number.isSafeInteger(raw.tap)?'tap-'+raw.tap:raw.id;
+  const raw=value as Record<string,unknown>,id=source==='suppliers'?raw.supplierId:source==='taps'&&Number.isSafeInteger(raw.tap)?'tap-'+raw.tap:
+   source==='taps'&&raw.tap===null&&typeof raw.sessionId==='string'&&raw.sessionId?'session-'+raw.sessionId:raw.id;
   if(typeof id!=='string'||!id)throw Error('分析数据缺少稳定编号');
   const row:AnalyticsRow=Object.fromEntries(fields.map(field=>[field.id,cell(raw[field.id],field)]));row.id=id;
   if(typeof raw.href==='string'&&raw.href.startsWith('/')&&!raw.href.startsWith('//'))row.href=raw.href;

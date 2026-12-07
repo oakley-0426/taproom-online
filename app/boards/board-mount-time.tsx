@@ -2,17 +2,19 @@
 
 import {useEffect, useState} from 'react';
 
-const hourMs = 3_600_000;
+const minuteMs = 60_000;
 const storeTime = new Intl.DateTimeFormat('zh-CN', {
-  timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit',
+  timeZone: 'Asia/Shanghai', month: '2-digit', day: '2-digit',
   hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
 });
 
 export function mountElapsedLabel(elapsedMs: number) {
   if (!Number.isFinite(elapsedMs) || elapsedMs < 0) return '待核对';
-  const hours = Math.floor(elapsedMs / hourMs);
-  if (hours === 0) return '不足1小时';
-  return Math.floor(hours / 24) + '天 ' + (hours % 24) + '小时';
+  const minutes = Math.floor(elapsedMs / minuteMs);
+  const hours = Math.floor(minutes / 60);
+  if (hours >= 24) return Math.floor(hours / 24) + '天 ' + (hours % 24) + '小时';
+  if (!minutes) return '不足1分钟';
+  return (hours ? hours + '小时' : '') + (minutes % 60 ? (minutes % 60) + '分钟' : '');
 }
 
 export default function BoardMountTime({mountedAt}: {mountedAt: string | null}) {
@@ -25,18 +27,18 @@ export default function BoardMountTime({mountedAt}: {mountedAt: string | null}) 
       const current = Date.now();
       setNow(current);
       const elapsed = current - start;
-      const delay = elapsed < 0 ? Math.min(-elapsed, hourMs) : hourMs - elapsed % hourMs;
-      timer = window.setTimeout(update, delay);
+      const interval = elapsed >= 86_400_000 ? 60 * minuteMs : minuteMs;
+      timer = window.setTimeout(update, elapsed < 0 ? Math.min(-elapsed, interval) : interval - elapsed % interval);
     }
     update();
     return () => window.clearTimeout(timer);
   }, [start]);
 
-  const hasTime = Number.isFinite(start);
+  if (!Number.isFinite(start) || (now !== null && start > now)) {
+    return <span className="board-live-timing board-live-issue">上枪时间待核对</span>;
+  }
   return <span className="board-live-timing">
-    <span className="board-mount-start">实际上枪 {hasTime
-      ? <time dateTime={mountedAt!}>{storeTime.format(start)}</time>
-      : '时间待核对'}</span>
-    <span className="board-mount-elapsed">本次在枪 <b>{!hasTime ? '待核对' : now === null ? '—' : mountElapsedLabel(now - start)}</b></span>
+    <span className="board-mount-start">上枪 <time dateTime={mountedAt!}>{storeTime.format(start)}</time></span>
+    <span className="board-mount-elapsed">本次在枪 <b>{now === null ? '—' : mountElapsedLabel(now - start)}</b></span>
   </span>;
 }

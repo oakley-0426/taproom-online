@@ -72,5 +72,19 @@ try{
  for(const type of ['purchaseCreate','purchaseReceive','purchasePayment','receive','beerSave'])await json(await store.POST(req('/api/store',{type,payload:{},revision:afterAssign.revision})),403);
  assert.deepEqual(await readStore('admin'),afterAssign,'unauthorized purchasing, receiving, payment and master actions do not write');
  assert.deepEqual(afterAssign.state.beers,before.state.beers);assert.deepEqual(afterAssign.state.purchases,before.state.purchases);assert.equal(afterAssign.state.kegs.length,before.state.kegs.length);
+ const addPayload={mode:'add',beerId:'fixed-chat',expectedCount:0,count:1,liters:20,reason:'合成补录',confirmed:true};
+ const addRequest={type:'sourceAdjust',payload:addPayload,revision:afterAssign.revision},adjustKey=randomUUID();
+ await json(await store.POST(req('/api/store',addRequest,'staff')),403);
+ await json(await store.POST(req('/api/store',addRequest,'manager',adjustKey)));
+ await json(await store.POST(req('/api/store',addRequest,'manager',adjustKey)));
+ const reopened=await readStore('admin'),added=reopened.state.kegs.filter(k=>k.beerId===addPayload.beerId);
+ assert.equal(added.length,1,'manager replay must not add another keg');
+ assert.equal(reopened.state.events.find(e=>e.kegId===added[0].id&&e.type==='sourceAdjust')?.actorId,'manager');
+ const undo={mode:'void',beerId:addPayload.beerId,kegId:added[0].id,expectedCount:1,reason:'合成重复录入',confirmed:true};
+ await json(await store.POST(req('/api/store',{type:'sourceAdjust',payload:undo,revision:reopened.revision},'admin')));
+ const corrected=(await readStore('admin')).state;
+ assert.equal(corrected.kegs.find(k=>k.id===added[0].id)?.status,'voided');
+ assert.deepEqual(corrected.events.find(e=>e.kegId===added[0].id&&e.sourceAdjustment?.mode==='void')?.sourceAdjustment,{mode:'void',before:1,after:0});
+ console.log('PASS source adjustment permission, replay, receipt reversal and audit after reread');
  console.log('PASS isolated MongoDB staff board: default grants, 20 positions, UI/API deny, revoked retry, transaction rollback, manager supply/timing, procurement protection, physical assignment, no procurement/master expansion');
 }finally{await db.dropDatabase();await client.close();}
