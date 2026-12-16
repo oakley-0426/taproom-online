@@ -103,3 +103,35 @@
 @media (max-width: 640px) {
  .preorder-month-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
+
+.preorder-grid > button { container-type:inline-size; font-variant-numeric:tabular-nums; }
+.preorder-grid > button.has-orders { color:#254e39; border-color:#c9dbc9; }
+.preorder-grid .calendar-quantity { display:flex; flex-wrap:wrap; gap:2px 5px; }
+.preorder-grid .calendar-quantity span { white-space:nowrap; }
+.preorder-grid .calendar-amount { font-weight:600; line-height:1.3; }
+.preorder-grid .calendar-amount-small, .preorder-grid .calendar-amount-link { display:none; }
+.preorder-grid .calendar-amount-link { text-decoration:underline; text-underline-offset:2px; }
+@container (max-width:100px) {
+ .preorder-grid .calendar-amount-full { display:none; }
+ .preorder-grid .calendar-amount-small { display:block; }
+ .preorder-grid .calendar-quantity { column-gap:2px; }
+}
+@container (max-width:64px) {
+ .preorder-grid .calendar-amount-small.is-wide { display:none; }
+ .preorder-grid .calendar-amount-small.is-wide + .calendar-amount-link { display:block; }
+ .preorder-grid .calendar-quantity span, .preorder-grid .calendar-amount span { font-size:clamp(10px,26cqi,12px); }
+}
+@container (max-width:32px) {
+ .preorder-grid .calendar-amount-small { display:none; }
+ .preorder-grid .calendar-amount-link { display:block; }
+}
+@media (max-width:700px) {
+ .preorder-workspace[aria-label="订购日历"] .preorder-toolbar { display:grid; grid-template-columns:minmax(0,1fr) auto; }
+ .preorder-calendar-controls { display:contents; }
+ .preorder-month-controls { grid-column:1/-1; grid-template-columns:44px minmax(0,1fr) 44px; width:100%; }
+ .preorder-calendar-switch button { padding-inline:10px; }
+ .preorder-toolbar > div:first-child:has(details) { grid-column:1/-1; }
+ .preorder-toolbar > div:first-child:has(details) + .preorder-calendar-controls { display:flex; grid-column:1/-1; }
+ .preorder-grid { gap:2px; }
+ .preorder-grid > button { padding:5px 2px; min-height:67px; border-radius:5px; }
+}

@@ -43,7 +43,16 @@ const cookie=managerCookieName+'='+await createManagerSession('catalog-manager')
 
  assert.equal((await adopt.POST(request('/api/beer-images/import',{rowId:'test-candidate',field:7,url:'https://127.0.0.1/private'},cookie))).status,400);
  globalThis.fetch=async()=>new Response(bytes,{headers:{'Content-Type':'image/jpeg'}});
- assert.equal((await adopt.POST(request('/api/beer-images/import',{rowId:'test-candidate',field:6,url:'https://cdn.halfwaycrooks.beer/logo.jpg'},cookie))).status,200,'A stored logo clue is available for human confirmation');
+ assert.equal((await adopt.POST(request('/api/beer-images/import',{rowId:'test-candidate',field:6,url:'https://cdn.halfwaycrooks.beer/logo.jpg'},cookie))).status,400,'A generic brewery logo is never a product label');
+ const invalid=[{field:7,url:'https://file1.jiuhuar.com/bg-green',sourceUrl:'https://www.jiuhuar.com/craftbeer/demo.html',productScoped:true,kind:'product-photo',label:'Test can'},{field:6,url:'https://cdn.halfwaycrooks.beer/label.jpg',sourceUrl:'https://www.jiuhuar.com/craftbeer/demo.html',productScoped:true,kind:'product-art',label:'Test label'}];
+ await db.collection('catalog_research').insertOne({_id:'excluded-source' as any,version:1,values:['Test'],mediaCandidates:invalid,review:{images:invalid}});
+ for(const {field,url} of invalid)assert.equal((await adopt.POST(request('/api/beer-images/import',{rowId:'excluded-source',field,url},cookie))).status,400,'Saved clues from excluded pages and CDNs cannot be imported');
+ const changedUrl='https://cdn.halfwaycrooks.beer/replaced.jpg';
+ await db.collection('catalog_research').insertOne({_id:'changed-image' as any,version:1,values:['Test'],mediaCandidates:[{url:changedUrl,sourceUrl:'https://halfwaycrooks.beer/beer/test/',field:7,kind:'product-photo',label:'Test can',productScoped:true,contentHash:createHash('sha256').update('other image').digest('hex')}]});
+ const countBeforeChanged=await db.collection('beer_images').countDocuments();
+ const changed=await adopt.POST(request('/api/beer-images/import',{rowId:'changed-image',url:changedUrl,field:7},cookie));
+ assert.equal(changed.status,400);assert.match((await changed.json()).message,/来源图片已变化/);
+ assert.equal(await db.collection('beer_images').countDocuments(),countBeforeChanged);
  const adopted=await adopt.POST(request('/api/beer-images/import',{rowId:'test-candidate',field:7,url:'https://cdn.halfwaycrooks.beer/test.jpg'},cookie));assert.equal(adopted.status,200);assert.equal((await db.collection('catalog_research').findOne({_id:'test-candidate' as any}))!.values[7],'');assert.equal(await db.collection('kegs').countDocuments(),0);
  // Saved historical results and source-page clues use the same candidates as the UI.
  const legacy={field:7,url:'https://cdn.halfwaycrooks.beer/legacy.jpg',sourceUrl:'https://halfwaycrooks.beer/beer/test/',label:'Test can',kind:'product-photo',status:'needs_review'};

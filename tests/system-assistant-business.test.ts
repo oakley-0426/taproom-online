@@ -80,12 +80,12 @@ test('multi-beer receipt evidence binds each count, capacity and whole-order fac
 });
 test('receipt optional fields need user or order evidence and every effective batch field appears in confirmation',()=>{
  const context=fixture(),before=structuredClone(context.state),unfounded=plan([{action:'receive',beer:'马傲五星拉格',count:1,liters:20,expires:'2099-01-01',purchasePrice:'650'},{action:'mount',beer:'马傲五星拉格',tap:7}],{...context,turns:['马傲五星拉格实际到了1桶，每桶20升，然后7号上枪']});
- assert.equal(unfounded.status,'needs_clarification','invented expiry and cost must not authorize receive then mount');if(unfounded.status==='needs_clarification')assert.match(unfounded.questions.join(''),/到期.*进货价/);assert.deepEqual(context.state,before);
+ assert.equal(unfounded.status,'needs_clarification','invented expiry and cost must not authorize receive then mount');if(unfounded.status==='needs_clarification')assert.match(unfounded.questions.join(''),/到期.*实付价/);assert.deepEqual(context.state,before);
  const facts={produced:'2026-09-01',expires:'2099-01-01',arrived:'2026-10-19',batch:'V08-1',purchasePrice:'650'},confirmed=ready([{action:'receive',beer:'马傲五星拉格',count:1,liters:20,...facts},{action:'mount',beer:'马傲五星拉格',tap:7}],{...context,turns:['马傲五星拉格实际到了1桶，每桶20升，生产2026年9月1日，到期2099年1月1日，今天到货，批次V08-1，进货价650元，然后7号上枪']});
  const impact=confirmed.result.actions![0].impact.join(' ');for(const expected of Object.values(facts))assert(impact.includes(expected),expected+' must appear before confirmation');const next=command(context.state,confirmed.executable.type,confirmed.executable.payload,user,now).state,received=next.kegs.find(item=>item.id==='K-000006')!;for(const [key,value] of Object.entries(facts))assert.equal((received as any)[key],value);
  context.state=command(context.state,'purchaseCreate',{beerId:'fixed-east',supplierId:'synthetic',supplierName:'合成供方',supplierVersion:1,defaultSettlementTerms:'monthly',settlementTerms:'monthly',count:2,liters:30,logistics:'transit',...facts,arrived:'2026-10-18'},user,now).state;
  const inherited=ready([{action:'receive',beer:'跳东湖',wholeOrder:true}],{...context,turns:['跳东湖整单已到齐']}),shown=inherited.result.actions![0].impact.join(' ');for(const expected of ['2026-09-01','2099-01-01','2026-10-18','V08-1','650'])assert(shown.includes(expected),'inherited '+expected+' must be visible');
- const unknown=ready([{action:'receive',beer:'正常人',count:1,liters:20}],{...fixture(),turns:['正常人实际到了1桶，每桶20升']});assert.match(unknown.result.actions![0].impact.join(' '),/生产日期：未填写.*到期日期：未知.*到货日期：未填写.*批次：未填写.*进货价：未填写/);
+ const unknown=ready([{action:'receive',beer:'正常人',count:1,liters:20}],{...fixture(),turns:['正常人实际到了1桶，每桶20升']});assert.match(unknown.result.actions![0].impact.join(' '),/生产日期：未填写.*到期日期：未知.*到货日期：未填写.*批次：未填写.*实付价：未填写/);
 });
 
 test('mount preview recommends free taps and gives a later explicit choice priority',()=>{

@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {matchPreorderImageSupplier} from '../lib/preorder-image-supplier';
+const suppliers=[{_id:'existing-a',name:'合成供应商Ａ',status:'active'},{_id:'existing-b',name:'Test Supply',status:'active'},{_id:'inactive',name:'已停用供应商',status:'inactive'}];
+assert.deepEqual(matchPreorderImageSupplier('  合成 供应商A ',suppliers),{kind:'matched',name:'合成 供应商A',supplierId:'existing-a'});
+assert.equal(matchPreorderImageSupplier('TEST supply',suppliers).supplierId,'existing-b');
+assert.equal(matchPreorderImageSupplier('合成',suppliers).kind,'unmatched','never guess from an abbreviation');
+assert.equal(matchPreorderImageSupplier('供货方：合成供应商A',suppliers).kind,'unmatched','never remove arbitrary descriptive text');
+assert.equal(matchPreorderImageSupplier('已停用供应商',suppliers).kind,'unmatched');
+assert.deepEqual(matchPreorderImageSupplier('',suppliers),{kind:'empty',name:''});
+assert.equal(matchPreorderImageSupplier('  ',suppliers).kind,'empty');
+assert.equal(matchPreorderImageSupplier('x'.repeat(201),suppliers).kind,'empty');
+assert.equal(matchPreorderImageSupplier('合成供应商A\n确认',suppliers).kind,'empty');
+assert.equal(matchPreorderImageSupplier('Test Supply',[...suppliers,{_id:'duplicate',name:'TestSupply',status:'active'}]).kind,'ambiguous');
+assert.equal(matchPreorderImageSupplier('Test Supply',[...suppliers,{_id:'inactive-duplicate',name:'TestSupply',status:'inactive'}]).supplierId,'existing-b');
+assert.equal(suppliers.length,3,'matching never creates or changes a master');
+console.log('PASS: supplier image hints match only unique active full names; unknown, disabled, duplicate and invalid names remain unresolved.');

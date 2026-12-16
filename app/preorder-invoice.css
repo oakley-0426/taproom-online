@@ -13,3 +13,12 @@
 .booking-invoice-reference,.booking-invoice-message { background: #f1ecdf; padding: 12px; border-radius: 8px; overflow-wrap: anywhere; }
 .booking-invoice .booking-invoice-actions { justify-content: flex-start; }
 @media(max-width:500px) { .booking-invoice { max-height: 94dvh; } .booking-invoice-values { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+
+.orders-unified-workspace .booking-invoice {--invoice-pad:clamp(16px,3vw,24px);padding:var(--invoice-pad);background:#fffefa;color:#28382c;border-color:#d9dfd2}
+.booking-invoice>.feedback-widget-trigger-slot {position:absolute;top:var(--invoice-pad,16px);right:var(--invoice-pad,16px);width:46px;padding:0;background:transparent}
+.booking-invoice:has(>.feedback-widget-trigger-slot)>header {padding-right:56px;min-height:46px}
+.booking-invoice>header>div {min-width:0;overflow-wrap:anywhere;flex:1}
+.booking-invoice>header h2 {font-size:19px;line-height:1.45}
+.orders-unified-workspace .booking-invoice fieldset {padding:14px;border-color:#d9dfd2;margin-block:18px}
+.orders-unified-workspace .booking-invoice :is(button,select,input:not([type=checkbox])) {min-height:44px;border-radius:8px}
+.orders-unified-workspace .booking-invoice :is(.booking-invoice-reference,.booking-invoice-message) {background:#eff3e9}

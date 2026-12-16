@@ -258,3 +258,89 @@ test('board actions keep automatic and legacy binding numbers out of location re
   assert.equal(seen.result.message.includes('位置差异'),source==='specified');
  }
 });
+
+test('optional physical numbers do not block a later verified physical number or a corrected assignment',()=>{
+ const auto=command(fixture(),'mount',{kegId:'K-000001',connectionConfirmed:true},user,at).state;
+ const first=auto.sessions[0];
+ const paused=command(auto,'pause',{kegId:first.kegId,sessionId:first.id,reason:'核对'},user,at).state;
+ const explicit=mount(paused,'K-000003',first.tap);
+ assert.equal(explicit.sessions[0].paused,true);
+ assert.equal(explicit.sessions[0].tapSource,'automatic');
+ assert.equal(explicit.sessions[1].tapSource,'specified');
+ assert.notEqual(explicit.sessions[0].tap,explicit.sessions[1].tap);
+ const edit=(s:Store,index:number,physicalTap:unknown)=>command(s,'kegEdit',{
+   kegId:s.sessions[index].kegId,sessionId:s.sessions[index].id,physicalTap,reason:'现场核对'
+ },user,at).state;
+ assert.throws(()=>edit(explicit,0,first.tap),/酒头已被占用/);
+ const automatic=edit(explicit,1,'');
+ const reassigned=edit(automatic,0,first.tap);
+ assert.equal(reassigned.sessions[0].tap,first.tap);
+ assert.equal(reassigned.sessions[0].tapSource,'specified');
+ assert.equal(reassigned.sessions[1].tapSource,'automatic');
+ assert.equal(reassigned.sessions[0].paused,true);
+ assert.throws(()=>edit(reassigned,1,first.tap),/占用/);
+ for(const bad of [0,21,{},true,'3.9'])assert.throws(()=>edit(reassigned,1,bad),/酒头/);
+ const legacy=structuredClone(paused);delete legacy.sessions[0].tapSource;
+ assert.throws(()=>mount(legacy,'K-000003',first.tap),/占用/);
+ assert.equal(first.tap,1);
+});
+
+test('audited shelf life, manual price and mount-time edits preserve missing values and reject stale or unauthorized commands',()=>{
+ const mounted=mount(fixture(),'K-000001',5),id=mounted.sessions[0].id;
+ const edited=(p:Record<string,unknown>,permissions=allPermissions)=>command(mounted,'kegEdit',{
+  kegId:'K-000001',sessionId:id,reason:'核对标签',...p
+ },{...user,permissions},at).state;
+ const start='2026-11-06T07:00:00.000Z';
+ const corrected=edited({produced:'2026-11-01',shelfLifeDays:'30',mountedAt:start,purchasePrice:'222.55'});
+ assert.equal(corrected.kegs[0].expires,'2026-12-01');
+ assert.equal(corrected.kegs[0].firstAt,start);
+ assert.equal(corrected.sessions[0].start,start);
+ assert.equal(corrected.kegs[0].purchasePrice,'222.55');
+ assert.doesNotMatch(corrected.events.at(-1)!.summary,/222.55/);
+ assert.equal(corrected.events.at(-1)!.reason,'核对标签');
+ assert.equal(mounted.kegs[0].firstAt,at);
+ assert.equal(edited({produced:'',shelfLifeDays:'',expires:''}).kegs[0].expires,'');
+ assert.equal(edited({produced:'2026-11-01',shelfLifeDays:5}).kegs[0].expires,'2026-11-06');
+ assert.throws(()=>edited({produced:'2026-11-01',shelfLifeDays:4}),/过期/);
+ assert.throws(()=>edited({produced:'2026-11-01',shelfLifeDays:5,expires:'2026-12-11'}),/不符/);
+ for(const invalid of [0,-1,0.5,'abc',true,999999999999])assert.throws(()=>edited({shelfLifeDays:invalid}),/保质期/);
+ for(const p of [{physicalTap:7},{mountedAt:start},{firstAt:start},{purchasePrice:'10'}])
+  assert.throws(()=>edited(p,['inventory.dates']),/权限/);
+ assert.throws(()=>edited({sessionId:'stale',mountedAt:start}),/绑定/);
+ assert.throws(()=>edited({mountedAt:'2099-01-01T00:00:00.000Z'}),/晚于现在/);
+ assert.throws(()=>edited({mountedAt:'2026-02-30T00:00:00.000Z'}),/不正确/);
+});
+
+test('temporary remount allows independent corrections without overlapping previous sessions',()=>{
+ const first=mount(fixture(),'K-000001',5),kegId=first.sessions[0].kegId;
+ const off=command(first,'temporary',{sessionId:first.sessions[0].id,kegId,reason:'清洗'},user,'2026-11-06T09:00:00.000Z').state;
+ const mounted=command(off,'mount',{kegId,connectionConfirmed:true},user,'2026-11-06T10:00:00.000Z').state;
+ const edit=(mountedAt:string)=>command(mounted,'kegEdit',{kegId,sessionId:mounted.sessions[1].id,mountedAt,reason:'核对时钟'},user,'2026-11-06T11:00:00.000Z').state;
+ const corrected=edit('2026-11-06T09:30:00.000Z');
+ assert.equal(corrected.kegs[0].firstAt,at);
+ assert.equal(corrected.sessions[1].start,'2026-11-06T09:30:00.000Z');
+ assert.throws(()=>edit('2026-11-06T08:30:00.000Z'),/上一段/);
+});
+
+test('corrected start cannot orphan a pause, resume or in-session assignment on first or later mounts',()=>{
+ const kegId='K-000001',first=mount(fixture(),kegId,5);
+ const later=(minute:number)=>new Date(Date.parse(at)+minute*60_000).toISOString();
+ const undo=(s:Store, p:Record<string,unknown>)=>command(s,'kegEdit',{kegId,reason:'核对时间',...p},user,later(60)).state;
+ const sessionId=first.sessions[0].id;
+ const paused=command(first,'pause',{kegId,sessionId,reason:'管路清洗'},user,later(10)).state;
+ assert.throws(()=>undo(paused,{sessionId,mountedAt:later(11)}),/暂停/);
+ assert.throws(()=>undo(paused,{firstAt:later(11)}),/暂停/);
+ assert.equal(undo(paused,{sessionId,mountedAt:later(10)}).sessions[0].paused,true);
+ const resumed=command(paused,'resume',{kegId,sessionId},user,later(12)).state;
+ const off=command(resumed,'temporary',{kegId,sessionId,reason:'暂存'},user,later(15)).state;
+ assert.throws(()=>undo(off,{firstAt:later(13)}),/暂停/);
+ const second=command(off,'mount',{kegId,connectionConfirmed:true},user,later(20)).state;
+ const next=second.sessions[1].id;
+ const assigned=command(second,'assign',{kegId,slot:'A1'},user,later(30)).state;
+ assert.throws(()=>undo(assigned,{sessionId:next,mountedAt:later(31)}),/销售位安排/);
+ assert.equal(undo(assigned,{sessionId:next,mountedAt:later(25)}).sessions[1].start,later(25));
+ assert.equal(assigned.sessions[1].start,later(20));
+ const early=command(fixture(),'assign',{kegId,slot:'A1'},user,at).state;
+ const preassigned=mount(early,kegId,5);
+ assert.equal(undo(preassigned,{firstAt:later(5)}).sessions[0].start,later(5));
+});

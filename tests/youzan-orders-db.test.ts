@@ -18,6 +18,7 @@ const original=globalThis.fetch;
 const day='2026-11-12',origin='http://localhost:3000';
 const req=(method:string,cookie='',site=origin)=>new Request(origin+'/api/reports/youzan?day='+day,{method,headers:{Cookie:cookie,Origin:site,Host:'localhost:3000'}});
 const {syncYouzanSalesDay,syncYouzanChanges,hasFinalSalesWindow}=await import('../lib/youzan-sales-sync');
+const {salesSourceWindow}=await import('../lib/youzan-sales-window');
 let bad=false,refundOutage=false,offOutage=false,version='2026-11-12 20:30:00',orderAmount='17.15',refundState=0,orderQuantity=1;
 const saleTime=day+' 20:30:00';
 const ref={refund_id:'fixture-refund',tid:'synthetic-order',status:'SUCCESS',modified:'2026-11-13 01:00:00'};
@@ -122,7 +123,12 @@ try {
   const shifted={...range,start:day+' 01:00:00'};
   assert.deepEqual(await syncYouzanSalesDay(db,day,shifted,new Date()),{orders:'ok',refunds:'failed'});
   assert(!(await hasFinalSalesWindow(db,day,shifted)));
-  assert(!(await facts.findOne({_id:'window/'+day}))?.refundsAt);
+  const separate=await facts.findOne({_id:'window/'+day});
+  assert(separate);
+  assert(!separate.refundsAt);
+  assert.equal(salesSourceWindow(separate as unknown as Parameters<typeof salesSourceWindow>[0],'refunds')?.start,range.start,
+    '更新订单时间窗时保留上次退款窗口');
+  assert.equal(salesSourceWindow(separate as unknown as Parameters<typeof salesSourceWindow>[0],'orders')?.start,shifted.start);
   assert.equal(await db.collection('youzan_report_orders').countDocuments({day}),1);
   console.log('有赞凭据缺失、权限、同源保护、幂等存储、脱敏及失败保留历史回归通过');
 } finally {

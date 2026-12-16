@@ -132,10 +132,10 @@ try {
   await scenario('dirty independent-intake inputs survive cancelled order routing and cancelled dialog close', async () => {
     await inventory(owner); const dialog = await receiveDialog(owner);
     await dialog.getByLabel('批次（选填）', {exact: true}).fill('synthetic-preserved-batch');
-    await dialog.getByLabel('进货价格（选填，元/桶）', {exact: true}).fill('88.80');
+    await dialog.getByLabel('实付价（元/桶，选填）', {exact: true}).fill('88.80');
     await confirmAction(owner, () => dialog.getByRole('button', {name: '按此订单收货', exact: true}).click(), false);
     assert.equal(await dialog.getByLabel('批次（选填）', {exact: true}).inputValue(), 'synthetic-preserved-batch');
-    assert.equal(await dialog.getByLabel('进货价格（选填，元/桶）', {exact: true}).inputValue(), '88.80');
+    assert.equal(await dialog.getByLabel('实付价（元/桶，选填）', {exact: true}).inputValue(), '88.80');
     assert.notEqual(new URL(owner.url()).pathname, '/orders');
     await confirmAction(owner, () => owner.keyboard.press('Escape'), false);
     assert(await dialog.isVisible());

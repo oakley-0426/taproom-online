@@ -1,8 +1,9 @@
+import {paidUnitPrice} from './paid-unit-price';
 import {optionalCalendarDate,purchaseAmountCents,purchasePaymentProgress,type Purchase} from './procurement';
 
 export type BookingEvent={kind:'reschedule'|'cancel'|'payment';at:string;by:string;reason:string;quantity:number;from?:string;to?:string;received?:number;amountCents?:number;invoiceId?:string};
 export type BookingPlan={
-  orderDate:string;orderNote:string;originalArrival:string;expectedArrival:string;labelPrice:string;originalQuantity:number;
+  lineAmountCents?:number|null;orderDate:string;orderNote:string;originalArrival:string;expectedArrival:string;labelPrice:string;originalQuantity:number;
   sourceKind?:'seasonal-workbook';sourceHash?:string;sourceRow?:number;sourcePaymentStatus?:string;sourceQuotedPrice?:string;sourceArrivalRange?:string;
   cancelled:number;settled:number;history:BookingEvent[];checkedQuantity?:number;checkedCents?:number;
 };
@@ -18,17 +19,18 @@ export function arrivalPeriod(value:unknown){
 export function newBooking(input:any,line:any):BookingPlan{
   const orderDate=optionalCalendarDate(input.orderDate,'订购日期');
   if(!orderDate||typeof input.orderNote!=='string'||input.orderNote.length>1000)throw Error('请核对订购日期与备注');
-  if(purchaseAmountCents(line.labelPrice)===null||Number(line.labelPrice)<=0)throw Error('请核对每桶标签价并填写正金额');
+  if(line.lineAmountCents!==undefined&&line.lineAmountCents!==null&&(!Number.isSafeInteger(line.lineAmountCents)||line.lineAmountCents<=0||line.lineAmountCents>10000000000))throw Error('明细实付金额无效');
+  if(line.lineAmountCents===undefined&&(purchaseAmountCents(line.purchasePrice)??0)<=0)throw Error('请核对每桶实付价并填写正金额');
   const expectedArrival=arrivalPeriod(line.expectedArrival);
-  return {orderDate,orderNote:input.orderNote,originalArrival:expectedArrival,expectedArrival,labelPrice:line.labelPrice,
+  return {...(line.lineAmountCents!==undefined?{lineAmountCents:line.lineAmountCents}:{}),orderDate,orderNote:input.orderNote,originalArrival:expectedArrival,expectedArrival,labelPrice:line.purchasePrice,
     originalQuantity:Number(line.count),cancelled:0,settled:0,history:[]};
 }
 /** Prior receipts retain their due period when only the undelivered balance moves. Settled units release the oldest due units first. */
 export function bookingProjection(p:Purchase){
-  const b=p.booking,unit=purchaseAmountCents(b?.labelPrice),money=purchasePaymentProgress(p),received=p.receiptIds.length;
+  const b=p.booking,price=paidUnitPrice(p),unit=purchaseAmountCents(price),money=purchasePaymentProgress(p),received=p.receiptIds.length;
   const settled=b?.settled??(p.paymentStatus==='paid'?p.count:0),cancelled=b?.cancelled??0;
   const active=p.count-cancelled,remaining=active-received,unsettled=active-settled,expectedArrival=b?.expectedArrival||'';
-  const amount=(n:number)=>n===0?0:unit===null?null:n*unit;
+  const amount=(n:number)=>n===0?0:b?.lineAmountCents!==undefined?(b.lineAmountCents===null?null:Math.round(b.lineAmountCents*n/p.count)):unit===null?null:n*unit;
   const calendar:{date:string;remaining:number;estimateCents:number|null}[]=[];
   let closed=settled,previousReceipts=0;
   function add(date:string,quantity:number,due:number){
@@ -47,9 +49,9 @@ export function bookingProjection(p:Purchase){
   }
   add(expectedArrival,remaining,active-previousReceipts);
   return {supplierId:p.supplierId,supplierName:p.supplierName,orderDate:b?.sourceKind==='seasonal-workbook'?b.orderDate:b?.orderDate||p.createdAt.slice(0,10),orderNote:b?.orderNote||'',
-    createdAt:p.createdAt,createdBy:p.createdBy==='seasonal-workbook-import'?'季节预订表导入':p.createdBy,sourcePaidAmountUnknown:sourceMarkedPaid(b)&&money.paidCents===null,expectedArrival,originalArrival:b?.originalArrival||'',labelPrice:b?.labelPrice||'',
+    createdAt:p.createdAt,createdBy:p.createdBy==='seasonal-workbook-import'?'季节预订表导入':p.createdBy,sourcePaidAmountUnknown:sourceMarkedPaid(b)&&money.paidCents===null,expectedArrival,originalArrival:b?.originalArrival||'',purchaseCost:price,labelPrice:price,
     ordered:p.count,received,cancelled,remaining,settled,paidCents:money.paidCents,estimateCents:amount(unsettled),
-    actualBalanceCents:null as number|null,checkedAmountCents:null as number|null,approvals:[] as {id:string;status:string}[],originalEstimateCents:amount(p.count),calendar,history:b?.history||[],complete:remaining===0&&unsettled===0,planned:!!b};
+    actualBalanceCents:null as number|null,checkedAmountCents:null as number|null,approvals:[] as {id:string;status:string}[],originalEstimateCents:amount(p.count),baseCorrectionCents:p.originalSettlement?money.outstandingCents:null,calendar,history:b?.history||[],complete:remaining===0&&unsettled===0,planned:!!b};
 }
 export function amendBooking(p:Purchase,input:any,allocated:number,by:string,at:string){
   const b=p.booking;if(!b)throw Error('此明细缺少原订计划，须先核对');

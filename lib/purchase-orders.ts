@@ -1,6 +1,6 @@
 import type {Store} from './domain';
 import {bookingProjection} from './booking-lines';
-export type PurchaseOrderLine=ReturnType<typeof bookingProjection>&{lineId:string;purchaseId:string;beerId:string;beerName:string;liters:number;ordered:number;received:number;purchaseCost:string};
+export type PurchaseOrderLine=ReturnType<typeof bookingProjection>&{lineId:string;purchaseId:string;beerId:string;beerName:string;liters:number;ordered:number;received:number};
 export type PurchaseOrderGroup={id:string;number:string;source:'explicit'|'image-import'|'legacy-single';purchaseIds:string[];lines:PurchaseOrderLine[]};
 export type PurchaseOrderImport={id:string;name?:string;registration?:{purchaseIds:string[]}|null;registered?:{purchaseIds:string[]}|null};
 export function arrivalRangeLabel(value:unknown):string{
@@ -23,7 +23,7 @@ export function purchaseOrders(state:Pick<Store,'purchases'|'beers'>,{imports=[]
   const lineId=purchase.orderRef?.lineId||purchase.id;
   if(group.lines.some(line=>line.lineId===lineId))throw Error('同一订购单的明细编号重复，请人工核查');
   const progress=bookingProjection(purchase);
-  group.purchaseIds.push(purchase.id);group.lines.push({lineId,purchaseId:purchase.id,beerId:purchase.beerId,beerName:state.beers.find(beer=>beer.id===purchase.beerId)?.name||purchase.sourceItem?.beerName||'酒款资料受权限限制',liters:purchase.liters,...progress,purchaseCost:purchase.booking?.sourceKind==='seasonal-workbook'&&purchase.booking.sourceQuotedPrice!==undefined?purchase.booking.sourceQuotedPrice:purchase.purchasePrice});orders.set(id,group);
+  group.purchaseIds.push(purchase.id);group.lines.push({lineId,purchaseId:purchase.id,beerId:purchase.beerId,beerName:state.beers.find(beer=>beer.id===purchase.beerId)?.name||purchase.sourceItem?.beerName||'酒款资料受权限限制',liters:purchase.liters,...progress});orders.set(id,group);
  }
  return [...orders.values()];
 }

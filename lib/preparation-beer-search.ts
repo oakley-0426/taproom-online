@@ -1,3 +1,4 @@
+import {classificationKey,classificationPatch} from './catalog-classifications';
 import {untappdRatingEvidence} from './catalog-rating';
 import {catalogFields,type CatalogRow} from './catalog';
 import type {SearchOutcome} from './catalog-search';
@@ -9,7 +10,8 @@ import {approximateResearchCandidates,researchCandidateOutcome,type ResearchMatc
 import {styles} from './domain';
 import {catalogSearchState} from './catalog-search-state';
 import {catalogImageCandidates,imageCandidates} from './catalog-image-confirmation';
-import type {MediaCandidate} from './catalog-media';
+import {imageNameMatches,type MediaCandidate} from './catalog-media';
+import {imageFilenameText,conflictingImageEdition} from './catalog-image-identity';
 import type {ImageSearchReport} from './catalog-search';
 import {beerIbuIssue} from './beer-information';
 
@@ -73,9 +75,11 @@ export function researchedBeerInfoResult(outcome:SearchOutcome):BeerInfoResult{
  const row:CatalogRow={id:'preview',version:0,values:outcome.values,review,sources:outcome.sources};
  const labels:Record<number,{field:BeerInfoField;label:string}>={3:{field:'rating',label:'Untappd 评分'},5:{field:'beerEnglishName',label:'英文酒名'},1:{field:'abv',label:'酒精度'},2:{field:'description',label:'酒款介绍'},4:{field:'origin',label:'产地'}};
  const unavailable:{label:string;reason:string}[]=[];
- const choices:BeerInfoChoice[]=catalogTextEvidence(row).flatMap((evidence,index)=>{const choice=textConfirmationChoice(row,'field:'+index,true),info=choice&&labels[choice.field];if(!choice)return [];if(!info){unavailable.push({label:catalogFields[choice.field]||'其他资料',reason:'本步骤不写入此字段，可在酒款数据库的批量资料维护中继续核对。'});return [];}if(choice.blocked&&!choice.manualReview||!known(choice.value)){unavailable.push({label:info.label,reason:choice.blocked||'来源未提供明确资料'});return [];}
+ const choices:BeerInfoChoice[]=catalogTextEvidence(row).flatMap<BeerInfoChoice>((evidence,index)=>{const choice=textConfirmationChoice(row,'field:'+index,true),info=choice&&labels[choice.field];if(!choice)return [];if(!info){unavailable.push({label:catalogFields[choice.field]||'其他资料',reason:'本步骤不写入此字段，可在酒款数据库的批量资料维护中继续核对。'});return [];}if(choice.blocked&&!choice.manualReview||!known(choice.value)){unavailable.push({label:info.label,reason:choice.blocked||'来源未提供明确资料'});return [];}
   const source=sourceUrl(choice.sourceUrl)||undefined;
   if(info.field==='rating'&&!verifiedUntappdEvidence(evidence)){unavailable.push({label:'Untappd 评分',reason:'来源未证明这是当前酒款的 Untappd 评分；原值保留。'});return [];}
+  const origin=info.field==='origin'&&outcome.classifications?.find(option=>option.kind==='origin'&&classificationKey('origin',option.name)===classificationKey('origin',evidence.value));
+  if(origin)return [{key:choice.key,...info,value:origin.name,patch:classificationPatch('origin',origin.name,[origin]),sourceUrl:source,sourceLabel:outcome.sources.find(item=>item.url===source)?.label||'联网检索资料',quote:choice.quote}];
   return [{key:choice.key,...info,value:choice.value,patch:{[info.field]:choice.value,...(info.field==='origin'?{originLabel:''}:{})},...(info.field==='rating'?{ratingCount:evidence.ratingCount}:{}),sourceUrl:source,sourceLabel:outcome.sources.find(item=>item.url===source)?.label||'联网检索资料',quote:choice.quote,manualReview:choice.manualReview,warning:choice.blocked||undefined}];
  });
  for(const [index,proof] of (outcome.ibuEvidence||outcome.review?.ibuEvidence||[]).entries()){
@@ -87,8 +91,9 @@ export function researchedBeerInfoResult(outcome:SearchOutcome):BeerInfoResult{
  if(!choices.some(choice=>choice.field==='rating')&&!unavailable.some(item=>item.label==='Untappd 评分'))unavailable.push({label:'Untappd 评分',reason:'本次来源未取得同时含评分与人数、可核对酒厂和版本的 Untappd 酒款评分；原值保留。'});
  choices.push(...researchedIdentityChoices(outcome));
  const sources=outcome.sources.flatMap(item=>{const url=sourceUrl(item.url);return url?[{url,label:item.label||'检索来源'}]:[];}).filter((item,index,all)=>all.findIndex(other=>other.url===item.url)===index);
- const state=catalogSearchState(outcome),message=choices.length?'核对后逐项填入，保存资料后更新主档。':sources.length?'已找到来源，暂无有效可填资料。可调整查询或手动编辑。':'暂无有效匹配。请补充酒厂、版本或调整酒名。';
- return {id:'online',searchName:outcome.values[0],name:outcome.identity?.name||outcome.values[0],brewery:outcome.identity?.brewery||'',label:state.label,choices:deduplicateBeerInfoChoices(choices),sources,mediaCandidates:imageCandidates(outcome.mediaCandidates||review.images,outcome.values[0]),mediaSearch:review.mediaSearch,warning:review.warning|| (review.identity!=='matched'?'酒款身份尚未确认，请核对同名酒款、酒厂与版本。':''),message,diagnostics:[state.message,outcome.message].filter(Boolean).filter((item,index,all)=>all.indexOf(item)===index).join(' '),unavailable};
+ const available=imageCandidates(outcome.mediaCandidates||review.images,outcome.values[0]);
+ const state=catalogSearchState(outcome),message=choices.length?'核对后逐项填入，保存资料后更新主档。':available.length?'已取得图片候选，请核对酒款、版本和用途。':sources.length?'已找到来源，暂无有效可填资料。可调整查询或手动编辑。':'暂无有效匹配。请补充酒厂、版本或调整酒名。';
+ return {id:'online',searchName:outcome.values[0],name:outcome.identity?.name||outcome.values[0],brewery:outcome.identity?.brewery||'',label:state.label,choices:deduplicateBeerInfoChoices(choices),sources,mediaCandidates:available,mediaSearch:review.mediaSearch,warning:review.warning|| (review.identity!=='matched'?'酒款身份尚未确认，请核对同名酒款、酒厂与版本。':''),message,diagnostics:[state.message,outcome.message].filter(Boolean).filter((item,index,all)=>all.indexOf(item)===index).join(' '),unavailable};
 }
 
 /** Adapt search media to the existing review UI without exposing order/stock fields. */
@@ -120,10 +125,30 @@ export function researchedBeerInfoResults(outcome:SearchOutcome):BeerInfoResult[
 
  const alternatives=candidates.map(candidate=>({...researchedBeerInfoResult(researchCandidateOutcome(outcome,candidate)),id:'online:'+candidate.key,name:candidate.chineseName,label:'来源资料 '+(candidates.indexOf(candidate)+1),matchCandidate:candidate}));
  // A version-specific reference retains its own confirmation controls alongside the main evidence.
- if(outcome.review?.identity==='matched'&&outcome.identity){
-  const product=researchedBeerInfoResult(outcome);
-  if(product.choices.length)return [product,...alternatives];
+ const product=researchedBeerInfoResult(outcome);
+ if(outcome.review?.identity==='matched'&&outcome.identity&&(product.choices.length||product.mediaCandidates?.length))return [product,...alternatives];
+ // The photo source may be independent of all text sources. Keep it attached
+ // to the submitted search, without assigning it to another beer or batch.
+ const separate=product.mediaCandidates?.filter(image=>!alternatives.some(a=>a.mediaCandidates?.some(m=>m.url===image.url)));
+ if(separate?.length){
+  // An older saved result can have one named product but several image
+  // publishers. Keep its manual text checks visible beside its own photos.
+  // Do not transfer photos to another interpretation, edition or vintage.
+  const only=candidates[0],stored=outcome.identity;
+  if(candidates.length===1&&stored?.name&&stored.brewery&&only.decision!=='different'&&!only.version&&!only.specification&&
+    key(only.name)===key(stored.name)&&key(only.brewery)===key(stored.brewery)&&
+    separate.every(m=>{
+     const hint=[m.label,imageFilenameText(m.url),imageFilenameText(m.sourceUrl),m.vision?.name,m.vision?.year].join(' ');
+     return m.productScoped&&outcome.sources.some(s=>s.url===m.sourceUrl)&&imageNameMatches(m.label,stored.name)&&
+      !conflictingImageEdition(hint,stored.name)&&!conflictingImageEdition(stored.name,hint)&&
+      (hint.match(/\b(?:19|20)\d{2}\b/g)||[]).every(year=>stored.name.includes(year));
+    })){
+   return [{...alternatives[0],sources:product.sources,mediaCandidates:product.mediaCandidates,mediaSearch:product.mediaSearch}];
+  }
+  const images={...product,id:'online:images',name:outcome.values[0],brewery:'',label:'本次检索的图片',choices:[],mediaCandidates:separate,message:'请按原检索酒名核对图片，可在参考资料中切换查看其他来源。'};
+  return [images,...alternatives];
  }
+ if(product.mediaSearch&&!product.mediaCandidates?.length)alternatives[0].mediaSearch=product.mediaSearch;
  return alternatives;
 }
 

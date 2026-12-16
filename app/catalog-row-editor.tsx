@@ -3,8 +3,8 @@ import {BEER_BOARDS,type BeerBoardId} from '@/lib/beer-board';
 import {useEffect,useRef,useState} from 'react';
 import {Plus,Link2,FileText,X,Check,Search,LoaderCircle} from 'lucide-react';
 import {Button} from '@/components/ui/button';
-import {styles,type Beer} from '@/lib/domain';
-import {classificationChoices,origins,type ClassificationOption,type ClassificationKind} from '@/lib/catalog-classifications';
+import {type Beer} from '@/lib/domain';
+import {classificationChoices,classificationValue,type ClassificationOption,type ClassificationKind} from '@/lib/catalog-classifications';
 import type {CatalogRow} from '@/lib/catalog';
 import CatalogDropdown from './catalog-dropdown';
 import CatalogMediaCandidates from './catalog-media-candidates';
@@ -56,8 +56,8 @@ export default function CatalogRowEditor({row,beers,options,busy,error,search,se
    <div className="catalog-form-field"><label htmlFor="catalog-beer-abv">酒精度 ABV（%） <span>{linked||row.createBeer?'必填':'草稿可待补全'}</span></label><input id="catalog-beer-abv" type="number" min={0} max={100} step="any" required={linked||!!row.createBeer} disabled={busy} value={row.values[1]} onChange={e=>onEdit({values:row.values.map((value,index)=>index===1?e.target.value:value)})}/><small>可填写0；未知酒精度请保留草稿，确认资料前补全。</small></div>
    <>
     <div className="catalog-form-field catalog-form-brewery"><label>酒厂／品牌 <span>{linked||row.createBeer?'保存酒款时必填':'辅助搜索，可选'}</span></label><CatalogDropdown label="酒厂" value={row.brewery||''} options={breweries.map(name=>({value:name,label:name}))} disabled={busy} onChange={brewery=>onEdit({brewery})} onAdd={()=>onAdd('brewery')}/></div>
-    <div className="catalog-form-field"><label>酒型</label><CatalogDropdown label="酒型" value={row.styleLabel||row.style||'待分类'} options={classificationChoices('style',options)} disabled={busy} onChange={value=>onClassification('style',value)} onAdd={()=>onAdd('style')}/></div>
-    <div className="catalog-form-field"><label>产地</label><CatalogDropdown label="产地" value={row.originLabel||row.origin||'未知'} options={classificationChoices('origin',options)} disabled={busy} onChange={value=>onClassification('origin',value)} onAdd={()=>onAdd('origin')}/></div>
+    <div className="catalog-form-field"><label>酒型</label><CatalogDropdown label="酒型" value={classificationValue('style',row.style,row.styleLabel)} options={classificationChoices('style',options)} disabled={busy} onChange={value=>onClassification('style',value)} onAdd={()=>onAdd('style')}/></div>
+    <div className="catalog-form-field"><label>产地</label><CatalogDropdown label="产地" value={classificationValue('origin',row.origin,row.originLabel)} options={classificationChoices('origin',options)} disabled={busy} onChange={value=>onClassification('origin',value)} onAdd={()=>onAdd('origin')}/></div>
    </>
    <div className="catalog-form-field"><label htmlFor="catalog-beer-ibu">苦度 IBU（选填）</label><input id="catalog-beer-ibu" aria-label="苦度 IBU（选填）" aria-invalid={!!beerIbuIssue(row.ibu)} value={row.ibu??''} maxLength={80} disabled={busy} inputMode="decimal" onChange={event=>onEdit({ibu:event.target.value})}/>{beerIbuIssue(row.ibu)&&<small role="alert">{beerIbuIssue(row.ibu)}</small>}</div>
    <div className="catalog-form-field"><label htmlFor="catalog-beer-board">所属酒板</label><select id="catalog-beer-board" disabled={busy} value={row.board||''} onChange={event=>onEdit({board:event.target.value as BeerBoardId|''})}><option value="">待补所属酒板</option>{BEER_BOARDS.map(board=><option key={board.id} value={board.id}>{board.name}</option>)}</select><small>与酒款准备共用，不改变实物分位和库存。</small></div>

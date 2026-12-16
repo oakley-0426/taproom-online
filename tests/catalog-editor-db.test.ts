@@ -18,14 +18,14 @@ try{
  await db.collection('users').insertOne({_id:'staff-editor' as any,username:'staff-editor',role:'staff',passwordVersion:0});const staff=await createSession('staff-editor');
  assert.equal((await api.POST(request(option,'taproom_session='+staff))).status,403);
  assert.equal((await api.POST(request({...option,base:'自由填写'},cookie))).status,400);
- assert.equal((await api.POST(request({...option,name:'欧洲'},cookie))).status,400);
  assert.equal(await db.collection('catalog_options').countDocuments(),0);
+ assert.equal((await api.POST(request({action:'classification',kind:'origin',name:'欧洲'},cookie))).status,200);
  assert.equal((await api.POST(request(option,cookie))).status,200);
  assert.equal((await api.POST(request(option,cookie))).status,200);
  assert.equal((await api.POST(request({...option,base:'美洲'},cookie))).status,409);
  assert.equal((await api.POST(request({action:'classification',kind:'style',name:'柏林酸小麦',base:'酸啤'},cookie))).status,200);
  assert.equal((await api.POST(request({action:'classification',kind:'brewery',name:'试酿酒厂'},cookie))).status,200);
- assert.equal(await db.collection('catalog_options').countDocuments(),3);
+ assert.equal(await db.collection('catalog_options').countDocuments(),4);
  const initial=await readStore('admin'),values=Array(30).fill('');values[0]='测试酸小麦';values[1]='5.5';values[4]='欧洲';
  const payload={id:randomUUID(),version:0,revision:initial.revision,values,beerId:'',supplierId:'',cupId:'',quantity:2,createBeer:true,details:{brewery:'试酿酒厂',style:'酸啤',styleLabel:'柏林酸小麦',origin:'欧洲',originLabel:'德国'}};
  assert.equal((await api.POST(request({...payload,values:values.map((v,i)=>i===0?' ':v)},cookie))).status,400);
@@ -38,7 +38,7 @@ try{
  assert.equal(after.state.beers.length,initial.state.beers.length+1);assert.equal(beer.name,values[0]);assert.equal(beer.style,'酸啤');assert.equal(beer.styleLabel,'柏林酸小麦');assert.equal(beer.origin,'欧洲');assert.equal(beer.originLabel,'德国');
  assert.deepEqual(after.state.kegs,initial.state.kegs);assert.deepEqual(after.state.sessions,initial.state.sessions);assert.deepEqual(after.state.beers.slice(0,4),initial.state.beers);
  const get=async()=>await (await api.GET(new Request(base+'/api/catalog',{headers:{Cookie:cookie}}))).json();
- const page=await get(),row=page.rows.find((r:any)=>r.id===payload.id);assert.equal(row.originLabel,'德国');assert.equal(row.styleLabel,'柏林酸小麦');assert.equal(row.values[4],'欧洲');assert.equal(row.values[28],'0');assert.equal(row.quantity,2);assert.equal(page.classifications.length,3);
+ const page=await get(),row=page.rows.find((r:any)=>r.id===payload.id);assert.equal(row.originLabel,'德国');assert.equal(row.styleLabel,'柏林酸小麦');assert.equal(row.values[4],'欧洲');assert.equal(row.values[28],'0');assert.equal(row.quantity,2);assert.equal(page.classifications.length,4);
  // Older callers that omit optional display names retain them while the base classifications remain the same.
  const update={...payload,beerId:beer.id,createBeer:false,revision:page.revision,version:row.version,values:row.values,details:{brewery:beer.brewery,style:beer.style,origin:beer.origin}};
  const changed=await api.POST(request(update,cookie));assert.equal(changed.status,200,await changed.clone().text());
@@ -98,16 +98,23 @@ try{
  const savedLegacy=await db.collection('catalog_research').findOne({_id:legacyId as any});assert.equal(savedLegacy!.values[2],'服务端已有介绍');assert.equal(savedLegacy!.review.applied[0].reviewState,'unverified_saved');assert.equal(savedLegacy!.review.applied[0].manual,true);assert.deepEqual(savedLegacy!.review.evidence,[]);
  const afterConfirm=await readStore('admin');assert.deepEqual(afterConfirm.state.beers,beforeConfirm.state.beers);assert.deepEqual(afterConfirm.state.kegs,beforeConfirm.state.kegs);assert.deepEqual(afterConfirm.state.sessions,beforeConfirm.state.sessions);
 
- // Image confirmation trusts stored clues, delegates identity/type to the human and saves originals atomically.
+ // A permitted product image can be manually assigned a use. A known mismatch or brewery logo cannot.
  const sharp=(await import('sharp')).default,{readBeerImageBytes}=await import('../lib/beer-image-db');
  const picture=await sharp({create:{width:1800,height:1400,channels:4,background:{r:120,g:60,b:20,alpha:0.5}}}).png().toBuffer();
  const remote='https://static.wixstatic.com/media/electric-limbs.png',sourcePage='https://www.leftfieldbeer.co.uk/product-page/electric-limbs',imageDraft=randomUUID(),imageId=randomUUID();
- await db.collection('catalog_search_drafts').insertOne({_id:searchDraftId('admin',imageDraft) as any,name:confirmName,createdBy:'admin',createdAt:new Date(),permissionScope:JSON.stringify(allPermissions),outcome:{values:candidateValues,sources:[{url:sourcePage,label:'来源'}],review:{identity:'missing',evidence:[]},mediaCandidates:[{field:7,url:remote,sourceUrl:sourcePage,label:'Electric Limbs product image',kind:'product-photo',productScoped:true,vision:{status:'reviewed',identity:'mismatch',kind:'brewery-logo'},status:'needs_review',manualConfirmation:true},{field:7,url:'https://public-source.example/second.png',sourceUrl:'https://public-source.example/beer',label:'外部原图',kind:'product-photo',status:'needs_review'}]}});
+ await db.collection('catalog_search_drafts').insertOne({_id:searchDraftId('admin',imageDraft) as any,name:confirmName,createdBy:'admin',createdAt:new Date(),permissionScope:JSON.stringify(allPermissions),outcome:{values:candidateValues,sources:[{url:sourcePage,label:'来源'}],review:{identity:'missing',evidence:[]},mediaCandidates:[{field:7,url:remote,sourceUrl:sourcePage,label:'Electric Limbs product image',kind:'product-photo',productScoped:true,vision:{status:'reviewed',identity:'uncertain',kind:'product-packaging'},status:'needs_review',manualConfirmation:true},{field:7,url:'https://public-source.example/second.png',sourceUrl:'https://public-source.example/beer',label:'外部原图',kind:'product-photo',status:'needs_review'}]}});
  const imagePayload={...confirmPayload,id:imageId,revision:(await readStore('admin')).revision,searchDraftKey:imageDraft,confirmResearchKey:'image:0:6'};
  const originalFetch=globalThis.fetch;let downloads=0;
  try{
   globalThis.fetch=async(input)=>{assert.equal(String(input),remote);downloads++;return new Response(picture,{headers:{'Content-Type':'image/png'}});};
   assert.equal((await api.POST(request(imagePayload,'taproom_session='+staff))).status,403);
+  const candidateDoc=await db.collection('catalog_search_drafts').findOne({_id:searchDraftId('admin',imageDraft) as any});
+  for(const vision of [{status:'reviewed',identity:'mismatch',kind:'product-packaging'},{status:'reviewed',identity:'matched',kind:'brewery-logo'}]){
+   const blockedDraft=randomUUID(),clue={...candidateDoc!.outcome.mediaCandidates[0],vision};
+   await db.collection('catalog_search_drafts').insertOne({...candidateDoc!,_id:searchDraftId('admin',blockedDraft) as any,outcome:{...candidateDoc!.outcome,mediaCandidates:[clue]}});
+   const refused=await api.POST(request({...imagePayload,searchDraftKey:blockedDraft},cookie));
+   assert.equal(refused.status,400);assert.equal(downloads,0,'A mismatched image must not be downloaded');
+  }
   const imageKey=randomUUID(),imageSave=await api.POST(request(imagePayload,cookie,imageKey));assert.equal(imageSave.status,200,await imageSave.clone().text());
   assert.equal((await api.POST(request(imagePayload,cookie,imageKey))).status,200);assert.equal(downloads,1);
   let imageRow=await db.collection('catalog_research').findOne({_id:imageId as any});assert(imageRow!.values[6].startsWith('/api/beer-images/'));assert.equal(imageRow!.values[1],'');assert.equal(imageRow!.values[2],'');assert.equal(imageRow!.values[7],'');assert.equal(imageRow!.review.applied[0].sourceValue,remote);

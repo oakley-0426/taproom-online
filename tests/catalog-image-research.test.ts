@@ -38,7 +38,7 @@ try{
   const progress:any[]=[];
   const result=await searchBeer({name:'LBC IPA',hints:{brewery:'Beachwood Brewing'}},[],undefined,event=>progress.push(event));
   const expectedQueries=['"LBC IPA" Beachwood Brewing beer ABV IBU bitterness ingredients description country','LBC IPA Beachwood Brewing rating ratings site:untappd.com/b/','LBC IPA Beachwood Brewing site:shop.beachwoodbrewing.com ingredients tasting notes IBU 苦度 can bottle',...(model?['LBC IPA "Beachwood Brewing" site:untappd.com/b/ rating ratings']:[]),'"LBC IPA" Beachwood Brewing beer label logo artwork image official brewery shop.beachwoodbrewing.com','"LBC IPA" Beachwood Brewing beer can bottle product photo official brewery shop.beachwoodbrewing.com'];
-  assert.deepEqual(queries.map(query=>query.trim().replace(/\s+/g,' ')),expectedQueries,'Three planned text queries, one source-backed rating supplement only with the model, and two independent image queries; no retries');
+  assert.deepEqual(queries.map(query=>query.trim().replace(/\s+/g,' ')),expectedQueries.map(q=>q+' -site:jiuhuar.com'),'Three planned text queries, one source-backed rating supplement only with the model, and two independent image queries; no retries');
   assert.deepEqual(result.searchPro?.runs?.map(run=>run.purpose),['酒款、版本与产地','Untappd 评分','官网介绍与包装',...(model?['原文身份评分补查']:[]),'酒标／Logo及原图','罐瓶实拍与产品原图']);
   assert.equal(result.mediaCandidates?.filter(m=>m.field===6).length,1,'Text/label candidates survive either image query failure');
   assert.equal(result.mediaCandidates?.filter(m=>m.field===7).length,failing==='photo'?0:1,'Photo discovery is independent of label success');

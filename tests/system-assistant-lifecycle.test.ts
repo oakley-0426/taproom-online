@@ -41,7 +41,20 @@ for(const [manualPrices,expected] of [[undefined,{C330:'46.5',C440:'48',CAN:'49'
  const result=resolve('save_pricing_plan',{selectedCupId:'C400',catalogCup:'dict-400',...(manualPrices===undefined?{}:{manualPrices})},retainedContext);
  assert.equal(result.status,'ready');if(result.status==='ready')assert.deepEqual(result.command!.payload.manualPrices,expected,'cup change retains this exact calculation, a partial change affects its own price, and empty object explicitly clears');
 }
-const adjusted=resolve('save_pricing_plan',{selectedCupId:'C330',catalogCup:'dict-330',costAdjustment:'85-percent'},retainedContext);assert.equal(adjusted.status,'ready');if(adjusted.status==='ready')assert.equal(adjusted.command!.payload.manualPrices,null,'a changed effective-cost basis cannot inherit an old manual price');
+for(const tool of ['save_pricing_plan','pricing_from_purchase'])assert.throws(()=>resolve(tool,{...(tool==='save_pricing_plan'?{selectedCupId:'C330',catalogCup:'dict-330'}:{}),costAdjustment:'85-percent'},retainedContext),/costAdjustment/);
+assert.throws(()=>parseAssistantIntent({tool:'plan_lifecycle_lines',args:{lines:[{action:'pricing-preview',costAdjustment:'85-percent'}]}}),/costAdjustment/);
+const original=structuredClone(state),legacy=original.purchases[0];
+legacy.purchasePrice='';
+legacy.orderRef={id:'order-17387b4e-3df2-49e9-b570-5ba8525fe502',number:'合成历史订购单',lineId:'1'};
+legacy.booking={labelPrice:'1600',originalQuantity:legacy.count,orderDate:'2026-10-20',orderNote:'',originalArrival:'2026-11',expectedArrival:'2026-11',cancelled:0,settled:0,history:[]};
+const originalContext={...context,state:original};
+const comparison=resolve('pricing_from_purchase',{},originalContext);
+assert.equal(comparison.status,'ready');if(comparison.status==='ready')assert.equal((comparison.query!.result as any).preview.effectivePurchaseCost,'1600');
+const preview=resolve('save_pricing_plan',{selectedCupId:'C330',catalogCup:'dict-330'},originalContext);
+assert.equal(preview.status,'ready');if(preview.status==='ready'){assert.equal(preview.command!.payload.costAdjustment,'none');assert.match(preview.impact.join(' '),/实付价1600元/);}
+const orderList=resolve('query_purchases',{purchase:legacy.id},originalContext);
+assert.equal(orderList.status,'ready');if(orderList.status==='ready')assert.equal((orderList.query!.result as any).rows[0].purchasePrice,'1600');
+assert.equal(legacy.purchasePrice,'','price reads leave the original historical fields unchanged');
 const posterContext:AssistantContext={...context,lifecycle:{...context.lifecycle!,plans:[posterPlan]}};
 const automatic=resolve('prepare_poster',{plan:posterPlan.id},posterContext);assert.equal(automatic.status,'ready');
 if(automatic.status==='ready'){

@@ -11,6 +11,7 @@ type EditStateHandler = (state: ReviewEditState) => void;
 type Product = {
   key: string; title: string; sku: string; productId: string; skuId: string | null;
   quantity: number; version: number; mapping: MappingPeriod | null;
+  matchedBeerId: string | null; automatic: Pick<MappingPeriod,'kind'|'beerId'|'cupMl'> | null;
 };
 type Choices = { day: string; canEdit: boolean; products: Product[]; beers: { id: string; name: string }[] };
 const kinds = { beer: '杯装酒', packaged: '非杯装商品', nonBeer: '非酒商品' };
@@ -19,14 +20,9 @@ const cupNames = { 330: '世涛杯（大肚杯）', 355: '直筒高脚杯（高�
 function MappingEditor({day, product, beers, saved, cancel, refresh, onEditState}: {
   day: string; product: Product; beers: Choices['beers']; saved: () => void; cancel: () => void; refresh: () => void; onEditState?: EditStateHandler;
 }) {
-  const original = product.mapping;
+  const original = product.mapping ?? product.automatic;
   const [kind, setKind] = useState<MappingPeriod['kind'] | ''>(original?.kind ?? '');
-  const [beer, setBeer] = useState(() => {
-    if (original) return original.beerId ?? '';
-    const normalize = (name: string) => name.normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase();
-    const matches = beers.filter(row => normalize(row.name) === normalize(product.title));
-    return matches.length === 1 ? matches[0].id : '';
-  });
+  const [beer, setBeer] = useState(original ? original.beerId ?? '' : product.matchedBeerId ?? '');
   const priorMl = original?.cupMl;
   const custom = priorMl != null && !(priorMl in cupNames);
   const [cup, setCup] = useState(custom ? 'custom' : priorMl?.toString() ?? '');
@@ -121,8 +117,8 @@ export default function YouzanProductMappings({day, onSaved, embedded = false, i
   const products = data?.products || [];
   const target = productKey && products.find(product => product.key === productKey);
   const matched = products.filter(product => (!productKey || product.key === productKey) &&
-    (filter === 'all' || !product.mapping) && [product.title, product.sku, product.productId, product.skuId,
-      product.mapping?.beerId, beerNames.get(product.mapping?.beerId || '')].some(value => value && normalize(value).includes(needle)));
+    (filter === 'all' || (!product.mapping && !product.automatic)) && [product.title, product.sku, product.productId, product.skuId,
+      product.mapping?.beerId ?? product.automatic?.beerId, beerNames.get(product.mapping?.beerId ?? product.automatic?.beerId ?? '')].some(value => value && normalize(value).includes(needle)));
   function edit(key: string) {
     setEditing(key);
     onEditState?.(key ? 'editing' : 'idle');
@@ -130,7 +126,7 @@ export default function YouzanProductMappings({day, onSaved, embedded = false, i
   function refresh() { edit(''); setReload(n=>n+1); }
   function saved() { setNotice('商品对应已保存。'); refresh(); onSaved(); }
   const content = <>
-      <p className="muted">核对该营业日的有赞商品和规格，选择系统中的酒款与售卖杯型。</p>
+      <p className="muted">酒名唯一匹配且规格明确杯型时自动识别为杯装酒。</p>
       {notice && <p role="status">{notice}</p>}
       {error ? <div role="alert" className="youzan-hint youzan-error">{error}<Button type="button" variant="outline" onClick={refresh}>重新读取商品</Button></div>
       : !data ? <p role="status">正在读取商品…</p>
@@ -144,13 +140,15 @@ export default function YouzanProductMappings({day, onSaved, embedded = false, i
           <label>对应状态<select value={filter} disabled={!!editing} onChange={e=>{setFilter(e.target.value);setLimit(20);}}><option value="all">全部商品</option><option value="pending">待对应</option></select></label>
         </div>}
         <p className="muted">共 {matched.length} 个商品规格</p>
-        <ul className="yz-map-list">{matched.slice(0,limit).map(p=><li key={p.key}>
+        <ul className="yz-map-list">{matched.slice(0,limit).map(p=>{
+          const effective=p.mapping ?? p.automatic;
+          return <li key={p.key}>
           <div className="yz-map-item"><div><strong>{p.title || '商品名称待核对'}</strong>{p.sku && <span> · {p.sku}</span>}
             <small>商品 {p.productId}{p.skuId && ' · 规格 '+p.skuId} · 数量 {p.quantity}</small>
-            <p>{p.mapping ? [kinds[p.mapping.kind],data.beers.find(b=>b.id===p.mapping?.beerId)?.name || p.mapping.beerId,p.mapping.cupMl && (p.mapping.cupMl+' mL'),p.mapping.fromDay+' 起'].filter(Boolean).join(' · ') : '待对应'}</p>
-          </div>{editing!==p.key && <Button type="button" variant="outline" disabled={!!editing} onClick={()=>{setNotice('');edit(p.key);}}>{p.mapping?'更正对应':'设置对应'}</Button>}</div>
+            <p>{effective ? [p.automatic && '自动识别',kinds[effective.kind],beerNames.get(effective.beerId ?? '') || effective.beerId,effective.cupMl && (effective.cupMl+' mL'),p.mapping && p.mapping.fromDay+' 起'].filter(Boolean).join(' · ') : '待对应'}</p>
+          </div>{editing!==p.key && <Button type="button" variant="outline" disabled={!!editing} onClick={()=>{setNotice('');edit(p.key);}}>{effective?'更正对应':'设置对应'}</Button>}</div>
           {editing===p.key && <MappingEditor day={day} product={p} beers={data.beers} saved={saved} cancel={()=>edit('')} refresh={refresh} onEditState={onEditState}/>}
-        </li>)}</ul>
+        </li>;})}</ul>
         {!matched.length && <p>未找到符合筛选条件的商品。</p>}
         {matched.length>limit && <Button type="button" variant="outline" onClick={()=>setLimit(n=>n+20)}>查看更多商品</Button>}
       </>}

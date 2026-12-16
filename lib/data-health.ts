@@ -1,7 +1,7 @@
 import {slots,statusNames} from './domain';
 import {builtInTemplates} from './permissions';
 
-export const healthCollections=['store_meta','beers','kegs','tap_sessions','keg_events','daily_reports','stocktakes','idempotency_requests','users','supplier_accounts','succession_plans','auth_sessions','permission_templates','suppliers','purchases','catalog_research','catalog_cups','catalog_hidden_beers','beer_images','beer_image_files.files','employee_feedback','employee_feedback_replies','employee_feedback_attachments','employee_feedback_notifications'] as const;
+export const healthCollections=['store_meta','beers','kegs','tap_sessions','keg_events','daily_reports','stocktakes','idempotency_requests','users','supplier_accounts','succession_plans','auth_sessions','permission_templates','suppliers','purchases','purchase_order_trash','catalog_research','catalog_cups','catalog_hidden_beers','beer_images','beer_image_files.files','employee_feedback','employee_feedback_replies','employee_feedback_attachments','employee_feedback_notifications'] as const;
 export type HealthCollection=typeof healthCollections[number];
 export type HealthDocument=Record<string,any>;
 export type HealthIndex={key:Record<string,unknown>;unique?:boolean;sparse?:boolean;partialFilterExpression?:Record<string,unknown>;expireAfterSeconds?:number};
@@ -53,6 +53,14 @@ export function analyzeDataHealth(input:HealthInput):HealthReport{
  if(!meta){const hasCore=['beers','kegs','tap_sessions','users'].some(name=>rows(name as HealthCollection).length);add(hasCore?'error':'info',hasCore?'store.missingMeta':'store.notInitialized','store_meta','main',hasCore?'已有业务对象但缺少唯一门店状态。':'尚未初始化；本报告不代表已有经营数据库健康。');}
  if(rows('store_meta').some(doc=>doc._id!=='main'))add('error','store.additionalMeta','store_meta','collection','存在 main 之外的门店状态记录；不会自动合并。');
  if(meta){ref('store_meta',meta,0,'owner','users',meta.owner);if(!Number.isSafeInteger(meta.revision)||meta.revision<0)add('error','store.invalidRevision','store_meta','main','revision 不是非负安全整数。','revision');}
+ const recycledIds=new Set<string>();
+ for(const [index,item] of rows('purchase_order_trash').entries()){
+  if(item._id!==item.orderId||!['deleted','restored'].includes(item.status)||!Number.isSafeInteger(item.version)||item.version<1||!Array.isArray(item.purchaseIds)||!item.purchaseIds.length||new Set(item.purchaseIds).size!==item.purchaseIds.length)add('error','purchase.trashInvalid','purchase_order_trash',recordName(item,index),'订单回收记录身份、状态或明细编号无效。');
+  if(item.status==='deleted')for(const id of Array.isArray(item.purchaseIds)?item.purchaseIds:[]){
+   if(recycledIds.has(id)||byId('purchases').has(id))add('error','purchase.trashConflict','purchase_order_trash',recordName(item,index),'回收明细与活跃订单或其他回收单重复。','purchaseIds',id);
+   recycledIds.add(id);
+  }
+ }
  const purchaseReceipts=new Set<string>();
  for(const [index,purchase] of rows('purchases').entries()){
   if(purchase.beerId||!purchase.sourceItem?.submissionId)ref('purchases',purchase,index,'beerId','beers',purchase.beerId);ref('purchases',purchase,index,'supplierId','suppliers',purchase.supplierId);

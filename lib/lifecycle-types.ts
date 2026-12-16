@@ -10,7 +10,7 @@ export type LifecyclePoster={archiveId:string;exportVersion:number;templateId:st
 export type LifecyclePlan={
  id:string;version:number;pricingVersion:number;purchaseId:string;beerId:string;purchaseVersion:string;supplierVersion:number;
  purchaseSnapshot:Purchase;pricing:PricingPreview;cup:{pricingCupId:StoreCupId;catalogCupId:string;catalogCupName:string};
- beerConfirmation:null|{beerId:string;snapshot:Beer;snapshotHash:string;confirmedAt:string;confirmedBy:string};
+ beerConfirmation:null|{beerId:string;snapshot:Beer;snapshotHash:string;sourceHash?:string;confirmedAt:string;confirmedBy:string};
  poster:LifecyclePoster|null;createdAt:string;createdBy:string;updatedAt:string;updatedBy:string;
  validity?:{purchaseCurrent:boolean;beerCurrent:boolean;cupCurrent:boolean};posterArchives?:LifecyclePoster[];
 };

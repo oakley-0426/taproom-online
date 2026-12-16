@@ -63,6 +63,6 @@ assert.equal(permissionGrantRestriction(owner,'readonly','inventory.view'),null)
 assert.equal(permissionGrantRestriction(owner,'readonly','model.call'),null);
 assert.equal(permissionGrantRestriction(manager,'readonly','model.call'),'超出你的可授权范围');
 assert.deepEqual(invalidPermissionGrants(owner,'readonly',[],{allow:['inventory.view','inventory.receive'],deny:[]}),['inventory.receive']);
-assert.deepEqual(invalidPermissionGrants(manager,'staff',builtInTemplates.staff.permissions,{allow:[],deny:[]}),builtInTemplates.staff.permissions.filter(p=>p!=='inventory.view'));
+assert.deepEqual(invalidPermissionGrants(manager,'staff',builtInTemplates.staff.permissions,{allow:[],deny:[]}),allPermissions.filter(p=>builtInTemplates.staff.permissions.includes(p)&&p!=='inventory.view'));
 assert.equal(invalidPermissionGrants(manager,'staff',builtInTemplates.staff.permissions,{allow:[],deny:builtInTemplates.staff.permissions.filter(p=>p!=='inventory.view')}).length,0);
 console.log(`PASS: ${allPermissions.length}-permission grouped coverage, checkbox inheritance and deny preservation, source review, readonly and manager scope gates.`);

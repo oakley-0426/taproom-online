@@ -2,7 +2,7 @@ import {beerBoardName} from './beer-board';
 import {catalogFields,catalogPurchasePriceState,type CatalogRow} from './catalog';
 /** Display indices are stable UI keys. They never enter the 30-value storage protocol. */
 export const catalogDisplayFields=[...catalogFields,'酒厂／品牌','英文酒厂／品牌','酒型','门店风味标签','苦度 IBU','可用备用桶数','店外预定桶数','在途待收桶数','所属酒板'];
-for(const [index,label] of Object.entries({0:'中文酒名',1:'酒精度 ABV（%）',6:'酒标图',7:'产品图',8:'酒款海报',10:'默认杯型',11:'门店售价',12:'易拉罐售价',14:'订购规格',17:'下一款上枪酒',20:'销售位',26:'微信酒单文案',28:'未开桶数',29:'实物总桶数'}))catalogDisplayFields[Number(index)]=label;
+for(const [index,label] of Object.entries({0:'中文酒名',1:'酒精度 ABV（%）',6:'酒标图',7:'产品图',8:'酒款海报',10:'默认杯型',11:'门店售价',12:'易拉罐售价',14:'订购规格',15:'实付价（元/桶）',17:'下一款上枪酒',20:'销售位',26:'微信酒单文案',28:'未开桶数',29:'实物总桶数'}))catalogDisplayFields[Number(index)]=label;
 export const catalogMainIndices=[...catalogFields.map((_,index)=>index).filter(index=>![16,23,24,25].includes(index)),30,31,32,33,34,38];
 export const catalogInventoryIndices=[35,36,37];
 export const catalogAllDisplayIndices=[...catalogMainIndices,...catalogInventoryIndices];

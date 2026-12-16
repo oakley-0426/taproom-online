@@ -2,13 +2,20 @@ import {mountArrangement,type Keg,type Session,type Store} from './domain';
 
 /** Describe saved stock without treating every unbound historical keg as cold-room stock. */
 export function kegLocationLabel(keg: Pick<Keg, 'status'>, binding?: Pick<Session, 'slot'> | null) {
-  if (['returned', 'discarded', 'empty'].includes(keg.status)) return '历史记录';
+  if (['returned', 'discarded', 'empty', 'voided'].includes(keg.status)) return '历史记录';
   if (binding) return binding.slot?'酒板 '+binding.slot:'待安排销售位';
   return keg.status === 'active' ? '绑定待核查' : '冷库';
 }
 
 export function kegStatusTone(status: Keg['status']): 'green' | 'amber' | 'neutral' {
   return status === 'active' ? 'green' : status === 'hold' ? 'amber' : 'neutral';
+}
+
+/** A missing timestamp is not proof that a keg has never been mounted. */
+export function kegMissingFirstMountLabel(state: Pick<Store, 'sessions' | 'events'>, keg: Pick<Keg, 'id' | 'status' | 'openingInventory'>) {
+  const hasMountHistory = state.sessions.some(session => session.kegId === keg.id)
+    || state.events.some(event => event.kegId === keg.id && ['mount', 'pause', 'resume', 'finish', 'temporary', 'abnormal'].includes(event.type));
+  return keg.status === 'ready' && !keg.openingInventory && !hasMountHistory ? '尚未上枪' : '时间未记录';
 }
 
 /** Explain the existing mount prerequisites; paused sessions remain active bindings. */

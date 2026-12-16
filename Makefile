@@ -32,6 +32,7 @@ deps:
 	@bash scripts/run-npm.sh --ci
 
 test:
+	@bash scripts/run-npm.sh test:store-performance
 	@bash scripts/run-npm.sh test:youzan
 	@bash scripts/run-npm.sh test:monthly-report
 	@bash scripts/run-npm.sh test:boards
@@ -56,6 +57,7 @@ test:
 	@bash scripts/run-npm.sh test:usability
 	@bash scripts/run-npm.sh test:employee-mobile
 	@bash scripts/run-npm.sh test:feishu-approval
+	@bash scripts/run-npm.sh test:order-approval
 	@bash scripts/run-npm.sh test:system-assistant-lifecycle
 	@bash scripts/run-npm.sh test:purchase-orders
 	@bash scripts/run-npm.sh test:purchase-payment-records
@@ -100,6 +102,9 @@ test:
 	@bash scripts/run-npm.sh test:client-linkage
 
 test-db:
+	@bash scripts/run-npm.sh test:staff-board-db
+	@bash scripts/run-npm.sh test:table-orders-db
+	@bash scripts/run-npm.sh test:store-performance-db
 	@bash scripts/run-npm.sh test:youzan-db
 	@bash scripts/run-npm.sh test:daily-report-delivery-db
 	@bash scripts/run-npm.sh test:monthly-report-db
@@ -120,6 +125,7 @@ test-db:
 	@bash scripts/run-npm.sh test:purchase-document-db
 	@bash scripts/run-npm.sh test:usability-db
 	@bash scripts/run-npm.sh test:booking-invoices-db
+	@bash scripts/run-npm.sh test:order-approval-db
 	@bash scripts/run-npm.sh test:feishu-approval-db
 	@bash scripts/run-npm.sh test:system-assistant-lifecycle-db
 	@bash scripts/run-npm.sh test:purchase-orders-db

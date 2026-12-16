@@ -103,7 +103,7 @@ function sourceEvidence(turns:string[]):{value?:'direct'|'purchase';disputed:boo
  return {value:source,disputed};
 }
 const purchaseReferences=(purchase:Purchase)=>[purchase.id,purchase.orderRef?.number].filter((value):value is string=>!!value);
-const purchaseFieldSuffix=new RegExp('^(?:的)?(?:原来|原先|之前|旧|原)*(?:的)?(?:备注|进货价(?:格)?|采购成本|成本|单价|价格|批次(?:号)?|(?:实际)?到货日期|到店日期|到达日期|生产日期|到期日期|效期|实收(?:数量|桶数)?|收货(?:数量|桶数)|订购(?:数量|桶数)|订单总数|数量|桶数|容量|规格|'+numberPattern+'\\s*(?:桶|升|l))');
+const purchaseFieldSuffix=new RegExp('^(?:的)?(?:原来|原先|之前|旧|原)*(?:的)?(?:备注|实付价|每桶实付金额|进货价(?:格)?|采购成本|成本|单价|价格|批次(?:号)?|(?:实际)?到货日期|到店日期|到达日期|生产日期|到期日期|效期|实收(?:数量|桶数)?|收货(?:数量|桶数)|订购(?:数量|桶数)|订单总数|数量|桶数|容量|规格|'+numberPattern+'\\s*(?:桶|升|l))');
 function purchaseReferenceIsFieldOnly(clause:string,ref:string){
  const suffix=clause.slice(clause.indexOf(normalize(ref))+normalize(ref).length).trimStart().replace(/^(?:不是|并非|不收|不要|不用|不按)\s*/,'');
  return purchaseFieldSuffix.test(suffix);
@@ -143,7 +143,7 @@ function orderChoices(rows:Purchase[],context:AssistantContext){
   return {label:`单号 ${purchase.id}${suppliers?' · '+purchase.supplierName:''}${beer?' · '+title(beer):''} · ${purchase.liters}L · 订购${progress.ordered}/已收${progress.received}/未收${progress.remaining}桶`,text:`选择已有采购 ${purchase.id} 收货`,selection:{source:'purchase' as const,purchaseId:purchase.id}};
  });
 }
-const optionalLabels:Record<typeof optional[number],RegExp>={purchasePrice:/进货价|采购价|进店价|成本/,produced:/生产(?:日期)?/,expires:/到期|保质期/,arrived:/到货日期|到店日期|到达日期/,batch:/批次(?:号)?/};
+const optionalLabels:Record<typeof optional[number],RegExp>={purchasePrice:/实付价|每桶实付金额|进货价|采购价|进店价|成本/,produced:/生产(?:日期)?/,expires:/到期|保质期/,arrived:/到货日期|到店日期|到达日期/,batch:/批次(?:号)?/};
 export function mentionsReceiptOptionalFact(key:typeof optional[number],clause:string){
  const genericDates=/日期/.test(clause)&&!/(?:生产|到期|保质|到货|到店|到达)/.test(clause);
  return optionalLabels[key].test(clause)||(['produced','expires','arrived'].includes(key)&&genericDates)||key==='arrived'&&/(?:今天|今日).*(?:到货|到店|到达)|(?:到货|到店|到达).*(?:今天|今日)/.test(clause);
@@ -158,7 +158,7 @@ export function matchesReceiptOptionalFact(key:typeof optional[number],value:str
  if(!mentionsReceiptOptionalFact(key,clause))return false;
  if(value==='')return /(?:不填|不填写|留空|清空|都空|都不填|不要填|未知|不详)/.test(clause);
  if(!positive(clause))return false;
- if(key==='purchasePrice'){const match=clause.match(/(?:进货价|采购价|进店价|成本)\s*(?:更正为|改为|改成|为|是|[:：])?\s*(?:人民币|￥|¥)?\s*(\d+(?:\.\d+)?)/);return !!match&&/^\d+(?:\.\d+)?$/.test(value)&&Number(match[1])===Number(value);}
+ if(key==='purchasePrice'){const match=clause.match(/(?:实付价|每桶实付金额|进货价|采购价|进店价|成本)\s*(?:更正为|改为|改成|为|是|[:：])?\s*(?:人民币|￥|¥)?\s*(\d+(?:\.\d+)?)/);return !!match&&/^\d+(?:\.\d+)?$/.test(value)&&Number(match[1])===Number(value);}
  if(key==='arrived'&&today===value&&/(?:今天|今日).*(?:到货|到店|到达)|(?:到货|到店|到达).*(?:今天|今日)/.test(clause))return true;
  return exactFact(clause,value);
 }

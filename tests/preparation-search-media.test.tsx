@@ -9,11 +9,11 @@ import CatalogImageSearchStatus from '../app/catalog-image-search-status';
 import CatalogSavedSearches from '../app/catalog-saved-searches';
 
 const values=Array(30).fill('');values[0]='合成酒 中文名';values[15]='不可填入的采购价格';values[29]='不可填入的库存';
-const sources=[{url:'https://www.jiuhuar.com/product/synthetic-beer',label:'本款产品来源'}];
-const photo:MediaCandidate={field:7,url:'https://file1.jiuhuar.com/synthetic-product.jpg',sourceUrl:sources[0].url,label:'Synthetic Beer',kind:'product-photo',status:'needs_review',productScoped:true,manualConfirmation:true};
+const sources=[{url:'https://www.mahou.com/product/synthetic-beer',label:'本款产品来源'}];
+const photo:MediaCandidate={field:7,url:'https://www.mahou.com/synthetic-product.jpg',sourceUrl:sources[0].url,label:'Synthetic Beer',kind:'product-photo',status:'needs_review',productScoped:true,manualConfirmation:true};
 const report={message:'已搜集酒标／Logo 0 张、酒体图 3 张；暂未取得本款酒标候选；请查看原图后确认。',failures:[{url:'https://untappd.com/b/synthetic-beer/123/photos',message:'来源网站限制访问'}],details:{queries:[{field:6 as const,pages:10,failed:false},{field:7 as const,pages:10,failed:false}],sourcePages:42,imageHints:25,filteredHints:25,unsupportedSources:[],readFailures:1}};
 const ibu={value:'70',url:sources[0].url,quote:'Synthetic Beer 苦度(IBU): 70',sourceValidated:true,state:'needs_review' as const};
-const outcome:SearchOutcome={values,sources,status:'待核对',mode:'searchpro',candidates:[],message:'已完成',identity:{name:'Synthetic Beer',brewery:'Synthetic Brewery'},mediaCandidates:[photo,{...photo,url:'https://file1.jiuhuar.com/synthetic-product2.jpg'},{...photo,url:'https://file1.jiuhuar.com/synthetic-product3.jpg'}],ibuEvidence:[ibu],review:{testedAt:'2026-10-27T09:06:37.600Z',identity:'matched',warning:'',evidence:[],mediaSearch:report}};
+const outcome:SearchOutcome={values,sources,status:'待核对',mode:'searchpro',candidates:[],message:'已完成',identity:{name:'Synthetic Beer',brewery:'Synthetic Brewery'},mediaCandidates:[photo,{...photo,url:'https://www.mahou.com/synthetic-product2.jpg'},{...photo,url:'https://www.mahou.com/synthetic-product3.jpg'}],ibuEvidence:[ibu],review:{testedAt:'2026-10-27T09:06:37.600Z',identity:'matched',warning:'',evidence:[],mediaSearch:report}};
 const result=researchedBeerInfoResult(outcome),forms={description:'人工编辑介绍',labelUrl:'/api/beer-images/11111111-1111-4111-8111-111111111111',imageUrl:'/api/beer-images/22222222-2222-4222-8222-222222222222'};
 assert.equal(result.mediaCandidates?.length,3,'The preparation adapter must retain collected product images even when no independent label exists');
 assert.deepEqual(result.mediaSearch,report,'Original image diagnostics remain available in the preparation entry');
@@ -41,7 +41,12 @@ const legacy=researchedBeerInfoResult({...outcome,ibuEvidence:undefined,review:{
 
 const markup=renderToStaticMarkup(<CatalogMediaCandidates row={mediaRow} busy={false} onPreview={()=>{}} onConfirm={()=>{}} confirmLabel="填入图片编辑稿" confirmedLabel="已填入编辑稿"/>);
 assert.match(markup,/酒标.*（0）/);assert.match(markup,/酒体图（罐瓶实拍）.*（3）/);assert.match(markup,/暂无独立酒标/);
+assert(markup.includes('synthetic-product.jpg'),'If labels are missing, show actual packaging on the first tab displayed');
 const diagnostics=renderToStaticMarkup(<CatalogImageSearchStatus row={mediaRow}/>);assert.match(diagnostics,/42 个来源/);assert.match(diagnostics,/25 条搜索图片线索/);assert.match(diagnostics,/来源网站限制访问/);assert.match(diagnostics,/查看图片搜集情况/);
+const filtered={...mediaRow,mediaCandidates:[{...photo,url:'https://file1.jiuhuar.com/bg-dummy'}]};
+const filteredMarkup=renderToStaticMarkup(<CatalogImageSearchStatus row={filtered}/>);
+assert(!filteredMarkup.includes('酒体图 3 张')&&!filteredMarkup.includes('请查看原图后确认'));
+assert(filteredMarkup.includes('暂未取得本款罐瓶实拍候选'));
 assert.match(diagnostics,/历史结果未记录逐条过滤原因/);
 const explained={...mediaRow,review:{...mediaRow.review!,mediaSearch:{...report,details:{...report.details,rejectedHints:[{url:photo.url,sourceUrl:photo.sourceUrl,reason:'图片说明未匹配目标酒名'},{url:'javascript:alert(1)',sourceUrl:'javascript:alert(2)',reason:'图片或来源地址未通过安全校验'}]}}}};
 const explainedMarkup=renderToStaticMarkup(<CatalogImageSearchStatus row={explained}/>);assert.match(explainedMarkup,/已记录的图片线索过滤原因（2 条）/);assert.match(explainedMarkup,/图片说明未匹配目标酒名：1 条/);assert.match(explainedMarkup,/同一图片在不同来源的诊断分别保留/);assert(!explainedMarkup.includes('href="javascript:'));

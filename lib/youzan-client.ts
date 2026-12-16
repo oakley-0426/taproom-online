@@ -18,6 +18,7 @@ export type YouzanOrder = {
   paymentFen: number;
   refundState: number | null;
   createdAt?: string | null;
+  succeededAt?: string | null;
   items: YouzanSaleItem[];
 };
 
@@ -26,6 +27,7 @@ export type YouzanRefund = {
   refundId: string; tid: string; status: string; updatedAt: string;
   lines: { oid: string; refundFen: number | null; quantity: number | null; pourEffect: "unknown" }[];
   complete: boolean;
+  orderRefundFen?: number | null;
 };
 type TimeRange = { start: string; end: string; now?: Date };
 
@@ -129,7 +131,8 @@ function orderFromRow(value: unknown, grantId: string): YouzanSalesOrder {
   const paidAt = unpaid || !info.pay_time ? null : providerTime(info.pay_time);
   const refundState = info.refund_state;
   if (refundState != null && (typeof refundState !== "number" || !Number.isSafeInteger(refundState))) throw malformed();
-  if (!Array.isArray(full.orders)) throw malformed();
+  if (full.orders != null && !Array.isArray(full.orders)) throw malformed();
+  const items = Array.isArray(full.orders) ? full.orders : [];
   const nodeId = info.node_kdt_id;
   if (nodeId != null && typeof nodeId !== "string" && !Number.isSafeInteger(nodeId)) throw malformed();
   if (nodeId && String(nodeId) !== "0" && String(nodeId) !== grantId) throw new YouzanClientError("查询结果包含其他门店，请核对有赞授权范围。");
@@ -138,11 +141,12 @@ function orderFromRow(value: unknown, grantId: string): YouzanSalesOrder {
     shopId: grantId,
     paidAt,
     createdAt: info.created ? providerTime(info.created) : null,
+    ...(info.success_time ? {succeededAt:providerTime(info.success_time)} : {}),
     updatedAt: providerTime(info.update_time),
     status: requiredString(info.status),
     paymentFen: yuanToFen(record(full.pay_info).payment),
     refundState: typeof refundState === "number" ? refundState : null,
-    items: full.orders.map((value) => {
+    items: items.map((value) => {
       const item = record(value);
       if (typeof item.num !== "number" || !Number.isSafeInteger(item.num) || item.num < 0) throw malformed();
       return {
@@ -359,7 +363,8 @@ function refundDetails(data: Record<string, unknown>, stub: ReturnType<typeof re
       Number.isSafeInteger(line.item_num) && line.item_num >= 0 ? line.item_num : null, pourEffect: "unknown" });
   }
   if (typeof data.refund_fee !== "string" || lines.reduce((sum,line)=>sum+(line.refundFen ?? 0),0) !== yuanToFen(data.refund_fee)) complete = false;
-  return { ...result, lines, complete };
+  const orderRefundFen = fundsSettled && typeof data.refund_fee === "string" ? yuanToFen(data.refund_fee) : null;
+  return { ...result, lines, complete, orderRefundFen };
 }
 
 async function fetchRefunds(range: TimeRange, settings: Settings, tid?: string) {

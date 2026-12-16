@@ -1,5 +1,7 @@
 import type {BoardLiveRow,BoardOverview} from './board-overview';
 
+import {expiryNotice} from './board-expiry';
+
 export function boardPickOptions(row:BoardLiveRow,view:Pick<BoardOverview,'boards'|'uncategorized'>,today:string){
  const stock=[...view.boards.flatMap(board=>board.stock),...view.uncategorized.stock];
  const sameBoard=new Set(view.boards.find(board=>board.index===row.slot.board)?.stock.map(item=>item.beer.id));
@@ -19,7 +21,8 @@ export function boardPickOptions(row:BoardLiveRow,view:Pick<BoardOverview,'board
   const availability=candidate?'可用 '+candidate.available+' 桶':[...reasons].join('、');
   const saved=beer.id===row.plan?.nextBeerId;
   const recommended=!!candidate&&sameBoard.has(beer.id);
-  const badge=[saved?'已存备款':'',recommended?'同酒板':''].filter(Boolean).join(' · ')||undefined;
-  return {id:beer.id,disabled:!candidate,rank:saved?0:recommended?1:candidate?2:3,badge,label:beer.name+' · 在库 '+beer.stockCount+' 桶 · '+availability};
- }).sort((a,b)=>a.rank-b.rank);
+  const near=expiryNotice(candidate?.firstExpiry,today);
+  const badge=[saved?'已存备款':'',near,recommended?'同酒板':''].filter(Boolean).join(' · ')||undefined;
+  return {id:beer.id,disabled:!candidate,rank:saved?0:near?1:recommended?2:candidate?3:4,expiry:candidate?.firstExpiry||'9999',badge,label:beer.name+' · 在库 '+beer.stockCount+' 桶 · '+availability+(near?' · 到期 '+candidate?.firstExpiry:'')};
+ }).sort((a,b)=>a.rank-b.rank||a.expiry.localeCompare(b.expiry));
 }

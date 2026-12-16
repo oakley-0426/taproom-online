@@ -1,16 +1,16 @@
 'use client';
 import {hasAdministratorAccess} from '@/lib/permissions';
 import SystemPageFrame from '../system-page-frame';
+import FeishuIdentityPanel from './feishu-identity-panel';
 import {confirmDiscardChanges,useUnsavedChanges} from '../use-unsaved-changes';
 import {useEffect,useRef,useState} from 'react';
 import {permissionLabels,allPermissions,effectivePermissions,can,type Permission} from '@/lib/permissions';
 import {employeeEditRestriction,employeeManagementRestriction,inheritPermission,invalidPermissionGrants,overrideChanges,permissionChanges,permissionGrantRestriction,permissionGroups,permissionSource,setPermissionChecked} from '@/lib/permission-editor';
-import {BrandLogo} from '../brand';
 import {Button} from '@/components/ui/button';
 import {Input} from '@/components/ui/input';
 import styles from './team.module.css';
 
-const teamDescription='每人使用独立登录名，初始密码须先修改。开发人员固定具有全部管理员能力；其他岗位的个人禁止优先。';
+const teamDescription='首次登录需修改初始密码。开发人员拥有全部管理员权限，其他岗位以个人禁用设置为先。';
 export default function Team({embedded=false}:{embedded?:boolean}){
  const [data,D]=useState<any>(null),[error,E]=useState(''),[busy,B]=useState(false),[selected,S]=useState(''),[name,N]=useState(''),[username,U]=useState(''),[password,P]=useState(''),[template,T]=useState('staff'),[allow,A]=useState<Permission[]>([]),[deny,X]=useState<Permission[]>([]),[review,R]=useState(false),[editing,Editing]=useState(false),[templateEdit,TE]=useState(''),[templateGrants,TG]=useState<Permission[]>([]);
  const working=useRef(false),readSequence=useRef(0),identity=useRef(''),employeeBaseline=useRef(''),templateBaseline=useRef(''),employeeVersion=useRef<number|undefined>(undefined),templateVersion=useRef(0);
@@ -51,7 +51,7 @@ export default function Team({embedded=false}:{embedded?:boolean}){
  useEffect(()=>{if(editing&&editRestriction){populate(target);Editing(false);}},[editing,editRestriction,target]);
  const showSheet=!!target||editing;
  const content=<section className={`team-page ${styles.page}`}>
-  <BrandLogo/><a href="/">← 返回系统</a>{embedded&&<><h2>员工与岗位权限</h2><p>{teamDescription}</p></>}
+  {!embedded&&<a href="/tap-control">← 返回门店工作台</a>}{embedded&&<><h2>员工与岗位权限</h2><p>{teamDescription}</p></>}
   {error&&<div className="error-box" role="alert"><p>{error}</p>{!data&&<Button type="button" variant="outline" disabled={busy} onClick={()=>{E('');void load().catch(e=>E(e.message));}}>重新读取员工资料</Button>}</div>}
   {!data&&!error&&<p role="status">正在读取员工资料…</p>}
   {data&&<>
@@ -107,8 +107,9 @@ export default function Team({embedded=false}:{embedded?:boolean}){
     {can(data.me,'employee.reset')&&<form onSubmit={e=>{e.preventDefault();void save({action:'reset',userId:selected,version:target.permissionVersion,password});}}><label>新初始密码<Input type="password" required minLength={10} maxLength={128} autoComplete="new-password" value={password} onChange={e=>P(e.target.value)}/></label><Button disabled={busy}>重置密码并退出所有设备</Button></form>}
    </section>}
    {hasAdministratorAccess(data.me)&&can(data.me,'template.edit')&&<section className={styles.templateEditor}><h2>可编辑岗位模板</h2><p>修改模板会立即影响所有引用该岗位的员工；个人禁止继续优先。</p><label>选择岗位模板<select disabled={busy} value={templateEdit} onChange={e=>selectTemplate(e.target.value)}><option value="">选择模板</option>{data.templates.filter((t:any)=>!t.protected).map((t:any)=><option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
-    {templateEdit&&<><div className={styles.permissionGroups}>{permissionGroups.map(group=><details key={group.id} className={styles.permissionGroup} open><summary>{group.name}</summary><div className={styles.permissionRows}>{group.permissions.map(p=><label key={p} className={styles.templatePermission}><input type="checkbox" checked={templateGrants.includes(p)} disabled={busy||!!permissionGrantRestriction(data.me,templateEdit,p)&&!templateGrants.includes(p)} onChange={e=>TG(e.target.checked?[...templateGrants,p]:templateGrants.filter(x=>x!==p))}/>{permissionLabels[p]}</label>)}</div></details>)}</div><p>新增：{templateGrants.filter(p=>!data.templates.find((t:any)=>t.id===templateEdit).permissions.includes(p)).map(p=>permissionLabels[p]).join('、')||'无'}</p><p>撤销：{data.templates.find((t:any)=>t.id===templateEdit).permissions.filter((p:Permission)=>!templateGrants.includes(p)).map((p:Permission)=>permissionLabels[p]).join('、')||'无'}</p><Button disabled={busy} onClick={()=>save({action:'template',templateId:templateEdit,permissions:templateGrants,version:templateVersion.current})}>保存上述模板差异</Button><Button type="button" variant="outline" disabled={busy} onClick={()=>selectTemplate('')}>取消模板修改</Button></>}
+    {templateEdit&&<><div className={styles.permissionGroups}>{permissionGroups.map(group=><details key={group.id} className={styles.permissionGroup} open><summary>{group.name}</summary><div className={styles.permissionRows}>{group.permissions.map(p=><label key={p} className={styles.templatePermission}><input type="checkbox" checked={templateGrants.includes(p)} disabled={busy||!!permissionGrantRestriction(data.me,templateEdit,p)&&!templateGrants.includes(p)} onChange={e=>TG(e.target.checked?[...templateGrants,p]:templateGrants.filter(x=>x!==p))}/>{permissionLabels[p]}</label>)}</div></details>)}</div><p>新增：{templateGrants.filter(p=>!data.templates.find((t:any)=>t.id===templateEdit).permissions.includes(p)).map(p=>permissionLabels[p]).join('、')||'无'}</p><p>撤销：{data.templates.find((t:any)=>t.id===templateEdit).permissions.filter((p:Permission)=>!templateGrants.includes(p)).map((p:Permission)=>permissionLabels[p]).join('、')||'无'}</p><Button disabled={busy} onClick={()=>save({action:'template',templateId:templateEdit,permissions:templateGrants,version:templateVersion.current,staffOperationsPolicyVersion:data.templates.find((t:any)=>t.id===templateEdit)?.staffOperationsPolicyVersion})}>保存上述模板差异</Button><Button type="button" variant="outline" disabled={busy} onClick={()=>selectTemplate('')}>取消模板修改</Button></>}
    </section>}
+   {hasAdministratorAccess(data.me)&&can(data.me,'employee.grant')&&<FeishuIdentityPanel identity={identity.current} disabled={busy||employeeDirty||templateDirty}/>}
    <h2>最近变更记录</h2>{data.changes.map((c:any)=><details key={c._id}><summary>{new Date(c.at).toLocaleString()} · {c.actorName} · {c.action} · {c.target}</summary><pre className={styles.audit}>{JSON.stringify(c.changes,null,2)}</pre></details>)}
   </>}
  </section>;

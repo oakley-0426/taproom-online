@@ -28,11 +28,11 @@ export async function POST(request:Request){
   const source=hasDraft?draft:row;
   // Use the same server-owned candidate reconstruction as the displayed list,
   // including historical review images and product clues in saved source pages.
-  // Existing explicit stored choices (including posters) retain their contract;
+  // Only separately managed posters bypass the label/photo list.
   // every remote image still passes the same source and download checks below.
-  const candidate=[...catalogImageCandidates({id:p.rowId,version:row?.version||0,values:source?.values||[name],mediaCandidates:source?.mediaCandidates,review:source?.review,searchPro:source?.searchPro}),...(source?.mediaCandidates||[])].find(m=>m.url===p.url&&m.field===p.field);
+  const candidate=[...catalogImageCandidates({id:p.rowId,version:row?.version||0,values:source?.values||[name],mediaCandidates:source?.mediaCandidates,review:source?.review,searchPro:source?.searchPro}),...(source?.mediaCandidates||[]).filter((m:{field:number})=>m.field===8)].find(m=>m.url===p.url&&m.field===p.field);
   if(!candidate)throw Error('请使用本行已检索的产品图片候选');
-  const image=await fetchReviewedImage(candidate.url,candidate.sourceUrl,true,{productScoped:candidate.productScoped===true,signal:request.signal});
+  const image=await fetchReviewedImage(candidate.url,candidate.sourceUrl,true,{productScoped:candidate.productScoped===true,contentHash:candidate.contentHash,signal:request.signal});
   const result=await storeBeerImage(db,image,{filename:imageFilename(name+'-'+(p.field===6?'酒标':p.field===7?'酒体图':'海报'),image.mime),sourceUrl:candidate.url,sourcePage:candidate.sourceUrl,createdAt:new Date(),createdBy:user.id},async()=>{
    request.signal.throwIfAborted();const fresh=await actor(request);if(!fresh)throw Error('登录已失效，请重新登录');requirePermissions(fresh,needed);
    if(fresh!.id!==user.id||JSON.stringify(fresh!.permissions)!==JSON.stringify(user.permissions))throw Error('登录或权限已变化，请重新核对');

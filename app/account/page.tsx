@@ -1,5 +1,58 @@
 'use client';
+
+import {useRef,useState,type FormEvent} from 'react';
+import {Input} from '@/components/ui/input';
+import {Button} from '@/components/ui/button';
 import AvatarControl from './avatar-control';
-import SystemPageFrame from '../system-page-frame';
-import {useEffect,useRef,useState} from 'react';import {BrandLogo} from '../brand';import {Input} from '@/components/ui/input';import {Button} from '@/components/ui/button';
-export default function Account(){const [name,N]=useState(''),[old,O]=useState(''),[password,P]=useState(''),[confirm,C]=useState(''),[error,E]=useState(''),[done,D]=useState(false),[busy,B]=useState(false);const working=useRef(false);async function load(){E('');try{const r=await fetch('/api/account',{cache:'no-store'}),d=await r.json();if(!r.ok)throw Error(d.message||'账号读取失败');N(d.user.name);}catch(e){E((e as Error).message);}}useEffect(()=>{void load();const refresh=()=>{if(!working.current)void load();};window.addEventListener('taproom:refresh',refresh);return()=>window.removeEventListener('taproom:refresh',refresh);},[]);return <SystemPageFrame page="account" title="我的账号" description="修改密码需验证当前密码；完成后所有设备需重新登录。"><main className="team-page"><BrandLogo/><a href="/">← 返回系统</a><p>登录账号：{name||'未登录'}（账号名固定）</p><AvatarControl/>{done?<section><p role="status">密码已修改，请使用新密码登录。</p><a href="/">返回登录</a></section>:<form className="form-stack" style={{margin:'24px 0'}} onSubmit={async e=>{e.preventDefault();if(working.current)return;E('');if(password!==confirm){E('两次新密码不一致');return;}working.current=true;B(true);try{const r=await fetch('/api/account',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({currentPassword:old,newPassword:password})});const d=await r.json();if(!r.ok)throw Error(d.message);O('');P('');C('');D(true);window.dispatchEvent(new Event('taproom:account-ended'));}catch(e){E((e as Error).message);}finally{working.current=false;B(false);}}}>{[['当前密码',old,O,'current-password'],['新密码',password,P,'new-password'],['再次输入新密码',confirm,C,'new-password']].map(([label,value,set,complete])=><label key={label as string}>{label as string}<Input required type="password" autoComplete={complete as string} minLength={label==='当前密码'?1:10} maxLength={128} value={value as string} onChange={e=>(set as (v:string)=>void)(e.target.value)}/></label>)}<Button disabled={busy||!name}>{busy?'保存中…':'修改密码'}</Button></form>}{error&&<div className="error-box" role="alert"><p>{error}</p>{!name&&<Button type="button" variant="outline" disabled={busy} onClick={()=>void load()}>重新读取账号</Button>}</div>}</main></SystemPageFrame>;}
+import SystemPageFrame,{type SystemPageIdentity} from '../system-page-frame';
+
+function AccountProfile({user}:{user:SystemPageIdentity}){
+ const [current,setCurrent]=useState('');
+ const [password,setPassword]=useState('');
+ const [confirmation,setConfirmation]=useState('');
+ const [error,setError]=useState('');
+ const [busy,setBusy]=useState(false);
+ const working=useRef(false);
+
+ async function save(event:FormEvent<HTMLFormElement>){
+   event.preventDefault();
+   if(working.current)return;
+   if(password!==confirmation){setError('两次新密码不一致');return;}
+   working.current=true;setBusy(true);setError('');
+   try{
+     const response=await fetch('/api/account',{
+       method:'PATCH',headers:{'Content-Type':'application/json'},
+       body:JSON.stringify({currentPassword:current,newPassword:password}),
+     });
+     const data=await response.json();
+     if(!response.ok)throw Error(data.message||'密码修改失败');
+     setCurrent('');setPassword('');setConfirmation('');
+     window.dispatchEvent(new Event('taproom:account-ended'));
+   }catch(cause){
+     setError(cause instanceof TypeError?'暂时无法连接，请检查网络。':(cause as Error).message);
+   }finally{working.current=false;setBusy(false);}
+ }
+
+ return <main className="team-page workspace-profile">
+   <header>
+     <div><h2>{user.name}</h2><p>登录账号 <strong>{user.username||'暂未取得'}</strong></p></div>
+     {!user.mustChangePassword&&<a href="/tap-control">← 返回门店工作台</a>}
+   </header>
+   {!user.mustChangePassword&&<AvatarControl/>}
+   <form className="form-stack" onSubmit={save}>
+     <div><h2>修改密码</h2>
+       {user.mustChangePassword&&<p role="status">请先修改初始密码，再进入门店。</p>}
+       <p>新密码需 10–128 位。修改后需在所有设备重新登录。</p>
+     </div>
+     <label>当前密码<Input required type="password" autoComplete="current-password" maxLength={128} value={current} onChange={event=>setCurrent(event.target.value)}/></label>
+     <label>新密码<Input required type="password" autoComplete="new-password" minLength={10} maxLength={128} value={password} onChange={event=>setPassword(event.target.value)}/></label>
+     <label>再次输入新密码<Input required type="password" autoComplete="new-password" minLength={10} maxLength={128} value={confirmation} onChange={event=>setConfirmation(event.target.value)}/></label>
+     {error&&<p className="error-box" role="alert">{error}</p>}
+     <Button disabled={busy}>{busy?'保存中…':'修改密码'}</Button>
+   </form>
+ </main>;
+}
+
+export default function Account(){
+ return <SystemPageFrame page="account" title="我的账号" renderAuthenticated={user=><AccountProfile user={user}/>}/>;
+}

@@ -1,4 +1,5 @@
 import {untappdRatingEvidence} from './catalog-rating';
+import {allowedCatalogImage} from './catalog-source-policy';
 import {catalogSourceUrl} from './catalog-source-url';
 import {imageVisionBlocked} from './catalog-vision-types';
 import type {CatalogRow} from './catalog';
@@ -35,7 +36,7 @@ export function adoptionChoices(row:CatalogRow):AdoptionChoice[]{
   return {manualReview,reviewState:review.evidence?.length?e.state:'unverified_saved',key:'field:'+index,field:e.field,value:e.value,sourceUrl:e.url,quote:e.quote,quoteZh:e.quoteZh,citations:e.citations,blocked,current:row.values[e.field]||'',ratingCount:e.ratingCount};
  });
  const images=(review.images||row.mediaCandidates||[]).flatMap((m,index,all)=>{
-  if(all.findIndex(x=>x.field===m.field&&x.url===m.url)!==index)return [];
+  if(!allowedCatalogImage(m)||all.findIndex(x=>x.field===m.field&&x.url===m.url&&allowedCatalogImage(x))!==index)return [];
   // File/provenance/type validity cannot be bypassed by a manual decision.
   let blocked='';
   if(!internalImage.test(m.url)||!Number.isFinite(m.width)||!m.width||m.width<0||!Number.isFinite(m.height)||!m.height||m.height<0||!Number.isFinite(m.size)||!m.size||m.size<0||m.size>20*1024*1024||!source(m.sourceUrl))blocked='图片尚未下载验证';

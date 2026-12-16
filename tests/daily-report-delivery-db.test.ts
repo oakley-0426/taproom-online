@@ -8,7 +8,7 @@ process.env.MONGODB_DB=database;
 const {getDb,getClient}=await import('../scripts/mongo.mjs');
 const {initializeStore,readStore}=await import('../db/store');
 const {createSession,cookieName}=await import('../lib/auth');
-const {POST}=await import('../app/api/store/route');
+const {GET,POST}=await import('../app/api/store/route');
 const {deliverNextDailyReport,listDailyReportDeliveries,retryDailyReportDelivery}=await import('../lib/daily-report-delivery');
 const db:Db=await getDb(),client:MongoClient=await getClient();
 const cfg=db.collection<{_id:string;enabled:boolean;chatId:string;version:number}>('daily_report_settings');
@@ -32,17 +32,48 @@ try{
   cookie=cookieName+'='+await createSession('admin');
   const {businessDay:day}= (await readStore('admin')).state;
   const reopen=()=>call('reopen',{day,confirmed:true});
-  const reclose=async()=>{await reopen();return (await call('close',{day})).reportId as string;};
+  const reclose=async()=>{await reopen();return (await call('close',{day,confirmed:true})).reportId as string;};
   const retry=(id:string)=>client.withSession(session=>session.withTransaction(()=>retryDailyReportDelivery(db,session,id)));
 
-  await call('close',{day});
+  const initialRevision=(await readStore('admin')).revision;
+  const unconfirmed=await POST(new Request('http://localhost/api/store',{method:'POST',
+    headers:{origin:'http://localhost',cookie,'Idempotency-Key':randomUUID()},
+    body:JSON.stringify({type:'close',payload:{day},revision:initialRevision})}));
+  assert.equal(unconfirmed.status,400);
+  assert(!(await readStore('admin')).state.closedDays.includes(day));
+  await call('close',{day,confirmed:true});
   assert.equal(await queue.countDocuments(),0,'an unconfigured close saves its report');
   await cfg.insertOne({_id:'feishu',enabled:true,chatId,version:1});
   await reopen();
   const key=randomUUID(),revision=(await readStore('admin')).revision;
-  const {reportId}=await call('close',{day},key,revision);
-  assert.equal((await call('close',{day},key,revision)).reportId,reportId);
-  await call('close',{day,regenerate:true,reason:'合成更新'});
+  const {reportId}=await call('close',{day,confirmed:true},key,revision);
+  assert.equal((await call('close',{day,confirmed:true},key,revision)).reportId,reportId);
+  const original=(await readStore('admin')).state.reports.find(row=>row.id===reportId)!;
+  assert(original.salesSnapshot);
+  await reopen();
+  const updated=await call('close',{day,regenerate:true,reason:'合成更新'});
+  const state=(await readStore('admin')).state;
+  assert(!state.closedDays.includes(day),'更新后重新读取仍是营业中');
+  assert.deepEqual(state.reports.find(row=>row.id===reportId),original);
+  assert(state.reports.find(row=>row.id===updated.reportId)?.text.includes('合成更新'));
+  assert.equal(await queue.countDocuments(),1,'更新不会产生通知');
+  const legacy=state.reports[0];
+  const amountText='• 采购分次付款 · 样例 · 本次87.32元，累计123.45元';
+  await db.collection('daily_reports').updateOne({_id:legacy.id as never},{$set:{text:legacy.text+'\n'+amountText},$unset:{publicText:''}});
+  await db.collection('daily_reports').updateOne({_id:updated.reportId as never},{$set:{text:state.reports.at(-1)!.text+'\n'+amountText}});
+  await db.collection('users').insertOne({_id:'clerk' as never,username:'synthetic-clerk',role:'staff',deny:['purchase.view'],allow:['report.view'],passwordVersion:0});
+  const clerkCookie=cookieName+'='+await createSession('clerk');
+  async function reportTexts(auth:string){
+    const result=await GET(new Request('http://localhost/api/store',{headers:{cookie:auth}}));
+    assert.equal(result.status,200);
+    return (await result.json()).state.reports.map((row:{text:string})=>row.text);
+  }
+  const adminTexts=await reportTexts(cookie),clerkTexts=await reportTexts(clerkCookie);
+  assert.equal(adminTexts.filter((text:string)=>text.includes('87.32')).length,2);
+  assert.equal(clerkTexts.length,state.reports.length);
+  assert(clerkTexts.every((text:string)=>!text.includes('87.32')&&!text.includes('123.45')));
+  await call('close',{day,confirmed:true}); // Restore the closed state for subsequent reclose cases.
+  await queue.deleteOne({_id:(await readStore('admin')).state.reports.at(-1)!.id});
   assert.equal(await queue.countDocuments(),1);
   assert.deepEqual((await Promise.all([deliverNextDailyReport(db,send),deliverNextDailyReport(db,send)])).sort(),[false,true]);
   assert.equal(messages.length,1);

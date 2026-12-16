@@ -1,6 +1,7 @@
 'use client';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {subscribeStoreRefresh} from '@/lib/store-refresh';
+import {salesBoardHref} from '@/lib/sales-board-link';
 export type SuccessionSummaryRow={slot:{id:string};current:null|{beer?:{id:string;name:string}};nextBeer:null|{id:string;name:string};status:string;supplyStatus:string;plan:null|{expectedOn:string;reviewReason:string}};
 export function useSuccessionSummary(userId:string|undefined,enabled:boolean){
  const [rows,setRows]=useState<SuccessionSummaryRow[]>([]),[ready,setReady]=useState(false),[error,setError]=useState(''),sequence=useRef(0),active=useRef(false),revision=useRef(0);
@@ -10,5 +11,5 @@ export function useSuccessionSummary(userId:string|undefined,enabled:boolean){
 }
 export default function SuccessionBeerSummary({rows,beerId,legacyText,ready,error}:{rows:SuccessionSummaryRow[];beerId?:string;legacyText?:string;ready:boolean;error:string}){
  const related=rows.filter(row=>row.current?.beer?.id===beerId||row.nextBeer?.id===beerId);
- return <div className="catalog-business-fields">{related.map(row=><a key={row.slot.id} href={'/succession?slotId='+row.slot.id}>{row.slot.id}：{row.current?.beer?.name||'空位'} → {row.nextBeer?.name||'下一款待安排'} · {row.status}{row.plan?.reviewReason?' · 待核对':''}</a>)}{!related.length&&<span>{error?'接续摘要待重读':ready?'暂无关联接续安排':'接续摘要读取中…'}</span>}{legacyText&&<small>历史备用文字（待核对）：{legacyText}</small>}</div>;
+ return <div className="catalog-business-fields">{related.map(row=><a key={row.slot.id} href={salesBoardHref(row.slot.id)}>{row.slot.id}：{row.current?.beer?.name||'空位'} → {row.nextBeer?.name||'下一款待安排'} · {row.status}{row.plan?.reviewReason?' · 待核对':''}</a>)}{!related.length&&<span>{error?'接续摘要待重读':ready?'暂无关联接续安排':'接续摘要读取中…'}</span>}{legacyText&&<small>历史备用文字（待核对）：{legacyText}</small>}</div>;
 }

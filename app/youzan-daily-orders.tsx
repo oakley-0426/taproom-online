@@ -1,9 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { DailySupplyGap } from '@/lib/daily-board-report';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { defaultReportDay, fixedYouzanWindow } from '@/lib/store-business-hours';
 import type { YouzanOrder as Order } from '@/lib/youzan-client';
 import YouzanSalesAnalysis from './youzan-sales-analysis';
 import './youzan-daily-orders.css';
@@ -62,7 +61,9 @@ function OrderDetails({order,day}: {order: Order; day?: string}) {
       <span>{yuan.format(order.paymentFen / 100)}</span>
     </summary>
     <div className="youzan-order-info">
-      <span>付款于 {displayTime(order.paidAt)}</span>
+      <span>交易单创建时间 {order.createdAt ? displayTime(order.createdAt) : "未提供"}</span>
+      <span>付款时间 {displayTime(order.paidAt)}</span>
+      <span>交易成功时间 {order.succeededAt ? displayTime(order.succeededAt) : "未记录"}</span>
       <span>{tradeLabels[order.status] ?? (order.status || '交易状态待核对')}</span>
       <span>{order.refundState === null ? '退款状态待核对' : refundLabels[order.refundState] ?? '退款状态待核对'}</span>
     </div>
@@ -119,7 +120,9 @@ function OffhoursPayments({day, revision, summary}: {day:string; revision:number
   </details>;
 }
 
-function YouzanDay({day, canSync, canMap}: {day: string; canSync: boolean; canMap: boolean}) {
+type ReportProps = {day: string; canSync: boolean; canMap: boolean; canViewInventory: boolean; supplyGaps?: DailySupplyGap[]};
+
+function YouzanDay({day, canSync, canMap, canViewInventory, supplyGaps}: ReportProps) {
   const [data, setData] = useState<DailyOrders | null>(null);
   const [phase, setPhase] = useState<'reading' | 'syncing' | 'idle'>('reading');
   const [error, setError] = useState('');
@@ -183,17 +186,17 @@ function YouzanDay({day, canSync, canMap}: {day: string; canSync: boolean; canMa
       {phase === 'syncing' ? '正在同步…' : '同步该日订单'}
     </Button>}
     <div className="youzan-day">
-    {data && !data.configured && <p className="youzan-hint">有赞订单尚未配置，请管理员运行有赞订单配置工具。</p>}
+    {data && !data.configured && <p className="youzan-hint">尚未连接有赞订单。如需同步，请联系管理员。</p>}
     {error && <div className="youzan-hint youzan-error" role="alert"><span>{error}</span>
       <Button variant="outline" type="button" disabled={phase !== 'idle'} onClick={() => void load(false)}>重新读取</Button>
     </div>}
     <p className="youzan-feedback" role="status">{phase === 'reading' ? '正在读取已同步的订单…' : phase === 'syncing' ? '正在向有赞查询所选时段的订单…' : notice}</p>
-    {data && <YouzanSalesAnalysis key={'analysis-'+syncRevision} day={day} canMap={canMap}
+    {data && <YouzanSalesAnalysis key={'analysis-'+syncRevision} day={day} canMap={canMap} canViewInventory={canViewInventory} supplyGaps={supplyGaps}
       paymentSnapshot={report && data ? {orders: report.orders, orderCount: report.orderCount, end: data.window.end} : null}/>}
     {data && <OffhoursPayments day={day} revision={syncRevision} summary={data.report?.outsideHours}/>}
     {data?.legacyWindow && <p className="youzan-hint">上次按旧时段 {data.legacyWindow.start} 至 {data.legacyWindow.end} 同步。请重新同步此日，更新为 18:00 至次日 02:00 的订单。</p>}
     {data?.window?.phase==='upcoming' && <p className="youzan-hint">该营业日尚未开始，18:00 开始计入营业付款。当前可核对该日营业时间外付款。</p>}
-    {data?.window?.phase==='open' && <p className="muted">营业中，订单统计截至上述查询时刻。</p>}
+    {data?.configured && data.window?.phase==='open' && <p className="muted">营业中，订单统计截至上述查询时刻。</p>}
     {data?.configured && !report && !data.legacyWindow && data.window?.phase!=='upcoming' && <p className="muted">{canSync ? '该营业日尚未同步。' : '该营业日尚未同步，请联系有日报更新权限的员工。'}</p>}
     {report && <>
       <dl className="youzan-metrics">
@@ -211,25 +214,9 @@ function YouzanDay({day, canSync, canMap}: {day: string; canSync: boolean; canMa
   </>;
 }
 
-export default function YouzanDailyOrders({canSync, canMap}: {canSync: boolean; canMap: boolean}) {
-  const [now, setNow] = useState(()=>Date.now());
-  const [selected, setSelected] = useState<string | null>(null);
-  const lastOpenedDay = defaultReportDay(now);
-  const day = selected ?? lastOpenedDay;
-  const today = new Date(now + 8 * 3_600_000).toISOString().slice(0,10);
-  useEffect(()=>{
-    const nextOpen = fixedYouzanWindow(lastOpenedDay).openMs + 86_400_000;
-    const timer = window.setTimeout(()=>setNow(Date.now()),Math.max(1,nextOpen-Date.now()));
-    const onFocus=()=>setNow(Date.now());
-    window.addEventListener('focus',onFocus);
-    return ()=>{window.clearTimeout(timer);window.removeEventListener('focus',onFocus);};
-  }, [lastOpenedDay]);
+export default function YouzanDailyOrders(props: ReportProps) {
   return <section className="report-item youzan-daily" aria-labelledby="youzan-daily-heading">
     <h3 id="youzan-daily-heading">有赞门店订单</h3>
-    <label className="youzan-date">营业日<Input type="date" max={today} value={day} onChange={event => setSelected(event.target.value)} /></label>
-    {day ? <YouzanDay key={day} day={day} canSync={canSync} canMap={canMap}/> : <>
-      <p className="youzan-hours">营业时间 · 北京时间 18:00 至次日 02:00</p>
-      <p className="youzan-day muted" role="status">请选择营业日。</p>
-    </>}
+    <YouzanDay key={props.day} {...props}/>
   </section>;
 }

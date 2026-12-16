@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import {command,current,initial} from '../lib/domain';
-import {dailyBoardText,presentDailyReport} from '../lib/daily-board-report';
+import {dailyBoardSnapshot,dailyBoardText,presentDailyReport} from '../lib/daily-board-report';
 import {checkedPlanInput,type SuccessionPlan} from '../lib/succession';
+import {expiryNotice} from '../lib/board-expiry';
+import {mountElapsedLabel} from '../app/boards/board-mount-time';
 import {boardPickOptions} from '../lib/board-pick-options';
 import {assertBoardSelection,boardOverview} from '../lib/board-overview';
 
@@ -24,6 +26,14 @@ const boards=boardOverview(state,[first],[source],day,{canViewPurchases:true});
 assert.deepEqual(boards.boards.map(board=>board.live.length),[5,5,5,5]);
 const resident=boards.boards[0];
 assert.equal(resident.live[0].current?.paused,true);
+assert.equal(resident.live[0].current?.liters,20);
+assert.equal(resident.live[0].current?.expires,'2027-01-01');
+assert.equal(resident.live[0].current?.tap,1);
+assert.equal(resident.live[0].reserve?.liters,20);
+assert.equal(resident.live[0].reserve?.expires,'2027-01-01');
+const unnumbered=structuredClone(state);
+unnumbered.sessions[0].tapSource='automatic';
+assert.equal(boardOverview(unnumbered,[first],[],day).boards[0].live[0].current?.tap,null,'Never show an internal capacity key as a physical number');
 assert.equal(resident.live[0].current?.beer?.id,fixed);
 assert.deepEqual(resident.live[0].reserveIds,['K-000002','K-000003']);
 assert.equal(resident.live[0].readySelection,true,'An explicit selection is backed by eligible stock');
@@ -114,6 +124,22 @@ run('close',{regenerate:true,reason:'补充核查'});
 assert.deepEqual(state.reports[0],report);
 assert.match(state.reports[1].text,/补充核查/);
 console.log('PASS board permissions, 20 slots, concurrent stock and orders, partial receipts, cancellation order, candidate restrictions and immutable daily reports.');
+
+{
+ const seed=initial(actor.id,at);
+ const supplied=command(seed,'purchaseCreate',{beerId:fixed,supplierId:'supplier',supplierName:'示例',
+  supplierVersion:1,defaultSettlementTerms:'monthly',settlementTerms:'monthly',logistics:'transit',count:1,liters:20},actor,at).state;
+ const ordered=supplied.purchases[0];
+ ordered.booking={expectedArrival:'2026-11-11'} as NonNullable<typeof ordered.booking>;
+ supplied.mountArrangements=[{slotId:'A3',nextBeerId:fixed,liters:20,version:1,supplyKind:'purchase',purchaseId:ordered.id,kegId:null}];
+ const original=dailyBoardSnapshot(supplied,day,at);
+ const gap=original.gaps?.find(row=>row.slot==='A3');
+ assert.deepEqual(gap,{slot:'A3',available:0,missing:1,outstanding:1,arrivals:['2026-11-11'],arranged:true});
+ assert.match(dailyBoardText(original).join('\n'),/A3：缺1桶备用.*2026-11-11.*跟进到货.*已安排接续/);
+ ordered.receiptIds.push('received-next-day');
+ assert.equal(dailyBoardSnapshot(supplied,day,at).gaps?.find(row=>row.slot==='A3')?.outstanding,0);
+ assert.equal(gap?.outstanding,1);
+}
 
 // A sale moves one real keg forward. Editing the following beer cannot change
 // the keg already waiting for a physical mount.
@@ -218,6 +244,14 @@ console.log('PASS board permissions, 20 slots, concurrent stock and orders, part
  assert.deepEqual(withSaved(available).filter(item=>item.id===available).map(item=>item.badge),['已存备款 · 同酒板']);
  assert.equal(withSaved(closed)[0].id,closed);
  assert.equal(withSaved(closed)[0].disabled,true);
+ const urgent=structuredClone(store);
+ urgent.kegs.find(k=>k.beerId===other)!.expires='2026-11-12';
+ const due=boardOverview(urgent,[],[],day);
+ const ranked=boardPickOptions(due.boards[3].live[0],due,day);
+ assert.equal(ranked[0].id,other,'Near-date eligible stock takes precedence over a board match');
+ assert.match(ranked[0].badge!,/临近到期/);
+ assert.match(ranked[0].label,/2026-11-12/);
+ assert.equal(ranked.find(item=>item.id===closed)?.disabled,true);
  const pick={...input,slotId:'D1',nextBeerId:available};
  assertBoardSelection(pick,store,[],day);
  assert.equal(checkedPlanInput(pick,store,[],day,true).boardSelection,true);
@@ -262,3 +296,14 @@ console.log('PASS board permissions, 20 slots, concurrent stock and orders, part
  opening.slot='A1';
  assert.equal(live([]).reserve?.kegId,opening.id);
 }
+
+assert.equal(expiryNotice('',day),'');
+assert.equal(expiryNotice('2026-11-09',day),'已过期');
+assert.equal(expiryNotice(day,day),'今日到期');
+assert.equal(expiryNotice('2026-11-17',day),'临近到期');
+assert.equal(expiryNotice('2026-11-18',day),'');
+assert.equal(mountElapsedLabel(0),'不足1分钟');
+assert.equal(mountElapsedLabel(90*60_000),'1小时30分钟');
+assert.equal(mountElapsedLabel(51*3_600_000),'2天 3小时');
+assert.equal(mountElapsedLabel(-1),'待核对');
+console.log('PASS board scope, optional physical labels, keg dates, priority and elapsed time.');

@@ -3,7 +3,12 @@ import {SupplierIntakeError} from './supplier-intake';
 export type InvoiceAllocation = {purchaseId:string;quantity:number;amountCents:number};
 export type InvoiceRow = {id:string;name:string;liters:number;quantity:number;amountCents:number;confirmAlias?:boolean;allocations:InvoiceAllocation[]};
 export type InvoiceStatus = 'draft'|'matched'|'submitting'|'unknown'|'failed'|'submitted'|'approved'|'rejected'|'canceled';
+export type OrderPaymentSnapshot={sourceAttachment?:{key:string;name:string;mimeType:string;sha256:string};purchaseIds?:string[];orderId:string;orderNumber:string;snapshotHash:string;paymentDate:string;settlementTerms:'cash'|'monthly';applicantId:string;applicantOpenId:string;appFingerprint:string;definitionFingerprint:string};
+export type OrderPaymentAttempt={orderPayment:OrderPaymentSnapshot;rows:InvoiceRow[];status:InvoiceStatus;instanceCode?:string;requestId:string;sha256:string;name:string;mimeType:string;updatedAt:string};
 export type BookingInvoice = {
+  orderPayment?:OrderPaymentSnapshot;
+  orderPaymentAttempts?:OrderPaymentAttempt[];
+  orderPaymentMutations?:{key:string;fingerprint:string}[];
   _id:string;supplierId:string;supplierName:string;name:string;mimeType:string;sha256:string;
   rows:InvoiceRow[];version:number;status:InvoiceStatus;createdAt:string;createdBy:string;updatedAt:string;
   requestId:string;instanceCode?:string;message?:string;archiveSourceId?:string;

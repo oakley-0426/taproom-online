@@ -1,3 +1,4 @@
+import {withImagePreviews} from '@/lib/catalog-image-cache';
 import {actor} from '@/lib/auth';
 import {PermissionError,requirePermissions,type AuthorizedActor} from '@/lib/authorization';
 import {librarySignature} from '@/lib/catalog-library';
@@ -18,8 +19,8 @@ function outcomeFor(document:StoredDraft):SearchOutcome{
  if(!value||typeof value!=='object'||Array.isArray(value)||!Array.isArray(value.values)||value.values.length!==30||!Array.isArray(value.sources)||!Array.isArray(value.candidates))throw new DraftReadError('保存的检索结果不完整，请保留当前编辑稿。');
  // Return only the structured search result. Private draft identifiers, request
  // hashes, scope material and internal document fields never cross this boundary.
- const keys=['ibuEvidence','nameEvidence','execution','status','values','sources','candidates','mode','identity','candidateIdentity','evidence','mediaCandidates','searchPro','review','message'] as const;
- return restoredSearchEvidence(Object.fromEntries(keys.filter(key=>value[key]!==undefined).map(key=>[key,value[key]])) as SearchOutcome);
+ const {classifications,styleEvidence,ibuEvidence,nameEvidence,execution,status,values,sources,candidates,mode,identity,candidateIdentity,evidence,mediaCandidates,searchPro,review,message}=value;
+ return restoredSearchEvidence({classifications,styleEvidence,ibuEvidence,nameEvidence,execution,status,values,sources,candidates,mode,identity,candidateIdentity,evidence,mediaCandidates,searchPro,review,message});
 }
 export async function GET(request:Request){
  try{
@@ -36,7 +37,7 @@ export async function GET(request:Request){
    const outcome=await rememberedResearchMatches(db,outcomeFor(selected.document),user.id,selected.scope);
    // Recheck mutable evidence scope as well as the fresh session before delivery.
    if(!await scoped(db,selected.document,user,await librarySignature(db),Date.now()))throw new DraftReadError('酒款或资料来源已变化，请保留当前编辑稿。');
-   await current();return reply({draft:selected.summary,outcome});
+   await current();return reply({draft:selected.summary,outcome:withImagePreviews(outcome,user.id,permissionScope)});
   }
   const selected:ScopedSearchDraft[]=[];
   const cursor=db.collection('catalog_search_drafts').find({name,createdBy:user.id,permissionScope,createdAt:{$gte:new Date(now-age),$lte:new Date(now)}},{projection:{_id:1,name:1,createdBy:1,createdAt:1,permissionScope:1,matchScope:1,matchQuery:1,matchBeerId:1,'outcome.review.identity':1}}).sort({createdAt:-1,_id:1});

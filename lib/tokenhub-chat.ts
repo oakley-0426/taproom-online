@@ -7,8 +7,13 @@ export function researchModelParameters(model:string):{thinking:{type:'disabled'
 export function jsonObjectResponseParameters(model:string):{response_format?:{type:'json_object'}}{
  return model==='deepseek/deepseek-flash'?{}:{response_format:{type:'json_object'}};
 }
-class ModelCallError extends Error{}
-const modelFailure=(message:string)=>new ModelCallError(`腾讯研究：${message}；填写内容已保留，未新增资料`);
+class ModelCallError extends Error{
+ constructor(message:string,readonly limited=false){super(message);}
+}
+// Catch only a sanitized provider error. User and publisher text never
+// controls the decision to suppress subsequent model calls.
+export const modelCallLimited=(error:unknown)=>error instanceof ModelCallError&&error.limited;
+const modelFailure=(message:string,limited=false)=>new ModelCallError(`腾讯研究：${message}；填写内容已保留，未新增资料`,limited);
 function modelHttpFailure(status:number,rawCode:unknown){
  const code=typeof rawCode==='string'||typeof rawCode==='number'?String(rawCode):'';
  const messages:Record<string,string>={
@@ -23,7 +28,7 @@ function modelHttpFailure(status:number,rawCode:unknown){
  };
  // Never expose the upstream message: it may contain a credential, IP or submitted content.
  const fallback=status===401?'模型 API Key 无效、过期或已禁用，请检查 TokenHub Key':status===403?'模型访问被拒绝，请检查 TokenHub 权限与白名单':status===402?'模型可用额度或余额不足，请检查 TokenHub 服务状态':status===429?'模型请求频率或额度受限，请稍后手动重试':status===400?'模型请求参数未被接受，请检查服务端模型配置':status===504?'模型响应超时，请稍后手动重试':'模型服务暂不可用，请稍后手动重试';
- return modelFailure(messages[code]||`${fallback}（HTTP ${status}）`);
+ return modelFailure(messages[code]||`${fallback}（HTTP ${status}）`,status===402||status===429||['401007','401008','403004'].includes(code));
 }
 async function modelResponse(response:Response){
  const reader=response.body?.getReader();if(!reader)throw modelFailure('模型响应为空');

@@ -1,3 +1,4 @@
+import {excludedCatalogUrl} from './catalog-source-policy';
 // Reviewed publisher/CDN relationships; model output never extends this registry.
 export const reviewedImageHosts:Record<string,string[]>={
  'halfwaycrooks.beer':['cdn.halfwaycrooks.beer','halfwaycrooks.beer'],
@@ -8,7 +9,6 @@ export const reviewedImageHosts:Record<string,string[]>={
  'www.hkbeerco.com':['hkbeerco.com','www.hkbeerco.com','cdn.shopify.com'],
  'www.mahou.com':['www.mahou.com','mahou.com'],
  'hopcitybeer.com':['hopcitybeer.com','cdn.shopify.com'],
- 'www.jiuhuar.com':['file1.jiuhuar.com'],
  'www.beerdrop.com':['www.beerdrop.com'],
  'rarbrewing.com':['rarbrewing.com','www.rarbrewing.com'],
  'www.rarbrewing.com':['rarbrewing.com','www.rarbrewing.com'],
@@ -35,7 +35,7 @@ export const additionalImageHosts:Record<string,string[]>={
 // Additional publishers need not be registered to discover product images. They must
 // enter through a matching search result and the server's DNS-pinned public reader.
 export function publicSourceUrl(value:string){
- try{const u=new URL(value),host=u.hostname.toLowerCase();return u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&host.includes('.')&&!/^[\d.]+$/.test(host)&&!host.includes(':')&&!/(?:^|\.)(?:localhost|local|internal|invalid|test|example)$/.test(host)?u.href:'';}catch{return '';}
+ try{const u=new URL(value),host=u.hostname.toLowerCase();return !excludedCatalogUrl(value)&&u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&host.includes('.')&&!/^[\d.]+$/.test(host)&&!host.includes(':')&&!/(?:^|\.)(?:localhost|local|internal|invalid|test|example)$/.test(host)?u.href:'';}catch{return '';}
 }
 
 // Publisher preference is independent of download admission. Only reviewed official
@@ -47,7 +47,23 @@ const officialBreweries=[
  {names:['hongkongbeer','hkbeer'],hosts:['hkbeerco.com']},
  {names:['rarbrewing','rar'],hosts:['rarbrewing.com']},
  {names:['mahou'],hosts:['mahou.com']},
+ {names:['tsingtao'],hosts:['tsingtao.com.cn']},
+ {names:['suntory'],hosts:['suntory.com']},
+ {names:['sapporo'],hosts:['sapporobreweries.com']},
+ {names:['messorem'],hosts:['messorem.co']},
+ {names:['otherhalf'],hosts:['otherhalfbrewing.com']},
+ {names:['trippinganimals'],hosts:['trippinganimals.com']},
+ {names:['outerrange'],hosts:['outerrange.com']},
 ];
+// Prefer a complete publisher prefix over a missing or untranslated brand.
+export function publishedBreweryPrefix(name:string){
+ const parts=name.trim().split(/\s+/);
+ for(let n=Math.min(4,parts.length-1);n>0;n--){
+  const prefix=parts.slice(0,n).join(' ');
+  if(officialBreweries.some(b=>b.names.includes(prefix.toLowerCase().replace(/[^a-z0-9]/g,''))))return prefix;
+ }
+ return '';
+}
 export function breweryOfficialHosts(brewery:string){
  const identity=brewery.normalize('NFKD').toLowerCase().replace(/[^a-z0-9]/g,'');
  return officialBreweries.find(item=>item.names.some(name=>name==='rar'?identity===name:identity.includes(name)))?.hosts||[];

@@ -2,6 +2,7 @@
 export const preparationStages=['information','pricing','poster','ready'] as const;
 export type PreparationStage=typeof preparationStages[number];
 export const preparationFormLimits={
+  menuName:180,menuGroup:120,menuMemberPrice:10,
   board:30,originalBeerDescription:500,beerName:500,beerEnglishName:500,brewery:500,breweryEnglishName:500,rating:80,style:500,abv:80,ibu:80,origin:500,description:8000,ingredients:2000,
   imageUrl:2000,labelUrl:2000,supplierId:200,supplierName:500,count:80,liters:80,purchasePrice:80,
   plannedArrival:80,note:8000,salePrice:80,cupName:500,cupMl:80,pricingNotes:2000,

@@ -2,20 +2,23 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import type { SalesAnalysis, SalesTotals, BeerSales, KegSettlement } from '@/lib/youzan-sales-analysis';
+import { dailySupplyGapText, type DailySupplyGap } from '@/lib/daily-board-report';
+import { salesBoardHref } from '@/lib/sales-board-link';
+import type { DailySalesSnapshot } from '@/lib/daily-report-snapshot';
+import type { SalesTotals, BeerSales, KegSettlement } from '@/lib/youzan-sales-analysis';
 import SalesReviewDialog, {type ReviewTarget} from './youzan-sales-review';
 import './youzan-sales-analysis.css';
 
 export type SalesSource = {
   orderCoverage: boolean;
   refundCoverage: boolean;
-  unknownTimeLines: number;
   unmatchedLines: number;
   syncStart: string | null;
   syncEnd: string | null;
   changeAt: string | null;
+  cutoffs: DailySalesSnapshot['source']['cutoffs'];
 };
-type Result = { day: string; analysis: SalesAnalysis; canViewCosts: boolean; source: SalesSource };
+type Result = DailySalesSnapshot;
 
 const decimal = new Intl.NumberFormat('zh-CN', {maximumFractionDigits: 3});
 const money = new Intl.NumberFormat('zh-CN', {style: 'currency', currency: 'CNY'});
@@ -67,20 +70,66 @@ function Settlement({row, canViewCosts}: {row: KegSettlement; canViewCosts: bool
   </details>;
 }
 
-function SalesOverview({totals, source, openReview}: {totals: SalesTotals; source: SalesSource; openReview: () => void}) {
-  const known = {netFen: totals.knownNetFen, cups: totals.knownCups, litres: totals.knownLitres};
-  return <dl className="yz-sales-totals">{metrics.map(field => {
-    const complete = totals[field] != null && source.orderCoverage && (field !== 'netFen' || source.refundCoverage);
-    const value = complete ? totals[field] : known[field] || null;
-    const formatted = value == null ? '待核对' : field === 'netFen' ? amount(value) : units(value, field === 'cups' ? '杯' : 'L');
-    return <div key={field} className={'yz-kpi yz-kpi-' + field}>
-      <dt>{labels[field]}</dt>
-      <dd>{complete || value != null ? <strong className="yz-kpi-value">{formatted}</strong> :
-          <button type="button" className="yz-kpi-link yz-kpi-value" onClick={openReview}>待核对</button>}
-        {!complete && value != null && <small><button type="button" className="yz-kpi-link" onClick={openReview}>已核实部分 · {field === 'netFen' ? '总额' : '总量'}待核对</button></small>}
-      </dd>
-    </div>;
-  })}</dl>;
+function SalesOverview({snapshot}: {snapshot: DailySalesSnapshot}) {
+  const {analysis,reconciliation,packagedUnits,source}=snapshot;
+  const {payments,items,refunds}=source.cutoffs;
+  // An absent sync watermark cannot establish a zero. Keep any known figures.
+  const count=(cutoff:string|null,n:number,unit:string)=>cutoff||n?units(n,unit):'待核对';
+  const noSalesData=!payments&&!items&&!refunds&&!reconciliation.orderCount&&!reconciliation.refundFen&&
+    !analysis.totals.knownCups&&!analysis.totals.knownLitres&&!packagedUnits&&reconciliation.netFen==null;
+  if(noSalesData)return <p className="youzan-hint">暂无同步记录，收款和销量待核对。已记录售罄 {analysis.settlements.length} 桶。</p>;
+  const values=[
+    ['收款（退款前）',fee(payments||reconciliation.orderCount?reconciliation.paymentFen:null)],
+    ['已确认退款',fee(refunds||reconciliation.refundFen?reconciliation.refundFen:null)],
+    ['整单净额',fee(reconciliation.netFen)],
+    ['付款订单',count(payments,reconciliation.orderCount,'笔')],
+    ['生啤杯数',count(items,analysis.totals.knownCups,'杯')],
+    ['生啤升数',count(items,analysis.totals.knownLitres,'L')],
+    ['瓶罐销量',count(items,packagedUnits,'件')],
+    ['当晚售罄',units(analysis.settlements.length,'桶')],
+  ];
+  const cutoff=(value:string|null)=>value??'暂无';
+  return <>
+    <dl className="yz-sales-totals">{values.map(([label,value],index)=><div key={label} className={index===2?'yz-kpi yz-kpi-netFen':'yz-kpi'}>
+      <dt>{label}</dt><dd><strong className="yz-kpi-value">{value}</strong></dd>
+    </div>)}</dl>
+    <p className="youzan-hint">{payments||items||refunds
+      ?<>同步截至 · 收款 {cutoff(payments)} · 商品 {cutoff(items)} · 退款 {cutoff(refunds)}
+        {(!payments||!items||!refunds||payments!==items||items!==refunds||payments!==source.syncEnd)&&'。数据尚不完整。'}</>
+      :'暂无同步记录，收款和销量待核对。'}</p>
+  </>;
+}
+
+function showPayment(tid:string) {
+  const order=document.getElementById('report-payment-'+tid);
+  if(!(order instanceof HTMLDetailsElement))return;
+  if(order.parentElement instanceof HTMLDetailsElement)order.parentElement.open=true;
+  order.open=true;
+  order.querySelector('summary')?.focus({preventScroll:true});
+  order.scrollIntoView({block:'center'});
+}
+
+function Reconciliation({snapshot}: {snapshot: DailySalesSnapshot}) {
+  const {orders,unpaid}=snapshot.reconciliation;
+  return <>
+    {orders.length>0&&<details className="yz-settlement"><summary>整单收款与退款明细 · {orders.length} 笔</summary>
+      {orders.map(row=><details className="yz-settlement" key={row.tid} id={'report-payment-'+row.tid}>
+        <summary>订单 {row.tid} · 付款 {amount(row.paymentFen)} · 净额 {fee(row.netFen)}</summary>
+        <p>付款时间 {row.paidAt}</p>
+        {row.refunds.map(refund=><p key={refund.id}>退款 {refund.id} · {fee(refund.amountFen)}</p>)}
+        {row.issues.map(issue=><p key={issue}>待核对 · {issue}</p>)}
+      </details>)}
+    </details>}
+    {unpaid.length>0&&<details className="yz-settlement"><summary>待付款订单 · {unpaid.length} 笔</summary>
+      {unpaid.map(row=><p key={row.tid}>{row.tid} · {row.createdAt}</p>)}
+    </details>}
+  </>;
+}
+
+export function ArchivedSales({snapshot}: {snapshot: DailySalesSnapshot}) {
+  return <section><h5>交班时的收款与销量</h5><SalesOverview snapshot={snapshot}/><Reconciliation snapshot={snapshot}/>
+    {snapshot.analysis.settlements.map(row=><Settlement key={row.kegId} row={row} canViewCosts={false}/>)}
+  </section>;
 }
 
 const hourLabels = ['18', '19', '20', '21', '22', '23', '00', '01'];
@@ -181,22 +230,35 @@ function BeerRanking({beers, openReview}: {beers: BeerSales[]; openReview: (beer
   </section>;
 }
 
-function AnalysisBody({analysis, day, source, canViewCosts, paymentSnapshot, openReview}: Result & {paymentSnapshot: PaymentSnapshot | null; openReview: (beer?: BeerSales) => void}) {
+function AnalysisBody({paymentSnapshot, openReview, supplyGaps, ...snapshot}: Result & {paymentSnapshot: PaymentSnapshot | null; openReview: (beer?: BeerSales) => void; supplyGaps?: DailySupplyGap[]}) {
+  const {analysis,reconciliation,day,canViewCosts}=snapshot;
+  const moneyIssues=reconciliation.orders.filter(row=>row.issues.length);
   return <>
-    <div className="yz-overview">
-      <SalesOverview totals={analysis.totals} source={source} openReview={()=>openReview()}/>
-      {paymentSnapshot && <HourlyPayments day={day} snapshot={paymentSnapshot}/>}
-    </div>
-    {(!source.orderCoverage || !source.refundCoverage) && <p className="youzan-hint">{!source.orderCoverage && '订单明细尚未完整覆盖所选营业日。'}{!source.refundCoverage && '退款记录待核对，净销售额暂未完整。'}</p>}
+    <SalesOverview snapshot={snapshot}/>
+    <section className="yz-ranking">
+      <div className="yz-analysis-subhead">
+        <h5>交班待办</h5>
+        {analysis.issues.length>0&&<Button type="button" variant="outline" onClick={()=>openReview()}>核对订单商品与酒桶</Button>}
+      </div>
+      {moneyIssues.map(row=><p key={row.tid}>
+        <a href={'#report-payment-'+row.tid} onClick={event=>{event.preventDefault();showPayment(row.tid);}}>{row.tid} · {amount(row.paymentFen)}</a> · {row.issues.join('、')}
+      </p>)}
+      {supplyGaps&&supplyGaps.length>0&&<details className="yz-supply-gaps" open={supplyGaps.length<=4||undefined}>
+        <summary>{supplyGaps.length} 个销售位缺备用 · 其中 {supplyGaps.filter(gap=>gap.outstanding>0).length} 个已订未收</summary>
+        {supplyGaps.map(gap=><p key={gap.slot}><a href={salesBoardHref(gap.slot)}>{dailySupplyGapText(gap)}</a></p>)}
+      </details>}
+      {!moneyIssues.length&&!analysis.issues.length&&!supplyGaps?.length&&<p className="muted">暂无交班待办。</p>}
+    </section>
+    {paymentSnapshot&&<HourlyPayments day={day} snapshot={paymentSnapshot}/>}
     <BeerRanking beers={analysis.beers} openReview={openReview}/>
-    <h5>单桶售罄结算</h5>
+    <h5>整桶售罄结算</h5>
     {analysis.settlements.length ? analysis.settlements.map(row=><Settlement key={row.kegId} row={row} canViewCosts={canViewCosts}/>)
       : <p className="muted">该营业日没有已记录售罄的酒桶。</p>}
-    {(source.unknownTimeLines > 0 || source.unmatchedLines > 0) && <p className="youzan-hint">点酒时间待核对 {source.unknownTimeLines} 行 · 商品匹配待核对 {source.unmatchedLines} 行</p>}
+    <Reconciliation snapshot={snapshot}/>
   </>;
 }
 
-export default function YouzanSalesAnalysis({day, paymentSnapshot, canMap}: {day: string; canMap: boolean; paymentSnapshot: PaymentSnapshot | null}) {
+export default function YouzanSalesAnalysis({day, paymentSnapshot, canMap, canViewInventory, supplyGaps}: {day: string; canMap: boolean; canViewInventory: boolean; paymentSnapshot: PaymentSnapshot | null; supplyGaps?: DailySupplyGap[]}) {
   const [data, setData] = useState<Result | null>(null);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
@@ -236,9 +298,12 @@ export default function YouzanSalesAnalysis({day, paymentSnapshot, canMap}: {day
     <h4 id="yz-sales-heading">每日销售分析</h4>
     {error && <div className="youzan-hint youzan-error" role="alert">{error}
       <Button type="button" variant="outline" onClick={()=>setAttempt(n=>n+1)}>重新读取分析</Button></div>}
-    {data ? <AnalysisBody {...data} openReview={openReview} paymentSnapshot={paymentSnapshot}/> : !error && <p role="status" className="muted">正在汇总点酒明细与酒桶记录…</p>}
+    {data ? <AnalysisBody {...data} openReview={openReview} paymentSnapshot={paymentSnapshot} supplyGaps={supplyGaps}/> : !error && <p role="status" className="muted">正在汇总点酒明细与酒桶记录…</p>}
     {target && data && <SalesReviewDialog day={day} target={target} analysis={data.analysis} source={data.source}
-      canMap={canMap} refreshing={refreshing} error={error} refresh={()=>setAttempt(n=>n+1)}
+      canMap={canMap} canViewInventory={canViewInventory}
+      orderIds={data.reconciliation.orders.map(row=>row.tid)}
+      openOrder={tid=>{setTarget(null);requestAnimationFrame(()=>showPayment(tid));}}
+      refreshing={refreshing} error={error} refresh={()=>setAttempt(n=>n+1)}
       close={()=>setTarget(null)} restoreFocus={()=>opener.current?.focus()}/>}
   </section>;
 }

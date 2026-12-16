@@ -27,6 +27,8 @@ try{
  await createIndexes(db);const state=initial('owner');state.beers=[];await db.collection('store_meta').insertOne({_id:'main' as any,owner:'owner',businessDay:state.businessDay,closedDays:[],nextKeg:1,revision:0});
  await db.collection('users').insertOne({_id:'owner' as any,username:'synthetic-link-owner',role:'admin',passwordHash:auth.passwordHash('Synthetic-Owner123')});
  await db.collection('users').insertOne({_id:'beer-manager' as any,username:'beer-manager',role:'staff',templateId:'manager',passwordHash:auth.passwordHash('Synthetic-Manager123')});
+ await db.collection('users').insertOne({_id:'beer-staff' as any,username:'beer-staff',role:'staff',templateId:'staff',passwordHash:auth.passwordHash('Synthetic-Staff123')});
+ const staff=auth.cookieName+'='+await auth.createSession('beer-staff');
  owner=auth.cookieName+'='+await auth.createSession('owner');
  manager=auth.cookieName+'='+await auth.createSession('beer-manager');
  await db.collection('suppliers').insertOne({_id:'synthetic-link-supplier' as any,name:'合成关联供应商',status:'active',version:1,settlementTerms:'monthly',beerIds:[],contact:'合成联系人',phone:'13800000000'});
@@ -34,7 +36,7 @@ try{
  const first=await submit('合成新主档'),before=await readStore('owner'),original=structuredClone(before.state.purchases[0]);assert.equal(original.beerId,'');assert.equal(before.state.beers.length,0);
  let data=await listing(first.purchaseId);assert(data.draftScope);assert.equal(data.beers.length,0);
  await json(await post(input(data,'create_beer',{newBeer:{name:'',brewery:''}})),400);
- const body=input(data,'create_beer',{newBeer:{name:'合成新主档',brewery:''}}),key=randomUUID();await json(await post(body,key,supplier),401);await json(await post(body,key,owner),403);
+ const body=input(data,'create_beer',{newBeer:{name:'合成新主档',brewery:''}}),key=randomUUID();await json(await post(body,key,supplier),401);await json(await post(body,key,staff),403);
  const created=await json(await post(body,key));assert.equal((await readStore('owner')).state.beers.length,1);assert.deepEqual((await readStore('owner')).state.purchases[0],original);assert.equal((await readStore('owner')).state.kegs.length,0);
  const createdBeer=(await readStore('owner')).state.beers[0];assert.equal(createdBeer.id,created.beerId);assert.equal(createdBeer.brewery,'待核实');assert.equal(createdBeer.abv,'');assert.equal(createdBeer.style,'待分类');
  const afterCreate=await readStore('owner');assert(await captureBackup(db,client),'Created but unlinked master and its recovery record are backup compatible');assert.equal((await json(await post(body,key))).reused,true);assert.equal((await readStore('owner')).revision,afterCreate.revision);await json(await post({...body,newBeer:{name:'另一个酒名',brewery:''}},key),409);
@@ -56,7 +58,7 @@ try{
  data=await listing(third.purchaseId);const unavailable=input(data,'link',{beerId:data.beers[0].id,beerSnapshotHash:data.beers[0].hash});await db.collection('catalog_hidden_beers').insertOne({_id:data.beers[0].id,hiddenAt:new Date(),hiddenBy:'owner'});await json(await post(unavailable),409);assert.equal((await readStore('owner')).state.purchases.find(p=>p.id===third.purchaseId)?.beerId,'');assert.equal(await db.collection('kegs').countDocuments(),0);
  // Historic source rows can share legacy-item-0, but their globally unique task IDs cannot collide.
  const legacyIds:string[]=[];
- for(const name of ['历史单甲','历史单乙']){const line=await submit(name,{},true),latest=await listing(line.purchaseId),creation=input(latest,'create_beer',{newBeer:{name,brewery:'历史合成品牌'}});if(!legacyIds.length){const results=await Promise.all([post(creation),post(creation)]);assert.deepEqual(results.map(response=>response.status).sort(),[200,409]);const success=await results.find(response=>response.status===200)!.json();legacyIds.push(success.beerId);}else legacyIds.push((await json(await post(creation))).beerId);assert.equal(latest.tasks[0].fields.beerName,name);}
+ for(const name of ['历史单甲','历史单乙']){const line=await submit(name,{},true),latest=await listing(line.purchaseId),creation=input(latest,'create_beer',{newBeer:{name,brewery:'历史合成品牌'}});if(!legacyIds.length){const results=await Promise.all([post(creation),post(creation)]);assert.deepEqual(results.map(response=>response.status).sort(),[200,409]);const success=await results.find(response=>response.status===200)!.json();legacyIds.push(success.beerId);}else legacyIds.push((await json(await post(creation,randomUUID(),owner))).beerId);assert.equal(latest.tasks[0].fields.beerName,name);}
  assert.notEqual(legacyIds[0],legacyIds[1],'Same legacy source-row IDs across submissions must create separate masters');
  // v1.0.0: the source-prefilled path creates and associates in one transaction.
  await db.collection('catalog_hidden_beers').deleteMany({});

@@ -48,7 +48,13 @@ assert(navigate().defaultPrevented,'cancelled confirmation blocks parent tab nav
 allowed=true;assert(!navigate().defaultPrevented);assert.equal(confirmCount,2);
 const approvedUnload=new Event('beforeunload',{cancelable:true});windowEvents.dispatchEvent(approvedUnload);assert(!approvedUnload.defaultPrevented,'approved navigation must not ask twice');
 busy=true;assert(navigate().defaultPrevented,'saving/uploading blocks navigation');assert.equal(confirmCount,2,'busy navigation must not ask to discard an in-flight save');
-const unload=new Event('beforeunload',{cancelable:true});windowEvents.dispatchEvent(unload);assert(unload.defaultPrevented);
+// Browser BeforeUnloadEvent exposes a writable string. Node's generic Event
+// only exposes a readonly boolean, even for a "beforeunload" event.
+const unload=new Event('beforeunload',{cancelable:true});
+Object.defineProperty(unload,'returnValue',{writable:true,value:'untouched'});
+windowEvents.dispatchEvent(unload);
+assert(unload.defaultPrevented);
+assert.equal(Reflect.get(unload,'returnValue'),'','legacy browsers also receive the unload signal');
 busy=false;allowed=false;
 function click(href:string,target='',extra:Record<string,unknown>={}){
  const link={target,hasAttribute:()=>false,getAttribute:()=>href},e=new Event('click',{cancelable:true});

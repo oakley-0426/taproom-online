@@ -1,5 +1,7 @@
 import {reviewedImageHosts,additionalImageHosts,publicSourceUrl} from './catalog-media-sources';
 import sharp from 'sharp';
+import {cachedReviewedImage} from './catalog-image-cache';
+import {createHash} from 'node:crypto';
 import {readPublicImage} from './public-product-page';
 export const IMAGE_STORAGE_TARGET=2*1024*1024;
 export const IMAGE_STORAGE_LIMIT=20*1024*1024;
@@ -37,7 +39,7 @@ export function imageFilename(label:string,mime:string){
 export function reviewedImageUrl(value:string,source:string){
  try{const url=new URL(value),page=new URL(source);return url.protocol==='https:'&&page.protocol==='https:'&&!url.username&&!url.password&&!url.port&&!page.port&&!page.username&&!page.password&&!!(reviewedImageHosts[page.hostname]||additionalImageHosts[page.hostname])?.includes(url.hostname);}catch{return false;}
 }
-export async function fetchReviewedImage(url:string,source:string,preserveOriginal=false,provenance?:{productScoped?:boolean;signal?:AbortSignal},readDynamic=readPublicImage){
+export async function fetchReviewedImage(url:string,source:string,preserveOriginal=false,provenance?:{productScoped?:boolean;contentHash?:string;signal?:AbortSignal},readDynamic=readPublicImage){
  const reviewed=reviewedImageUrl(url,source);
  if(!reviewed){
   // Only a server-owned, product-scoped discovery record can authorize a dynamic publisher.
@@ -46,5 +48,10 @@ export async function fetchReviewedImage(url:string,source:string,preserveOrigin
  // An allowlisted name is provenance, never permission to reach a private address.
  const originalHost=new URL(url).hostname;
  const allowed=(next:string)=>reviewedImageUrl(next,source)||!reviewed&&new URL(next).hostname===originalHost;
- return prepareBeerImage(await readDynamic(url,provenance?.signal,allowed),preserveOriginal);
+ provenance?.signal?.throwIfAborted();
+ const snapshot=preserveOriginal&&cachedReviewedImage({url,sourceUrl:source,contentHash:provenance?.contentHash});
+ if(snapshot)return snapshot;
+ const bytes=await readDynamic(url,provenance?.signal,allowed);
+ if(provenance?.contentHash&&createHash('sha256').update(bytes).digest('hex')!==provenance.contentHash)throw Error('来源图片已变化，请重新搜索并确认图片');
+ return prepareBeerImage(bytes,preserveOriginal);
 }

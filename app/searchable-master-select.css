@@ -22,3 +22,15 @@
 }
 
 .purchase-master-menu [role=option]:disabled .purchase-option-badge { background: #59635c; }
+
+/* A pending master is visibly distinct from a saved catalogue selection. */
+body .purchase-master-select .purchase-master-trigger[data-pending-new] { border: 1.5px solid #a37b22; background: #fff8e6; color: #443712; padding: 12px 14px; }
+body .purchase-master-select .purchase-master-trigger[data-pending-new]:hover { background: #fff2cc; }
+body .purchase-master-select .purchase-master-trigger[data-pending-new] > span:last-child { flex-shrink: 0; font-size: 1.2rem; }
+.purchase-master-draft { display: grid; gap: 6px; min-width: 0; }
+.purchase-master-draft-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.purchase-master-draft-badge { display: inline-flex; padding: 3px 8px; border-radius: 6px; background: #806018; color: #fff; font-size: .75rem; font-weight: 700; line-height: 1.5; }
+.purchase-master-draft-status { color: #6c5420; font-size: .75rem; font-weight: 500; }
+.purchase-master-draft-name { font-weight: 650; line-height: 1.5; overflow-wrap: anywhere; }
+.purchase-master-draft-help { color: #6c5420; font-size: .75rem; font-weight: 400; line-height: 1.5; }
+.purchase-master-draft-menu { margin: 0 0 8px; color: #6c5420; font-size: .8125rem; line-height: 1.5; }

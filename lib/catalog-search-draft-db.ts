@@ -4,7 +4,7 @@ import type {NameQuery} from './catalog-name-input';
 import type {SearchOutcome} from './catalog-search';
 export const PREVIEW_REUSE_MS=10*60*1000;
 // Bump when retrieval/evidence rules change so an older result cannot bypass the new rules.
-const previewVersion='2026-11-10-product-identity';
+const previewVersion='2026-12-16-verified-labels-v3';
 export function previewSearchSignature(query:NameQuery,configuration:unknown){
  return createHash('sha256').update(JSON.stringify({version:previewVersion,query,configuration})).digest('hex');
 }

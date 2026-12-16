@@ -133,7 +133,7 @@ try{
     const created=await api(owner,'/api/team','POST',{name:'合成收货另一账号',username:identities.other.username,password:identities.other.initialPassword,templateId:'staff',allow:['inventory.view','inventory.receive','beer.view','purchase.view','purchase.receive','model.call'],deny:[]});assert.equal(created.status,200);
     const other=await newPage({cookies:null});await login(other,identities.other,true);await other.waitForURL('**/account');assert.equal((await api(other,'/api/account','PATCH',{currentPassword:identities.other.initialPassword,newPassword:identities.other.password})).status,200);await login(other,identities.other);otherCookies=await other.context().cookies();await closeContext(other.context());
     assert.equal(await db.collection('kegs').countDocuments(),0);await owner.goto('/');await capture(owner,'01-complete-system-before-receipt.png','完整系统与已有酒款，采购仍在店外');
-    await owner.goto('/pricing');await owner.getByLabel('进货价格（元）',{exact:true}).waitFor();await capture(owner,'08-pricing-first-screen.png','同一完整系统酒价首屏保持原有先价后杯流程');
+    await owner.goto('/pricing');await owner.getByLabel('实付价（元）',{exact:true}).waitFor();await capture(owner,'08-pricing-first-screen.png','同一完整系统酒价首屏保持原有先价后杯流程');
     await owner.goto('/?view=stock');await owner.getByRole('heading',{name:'冷库库存',exact:true}).waitFor();await capture(owner,'09-procurement-before-receiving.png','店外五桶采购与店内零桶，付款物流独立');
   });
   await scenario('five-keg draft asks an actual order question and selecting direct independently asks real capacity without using candidate text',async()=>{

@@ -66,6 +66,8 @@ test('uncertain quantity, volume and purchase selection stay withdrawn through n
 });
 test('optional model claims require exact labeled user evidence and cannot use decimal substrings',()=>{
  const context=fixture();context.state.purchases=[];const text='跳东湖直接入库五桶，每桶20升';const hallucinated=prepare({purchasePrice:'20.5',produced:'2026-01-01',expires:'2027-01-01',arrived:'2026-10-18',batch:'X'},[text],undefined,context);for(const key of ['purchasePrice','produced','expires','arrived','batch'] as const)assert.equal(hallucinated.draft[key],undefined);
+ assert.equal(prepare({purchasePrice:'120.5'},[text+'，实付价120.5元'],undefined,context).draft.purchasePrice,'120.5');
+ assert.equal(prepare({purchasePrice:'120.5'},[text+'，整单实付金额120.5元'],undefined,context).draft.purchasePrice,undefined);
  assert.equal(prepare({purchasePrice:'20.5'},[text+'，进货价120.5元'],undefined,context).draft.purchasePrice,undefined);assert.equal(prepare({purchasePrice:'120.5'},[text+'，进货价120.5元'],undefined,context).draft.purchasePrice,'120.5');
  const all=prepare({produced:'2026-01-01',expires:'2027-01-01',arrived:'2026-10-18',batch:'ABC'},[text+'，生产日期2026-01-01，到期日期2027-01-01，到货日期2026-10-18，批次ABC'],undefined,context);assert.equal(all.draft.produced,'2026-01-01');assert.equal(all.draft.expires,'2027-01-01');
  const one=prepare({},[text,'生产日期留空'],all.draft,context);assert.equal(one.draft.produced,'');assert.equal(one.draft.expires,'2027-01-01');assert.equal(one.draft.arrived,'2026-10-18');assert.equal(one.draft.batch,'ABC');

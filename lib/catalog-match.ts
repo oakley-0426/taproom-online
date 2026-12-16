@@ -1,5 +1,6 @@
 import type {Evidence} from './catalog-research';
 import type {SearchOutcome} from './catalog-search';
+import {conflictingImageEdition,imageFilenameText} from './catalog-image-identity';
 import {catalogSourceUrl} from './catalog-source-url';
 
 export type ResearchMatchDecision='pending'|'matched'|'different';
@@ -62,5 +63,10 @@ export function withApproximateCandidates(outcome:SearchOutcome):SearchOutcome{
 }
 export function researchCandidateOutcome(outcome:SearchOutcome,candidate:ResearchMatchCandidate):SearchOutcome{
  const urls=new Set(candidate.sources.map(item=>item.url)),ibuEvidence=(outcome.ibuEvidence||outcome.review?.ibuEvidence||[]).filter(item=>urls.has(item.url));
- return {...outcome,ibuEvidence,nameEvidence:candidate.nameEvidence,identity:{name:candidate.name||candidate.chineseName,brewery:candidate.brewery},evidence:candidate.evidence,sources:candidate.sources,review:{...(outcome.review||{testedAt:'',warning:''}),identity:'ambiguous',warning:'近似资料须由你判定匹配；采用时仍逐项核对原文、版本和规格。',ibuEvidence,evidence:candidate.evidence,approximateCandidates:undefined}};
+ // Source-specific alternatives cannot inherit another version's photos.
+ const requested=[candidate.name,candidate.version].filter(Boolean).join(' ');
+ const mediaCandidates=(outcome.mediaCandidates||outcome.review?.images||[]).filter(image=>urls.has(image.sourceUrl)&&
+  !conflictingImageEdition([image.label,imageFilenameText(image.url),image.vision?.name,image.vision?.year].join(' '),requested));
+ const searchPro=outcome.searchPro?{...outcome.searchPro,pages:outcome.searchPro.pages.filter(page=>urls.has(page.url))}:undefined;
+ return {...outcome,mediaCandidates,searchPro,ibuEvidence,nameEvidence:candidate.nameEvidence,identity:{name:candidate.name||candidate.chineseName,brewery:candidate.brewery},evidence:candidate.evidence,sources:candidate.sources,review:{...(outcome.review||{testedAt:'',warning:''}),images:mediaCandidates,mediaSearch:mediaCandidates.length?outcome.review?.mediaSearch:undefined,identity:'ambiguous',warning:'近似资料须由你判定匹配；采用时仍逐项核对原文、版本和规格。',ibuEvidence,evidence:candidate.evidence,approximateCandidates:undefined}};
 }

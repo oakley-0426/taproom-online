@@ -25,3 +25,18 @@ assert.equal(saved.id,beer.id);assert.equal(saved.style,'美式IPA');assert.equa
 const switched={...resolved,...classificationPatch('style','世涛',options)};
 assert.equal(switched.styleLabel,'');assert.equal(switched.originLabel,'合成群岛','Changing one category preserves the unrelated detailed category');
 console.log('PASS: registered supplier/search classification adoption, visible unresolved source text, actionable field mismatch, legacy base labels, restored draft repair and same-ID save.');
+import {classificationChoices,classificationKey,classificationOption,fillMissingClassifications} from '../lib/catalog-classifications';
+const country=classificationOption({kind:'origin',name:'美国'});
+assert.deepEqual(classificationChoices('origin',[]),[]);
+assert.equal(classificationKey('origin','United States'),classificationKey('origin',country.name));
+assert.deepEqual(fillMissingClassifications({origin:'未知'},[country]),{origin:'未知',originLabel:'美国'});
+assert.deepEqual(fillMissingClassifications({origin:'日本'},[country]),{});
+import {verifiedClassifications} from '../lib/catalog-classifications';
+import type {SearchOutcome} from '../lib/catalog-search';
+const url='https://brewery.example/confirmed-product';
+const evidence={field:4,value:'德国',url,quote:'Brewed in Germany',state:'needs_review' as const,sourceValidated:true};
+const outcome:SearchOutcome={message:'完成',mode:'tencent',status:'完成',values:Array(30).fill(''),candidates:[],sources:[{url,label:'原厂'}],review:{identity:'matched',testedAt:'2026-12-05',warning:'',evidence:[evidence]}};
+assert.deepEqual(verifiedClassifications(outcome),[{kind:'origin',name:'德国'}]);
+assert.deepEqual(verifiedClassifications({...outcome,sources:[]}),[]);
+assert.deepEqual(verifiedClassifications({...outcome,review:{...outcome.review!,evidence:[evidence,{...evidence,value:'日本'}]}}),[]);
+assert.deepEqual(verifiedClassifications({...outcome,review:{...outcome.review!,evidence:[{...evidence,sourceValidated:false}]}}),[]);

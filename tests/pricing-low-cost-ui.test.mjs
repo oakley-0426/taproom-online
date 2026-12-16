@@ -46,7 +46,7 @@ async function noOverflow(label){await until(()=>page.evaluate(()=>document.docu
 async function screenshot(name){await noOverflow(name);await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:path.join(evidence,name+'.png'),fullPage:true});}
 async function openStandalone(containerId='20L',cost='630'){
  await page.goto(base+'/pricing');await page.getByRole('region',{name:'酒价计算与录入',exact:true}).waitFor();
- await page.getByRole('textbox',{name:'进货价格（元）',exact:true}).fill(cost);await page.getByRole('combobox',{name:'桶规格',exact:true}).selectOption(containerId);
+ await page.getByRole('textbox',{name:'实付价（元）',exact:true}).fill(cost);await page.getByRole('combobox',{name:'桶规格',exact:true}).selectOption(containerId);
  await page.getByRole('button',{name:'计算预览',exact:true}).click();
 }
 async function newPurchase(beerId,liters,purchasePrice){const current=await store(),supplier=await db.collection('suppliers').findOne({_id:supplierId});const created=await api('/api/store','POST',{type:'purchaseCreate',payload:{beerId,supplierId,supplierVersion:supplier.version,liters,count:1,logistics:'reserved',purchasePrice,settlementTerms:'monthly'},revision:current.revision});return created.result.purchaseId;}
@@ -75,7 +75,7 @@ try{
   await openStandalone();await valuesEqual(Object.fromEntries(ids.map(id=>[id,'45'])));
   await field('C330').fill('45.0');await editor().getByRole('button',{name:'采用本次价格',exact:true}).click();await valuesEqual({C330:'45'});
   await until(()=>editor().getByRole('button',{name:'采用本次价格',exact:true}).isDisabled(),'A normalized unchanged price remained dirty.');
-  assert.equal(await page.getByRole('textbox',{name:'进货价格（元）',exact:true}).isEnabled(),true);
+  assert.equal(await page.getByRole('textbox',{name:'实付价（元）',exact:true}).isEnabled(),true);
   for(const invalid of ['', '0']){
    await field('CAN').fill(invalid);assert.equal(await field('CAN').isEnabled(),true,'Editing must not disable its own editor.');
    await editor().getByRole('button',{name:'采用本次价格',exact:true}).click();await editor().getByRole('alert').waitFor();assert.equal(await field('CAN').inputValue(),invalid);
@@ -93,7 +93,7 @@ try{
  });
  await scenario('changing cost or capacity to the formula range removes editing and retains the original formula',async()=>{
   await page.getByRole('button',{name:'返回调整酒价',exact:true}).click();
-  await page.getByRole('textbox',{name:'进货价格（元）',exact:true}).fill('1000');await page.getByRole('button',{name:'计算预览',exact:true}).click();
+  await page.getByRole('textbox',{name:'实付价（元）',exact:true}).fill('1000');await page.getByRole('button',{name:'计算预览',exact:true}).click();
   await page.getByRole('radio',{name:/^选择 C330 /}).waitFor();assert.equal(await editor().count(),0);assert.equal(await page.getByRole('textbox',{name:/^低进价 /}).count(),0);
   assert.equal((await page.locator('.pricing-cup-price').allTextContents())[0],'¥53');
   for(const [container,cost] of [['20L','630.5'],['30L','945.5'],['29.3L','945.5']]){await openStandalone(container,cost);await page.getByRole('radio',{name:/^选择 C330 /}).waitFor();assert.equal(await editor().count(),0);}

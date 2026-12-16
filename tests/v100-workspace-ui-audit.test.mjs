@@ -166,7 +166,7 @@ try{
     const routeFailures=[];
     for(const [id,url,heading,selected] of (auditScope==='management'?routes.filter(row=>row[0]==='management'):routes)){try{
       currentPage=owner;await owner.goto(url);await owner.getByRole('heading',{name:heading,exact:true}).first().waitFor();
-      if(id==='management')await owner.getByText('已链接根数据',{exact:true}).waitFor();
+      if(id==='management')await owner.getByText('已同步',{exact:true}).waitFor();
       const contentSelector={orders:'.purchase-order-card',stock:'.stock-group',reports:'.report-item','supplier-accounts':'.si-account-grid .si-card',settlements:'.settlement-card'}[id];if(contentSelector)await owner.locator(contentSelector).first().waitFor();
       const nav=owner.getByRole('navigation',{name:'系统导航',exact:true});await nav.waitFor();
       if(selected){const active=nav.locator('.nav-item[aria-current=page]');assert.equal(await active.count(),1,id+': one selected parent');assert((await active.innerText()).replace(/\s/g,'').startsWith(selected.replace(/\s/g,'')),id+': selected parent '+selected);}

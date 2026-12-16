@@ -60,7 +60,7 @@ export function preparePurchaseImageRows(rows:PurchaseImageReviewRow[],beers:Bee
   const liters=Number(row.liters),count=Number(row.count),purchasePrice=row.purchasePrice.trim();
   if(!row.liters.trim()||!Number.isFinite(liters)||liters<=0||liters>1000)fail('liters','请核对桶装包装及每桶容量（大于 0 且不超过 1000 L）。');
   if(!row.count.trim()||!Number.isInteger(count)||count<1||count>100)fail('count','请填写 1～100 的整数桶数。');
-  if(purchasePrice&&!/^\d{1,8}(?:\.\d{1,2})?$/.test(purchasePrice))fail('price','每桶进货价最多两位小数，也可留空。');
+  if(purchasePrice&&!/^\d{1,8}(?:\.\d{1,2})?$/.test(purchasePrice))fail('price','每桶实付价最多两位小数，也可留空。');
   if(!['reserved','transit'].includes(row.logistics))fail('logistics','请选择预定或在途。');
   if(!['','cash','monthly'].includes(row.settlementTerms))fail('settlement','请选择有效结算方式。');
   if(row.settlementTerms!==row.supplierDefaultTerms&&!row.settlementOverrideConfirmed)fail('settlement-confirmation','本笔结算方式与供应商默认不同，请明确确认。');

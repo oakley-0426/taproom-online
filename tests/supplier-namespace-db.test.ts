@@ -4,6 +4,7 @@ import {randomUUID} from 'node:crypto';
 process.env.MONGODB_DB='taproom_supplier_namespace_'+randomUUID().replaceAll('-','');
 const {getDb,getClient,createIndexes}=await import('../scripts/mongo.mjs');
 const {initial}=await import('../lib/domain');
+const {staffOperationPermissions}=await import('../lib/permissions');
 const {passwordHash,createSession,cookieName}=await import('../lib/auth');
 const accounts=await import('../app/api/supplier-accounts/route');
 const team=await import('../app/api/team/route');
@@ -21,6 +22,12 @@ try{
   {_id:'manager' as any,username:'manager',role:'staff',templateId:'manager',allow:['employee.create'],deny:[],passwordHash:passwordHash(password)},
  ]);
  const owner=await createSession('owner'),manager=await createSession('manager');
+ // Namespace checks require a creator authorized for every target grant.
+ // The manager template's broader operational actions do not implicitly grant
+ // either new, independently controlled staff operation permission.
+ const ungrantable=await team.POST(request('/api/team',{username:'synthetic-before-grant',name:'合成员工',password,templateId:'staff',allow:[],deny:[]},manager));
+ assert.equal(ungrantable.status,403);assert.equal(await db.collection('users').countDocuments({username:'synthetic-before-grant'}),0);
+ await db.collection('users').updateOne({_id:'manager' as any},{$set:{allow:['employee.create',...staffOperationPermissions]}});
  const provision=(supplierId:string,extra:Record<string,unknown>={})=>accounts.POST(request('/api/supplier-accounts',{action:'create',supplierId,supplierVersion:1,password,...extra},owner));
 
  await createMaster('collision','BOSS');

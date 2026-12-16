@@ -36,7 +36,7 @@ try{
  assert.equal(preview.draftKey,key);assert.equal(preview.outcome.values[1],'5.2');assert.equal(preview.outcome.identity.brewery,'Halfway Crooks Beer');assert.equal(preview.outcome.mediaCandidates[0].url,image);
  // Three text plans, one source-backed missing-rating follow-up and two image
  // plans. The follow-up is bounded and cannot turn this non-Untappd fixture into a rating.
- const callsPerFreshSearch=6,ratingFollowUp=name+' "Halfway Crooks Beer" site:untappd.com/b/ rating ratings';
+ const callsPerFreshSearch=6,ratingFollowUp=name+' "Halfway Crooks Beer" site:untappd.com/b/ rating ratings -site:jiuhuar.com';
  assert.equal(queries.length,callsPerFreshSearch);assert.equal(queries[3],ratingFollowUp);assert.equal(queries.filter(query=>query===ratingFollowUp).length,1);
  assert.equal(preview.outcome.searchPro.runs.length,callsPerFreshSearch);assert.equal(preview.outcome.searchPro.runs.filter((run:any)=>run.purpose==='原文身份评分补查').length,1);assert.equal(preview.outcome.values[3],'');assert.equal(models.length,2,'The single rating lookup does not add extraction or verification model calls');
  assert.equal(await db.collection('catalog_research').countDocuments(),0);assert.equal(await db.collection('beer_images').countDocuments(),0);assert.equal(await db.collection('beer_image_files.files').countDocuments(),0);

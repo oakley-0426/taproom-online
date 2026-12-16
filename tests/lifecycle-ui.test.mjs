@@ -52,7 +52,7 @@ try{
  await scenario('manually verify a confirmed 30L order without creating stock or inferring payment',async()=>{
   await page.goto(base+'/orders');await page.getByRole('button',{name:'登记 / 补录',exact:true}).click();await page.getByRole('button',{name:'单款登记',exact:true}).click();
   await page.getByRole('combobox',{name:/^关联酒款/}).selectOption('fixed-normal');await page.getByRole('combobox',{name:/^供应商/}).selectOption(supplierId);
-  await page.getByLabel('每桶容量 L *',{exact:true}).fill('30');await page.getByLabel('采购桶数 *',{exact:true}).fill('2');await page.getByLabel('进货价格（元／桶，选填）',{exact:true}).fill('1000');
+  await page.getByLabel('每桶容量 L *',{exact:true}).fill('30');await page.getByLabel('采购桶数 *',{exact:true}).fill('2');await page.getByLabel('实付价（元/桶，选填）',{exact:true}).fill('1000');
   await page.getByRole('button',{name:'下一步：核对信息',exact:true}).click();assert.equal((await store()).state.purchases.length,0);
   await page.getByRole('button',{name:'确认保存订购单',exact:true}).click();await until(async()=>(await store()).state.purchases.length===1,'Purchase was not saved.');
   const s=await store(),purchase=s.state.purchases[0];purchaseId=purchase.id;assert.equal(purchase.beerId,'fixed-normal');assert.equal(purchase.liters,30);assert.equal(Number(purchase.purchasePrice),1000);assert.equal(purchase.paymentStatus,'unpaid');assert.equal(s.state.kegs.length,0);assert.equal(s.state.beers.length,4);
@@ -146,7 +146,7 @@ try{
  await scenario('forged beer identity, missing cost and unsupported capacity cannot silently create a pricing plan',async()=>{
   const planCount=(await api('/api/lifecycle')).plans.length;
   await page.goto(base+'/pricing?'+new URLSearchParams({purchaseId,beerId:'fixed-chat',purchaseCost:'1',liters:'20'}));await page.getByRole('alert').filter({hasText:'未找到权限内匹配的采购单和酒款'}).waitFor();assert.equal(await page.getByRole('button',{name:'保存定价与杯型方案',exact:true}).count(),0);
-  for(const [liters,purchasePrice,message] of [[20,'','此采购单尚未填写进货价'],[10,'1000','当前标准规则不支持']]){
+  for(const [liters,purchasePrice,message] of [[20,'','此采购单尚未填写实付价'],[10,'1000','当前标准规则不支持']]){
    const supplier=await db.collection('suppliers').findOne({_id:supplierId});const created=await command('purchaseCreate',{beerId:'fixed-normal',supplierId,supplierVersion:supplier.version,liters,count:1,logistics:'reserved',purchasePrice,settlementTerms:'monthly'});
    await page.goto(base+'/pricing?'+new URLSearchParams({purchaseId:created.result.purchaseId,beerId:'fixed-normal',purchaseCost:'1000',liters:'30'}));await page.getByRole('alert').filter({hasText:message}).waitFor();assert.equal(await page.getByRole('radio',{name:/^选择 C330 /}).count(),0);assert.equal(await page.getByRole('button',{name:'保存定价与杯型方案',exact:true}).count(),0);
   }

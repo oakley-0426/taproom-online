@@ -129,10 +129,10 @@ export function previewStandardPrices(input:StandardPriceComparisonInput,rules:P
 function calculatePricing(input:PricingInput,rules:PricingRuleSet,comparisonOnly:boolean):PricingPreview {
   if(!input||typeof input!=='object'||!['standard','special'].includes(input.pricingMode))throw new PricingError('INVALID_PRICING_MODE','请选择定价模式');
   if(!rules?.version||input.ruleSetVersion!==rules.version)throw new PricingError('MISSING_PRICE_CONFIGURATION','定价规则版本不可用，请重新选择规则');
-  const original=decimal(input.purchaseCost,'INVALID_PURCHASE_PRICE','进货价');
+  const original=decimal(input.purchaseCost,'INVALID_PURCHASE_PRICE','实付价');
   const adjustment=input.pricingMode==='standard'?(input.costAdjustment??'none'):'none';
   if(!['none','85-percent'].includes(adjustment))throw new PricingError('INVALID_PURCHASE_PRICE','请选择有效的成本转换方式');
-  const cost=adjustment==='85-percent'?decimal(discountedPurchaseCost(original.value),'INVALID_PURCHASE_PRICE','有效进货价'):original;
+  const cost=adjustment==='85-percent'?decimal(discountedPurchaseCost(original.value),'INVALID_PURCHASE_PRICE','实付价'):original;
   const snapshot:SnapshotInput={pricingMode:input.pricingMode,ruleSetVersion:rules.version,purchaseCost:original.value,effectivePurchaseCost:cost.value,costAdjustment:adjustment,containerId:null,selectedCupId:null,specialDivisor:null,salesSpecification:null,manualPrice1:null,manualPrice2:null};
   const result:PricingPreview={pricingMode:input.pricingMode,ruleSetVersion:rules.version,effectivePurchaseCost:cost.value,requestedContainerId:null,appliedContainerRule:null,standardPriceSource:null,prices:null,selectedCupId:null,storePrice:null,expiredMemberPrice:null,expiredMemberCupId:null,canPrice:null,price1:null,price2:null,formulaPrice1:null,formulaPrice2:null,price1Source:null,price2Source:null,inputSnapshot:snapshot,ruleSnapshot:structuredClone(rules)};
   if(input.pricingMode==='standard'){
@@ -143,9 +143,9 @@ function calculatePricing(input:PricingInput,rules:PricingRuleSet,comparisonOnly
     const lowCost=rules.lowCostStandard!==undefined&&compare(cost,configDecimal(rules.lowCostStandard?.maximumCost?.[containerId],'低价适用成本上限'))<=0;
     if(!lowCost){
       const minimum=configDecimal(container.minimumCost,'成本下限'),maximum=configDecimal(container.maximumCost,'成本上限');
-      if(compare(cost,minimum)<0||compare(cost,maximum)>0)throw new PricingError('PRICE_OUT_OF_RANGE',`${containerId}有效进货价须在${minimum.value}～${maximum.value}元之间`);
+      if(compare(cost,minimum)<0||compare(cost,maximum)>0)throw new PricingError('PRICE_OUT_OF_RANGE',`${containerId}实付价须在${minimum.value}～${maximum.value}元之间`);
       const step=configDecimal(container.costStep,'成本档位');
-      if((cost.units*step.scale)%(cost.scale*step.units)!==0n)throw new PricingError('PRICE_NOT_FOUND','标准有效进货价须为0.5元档位；不会自动取整或邻近查价');
+      if((cost.units*step.scale)%(cost.scale*step.units)!==0n)throw new PricingError('PRICE_NOT_FOUND','标准实付价须为0.5元档位；不会自动取整或邻近查价');
     }
     const manualPrices=standardManualPrices(input.manualPrices);
     if(!lowCost&&manualPrices)throw new PricingError('INVALID_MANUAL_PRICE','原公式计算的标准售价不允许人工修改');

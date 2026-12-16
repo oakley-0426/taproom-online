@@ -52,7 +52,7 @@ export default function AnalyticsWorkspaceShell({surface,views,activeViewId,defa
     <div className="aws-navigation-divider"/>
     <button type="button" className={'aws-navigation-item aws-display-link'+(surface==='display'?' aws-selected':'')} aria-current={surface==='display'?'page':undefined} disabled={busy||!activeView} onClick={()=>navigate(onSelectDisplay)}><Presentation size={15}/><span>数据展示页</span></button>
    </div>
-   <div className="aws-rail-footer"><button type="button" className="aws-create-view" disabled={busy||views.length>=analyticsWorkspaceLimits.views} onClick={()=>navigate(onCreateView)}><Plus size={15}/><span>新建仪表盘</span></button><span className="aws-space-status"><i aria-hidden="true"/>{editing?dirty?'当前视图有未保存修改':'正在编辑当前视图':'连接系统根数据'}</span></div>
+   <div className="aws-rail-footer"><button type="button" className="aws-create-view" disabled={busy||views.length>=analyticsWorkspaceLimits.views} onClick={()=>navigate(onCreateView)}><Plus size={15}/><span>新建仪表盘</span></button>{editing&&<span className="aws-space-status"><i aria-hidden="true"/>{dirty?'当前视图有未保存修改':'正在编辑当前视图'}</span>}</div>
   </aside>
   <div className="aws-main"><div className="aws-toolbar" aria-label="分析视图工具栏">{toolbar}</div><div className="aws-canvas">{children}</div></div>
  </div>;

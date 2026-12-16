@@ -3,7 +3,7 @@ import {can, isDeveloper, type Permission, type PermissionSubject} from './permi
 /** Navigation only; every existing API retains its own authorization checks. */
 export const workspaceViews = ['procurement','tap-control','catalog','posters','taps','boards','stock','count','reports','suppliers','beers','pricing','feedback','orders','order-calendar'] as const;
 export type WorkspaceView = typeof workspaceViews[number];
-export type SystemPage = WorkspaceView|'board-overview'|'succession'|'preparation'|'team'|'account'|'system-management'|'developer-feedback'|'monthly-report';
+export type SystemPage = WorkspaceView|'board-overview'|'succession'|'preparation'|'team'|'account'|'system-management'|'developer-feedback'|'counter-orders'|'monthly-report';
 export const systemNavigationGroups = [
   {id:'main',label:'门店工作区'},
   {id:'operations',label:'运营记录'},
@@ -19,9 +19,9 @@ export const systemNavigation:readonly NavigationEntry[] = [
   {id:'tap-control',label:'语音工作台',href:'/tap-control',group:'main'},
   {id:'orders',label:'订购单',href:'/orders',group:'main',permission:'purchase.view'},
   {id:'order-calendar',label:'订购日历',href:'/order-calendar',group:'main',permission:'purchase.view'},
-  {id:'succession',label:'接续准备',href:'/succession',group:'operations',permission:'inventory.view'},
   {id:'preparation',label:'酒款准备',href:'/preparation',group:'main',permission:'purchase.view'},
   {id:'board-overview',label:'酒板概况',href:'/boards',group:'main',permission:'inventory.view'},
+  {id:'counter-orders',label:'点单',href:'/counter-orders',group:'main'},
   {id:'beers',label:'酒款资料库',href:'/?view=beers',group:'reference',permission:'beer.view'},
   {id:'stock',label:'总库存',href:'/?view=stock',group:'reference',permission:'inventory.view'},
   {id:'taps',label:'酒头与在售',href:'/?view=taps',group:'operations',permission:'inventory.view'},
@@ -46,14 +46,14 @@ export function canNavigateTo(user:(PermissionSubject&{isOwner?:boolean;isDevelo
   if(page==='account')return true;
   if(user.mustChangePassword)return false;
   if(page==='system-management')return (user.isOwner===true||user.isDeveloper===true)&&systemManagementReadPermissions.every(permission=>can(user,permission));
-  if(page==='monthly-report')return isDeveloper(user);
+  if(page==='counter-orders'||page==='monthly-report')return isDeveloper(user);
   if(page==='feedback')return true;
   if(page==='developer-feedback')return user.isDeveloper===true;
   if(page==='tap-control')return (['inventory.view','purchase.view','beer.view','supplier.view','catalog.view','report.view','employee.view','model.call'] as const).some(permission=>can(user,permission));
   if(page==='board-overview')return can(user,'inventory.view')&&can(user,'beer.view');
   if(page==='succession')return can(user,'inventory.view')&&can(user,'beer.view');
   if(page==='order-calendar')return (['purchase.view','beer.view','supplier.view'] as const).every(permission=>can(user,permission));
-  if(page==='preparation')return preparationReadPermissions.every(permission=>can(user,permission));
+  if(page==='preparation')return can(user,'prep.order')||preparationReadPermissions.every(permission=>can(user,permission));
   const permission=systemNavigation.find(entry=>entry.id===page)?.permission;
   return !!permission&&can(user,permission);
 }

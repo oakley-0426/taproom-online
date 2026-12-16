@@ -55,11 +55,15 @@ try{
  assert.match(complete,/<dt>确认后剩余未收<\/dt><dd>0 桶<\/dd>/);
 
  const panel=renderToStaticMarkup(<ProcurementPanel state={state} revision={1} me={{id:'synthetic-display-owner',permissions:allPermissions}} busy={false} act={async()=>{commands++;return null;}} onImportCommitted={()=>false}/>);
- assert.match(panel,/显示 2 \/ 2 条订购明细/,'two lines with one shared order number are counted as lines');
- assert.match(panel,/已收齐明细/);assert.match(panel,/未付明细/);
- const tabs=panel.match(/role="tablist"[\s\S]*?<\/div>/)?.[0]||'';
+ assert.doesNotMatch(panel,/class="purchase-list"/,'full-access workspace must not duplicate all purchases below the order list');
+ assert.match(panel,/导入 \/ 补录/,'registration remains accessible separately from the order list');
+ assert.match(panel,/aria-controls="orders-import-tools"/);
+ const fallback=renderToStaticMarkup(<ProcurementPanel state={state} revision={1} me={{id:'synthetic-limited-owner',permissions:['purchase.view']}} busy={false} act={async()=>{commands++;return null;}} onImportCommitted={()=>false}/>);
+ assert.match(fallback,/显示 2 \/ 2 条订购明细/,'restricted users retain the existing permission-filtered purchase view');
+ assert.match(fallback,/已收齐明细/);assert.match(fallback,/未付明细/);
+ const tabs=fallback.match(/role="tablist"[\s\S]*?<\/div>/)?.[0]||'';
  assert.doesNotMatch(tabs,/登记|补录|单据信息核对/,'registration is separate from receiving-status filters');
- assert.match(panel,/id="procurement-register"[^>]*aria-expanded="false"/);
+ assert.match(fallback,/id="procurement-register"[^>]*aria-expanded="false"/);
  const suppliers=renderToStaticMarkup(<SuppliersPanel beers={state.beers}/>);
  assert(suppliers.indexOf('aria-label="搜索供应商"')<suppliers.indexOf('aria-label="供应商标签字典"'));
  assert.match(suppliers,/<details aria-label="供应商标签字典" class="supplier-label-dictionary">/,'the dictionary starts collapsed');

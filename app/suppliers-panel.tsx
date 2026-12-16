@@ -8,11 +8,12 @@ import {confirmDiscardChanges,useUnsavedChanges} from './use-unsaved-changes';
 import {SUPPLIER_LABELS,isSupplierLabel,supplierLabelOptions} from '@/lib/supplier-labels';
 import {FIXED_SUPPLIERS,fixedSupplier} from '@/lib/fixed-suppliers';
 import './suppliers-panel.css';
+import type {PermissionSubject} from '@/lib/permissions';
 import SupplierInternalLinks from './supplier-internal-links';
 const empty={id:'',version:0,name:'',contact:'',phone:'',wechat:'',orderCycle:'',orderCutoff:'',leadMin:'',leadMax:'',logistics:'',notes:'',beerIds:[] as string[],status:'active',settlementTerms:'',supplierLabel:''};
 type Form=typeof empty;
 function supplierForm(item:any):Form{return {...Object.fromEntries(Object.keys(empty).map(key=>[key,item[key]??empty[key as keyof Form]])),id:item._id||item.id||'',leadMin:item.leadMin==null?'':String(item.leadMin),leadMax:item.leadMax==null?'':String(item.leadMax),beerIds:[...(item.beerIds||[])]} as Form;}
-export default function SuppliersPanel({beers}:{beers:Beer[]}){
+export default function SuppliersPanel({beers,user}:{beers:Beer[];user?:PermissionSubject}){
  const [items,I]=useState<any[]>([]),[admin,A]=useState(false),[form,F]=useState({...empty}),[editing,D]=useState(false),[search,S]=useState(''),[error,E]=useState(''),[readError,RE]=useState(''),[busy,B]=useState(false),[ready,R]=useState(false),[beerSearch,BS]=useState('');
  const baseline=useRef(JSON.stringify(empty)),reads=useRef(new LatestReadGate()),generation=useRef(0),alive=useRef(true),saving=useRef(false),pending=useRef<{signature:string;key:string}|null>(null);
  const dirty=editing&&JSON.stringify(form)!==baseline.current;
@@ -25,7 +26,7 @@ export default function SuppliersPanel({beers}:{beers:Beer[]}){
  const current=editing&&form.id?items.find(x=>x._id===form.id):null,conflict=!!current&&current.version!==form.version;
  const legacyLabels=[...new Set(items.map(item=>item.supplierLabel).filter(value=>typeof value==='string'&&value!==''&&!isSupplierLabel(value)))] as string[];
  async function save(event:React.FormEvent){event.preventDefault();if(saving.current||!admin)return;saving.current=true;B(true);E('');const epoch=generation.current,body=JSON.stringify(form);if(pending.current?.signature!==body)pending.current={signature:body,key:crypto.randomUUID()};try{const r=await fetch('/api/suppliers',{method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':pending.current.key},body}),d=await r.json();if(!alive.current||epoch!==generation.current)return;if(!r.ok){if(r.status===409)void load();throw Error(d.message);}pending.current=null;baseline.current=body;D(false);await load();}catch(e){if(alive.current&&epoch===generation.current)E((e as Error).message+'；输入已保留。');}finally{if(alive.current&&epoch===generation.current){saving.current=false;B(false);}}}
- return <section className="supplier-panel supplier-management"><SupplierInternalLinks/><div className="supplier-actions" style={{marginBottom:20}}><p className="muted">已内置 {FIXED_SUPPLIERS.length} 家固定供应商。联系人、订货周期和供应酒款可维护，修改后请保存。</p>{admin&&<Button disabled={busy} onClick={()=>begin({...empty,beerIds:[]})}>新增供应商</Button>}</div>
+ return <section className="supplier-panel supplier-management">{user&&<SupplierInternalLinks user={user}/>}<div className="supplier-actions" style={{marginBottom:20}}><p className="muted">固定供应商 {FIXED_SUPPLIERS.length} 家{admin&&' · 可维护联系人、订货周期和供应酒款'}</p>{admin&&<Button disabled={busy} onClick={()=>begin({...empty,beerIds:[]})}>新增供应商</Button>}</div>
  {ready&&items.filter(item=>fixedSupplier(item._id)?.name===item.name).length<FIXED_SUPPLIERS.length&&<p role="alert" className="error-box">固定供应商资料待初始化或核对，请联系管理员处理；现有资料已保留。</p>}
  {(error||readError)&&<p role="alert" className="error-box">{error||readError}</p>}
  <label className="supplier-search">查找供应商<Input aria-label="搜索供应商" placeholder="供应商、联系人或供应酒款" value={search} onChange={e=>S(e.target.value)}/></label>

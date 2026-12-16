@@ -6,6 +6,13 @@ import {collectProductData,reviewedProductPage} from '../lib/catalog-product-col
 const plans=researchQueries('艾达 Ada',{english:'Ada',brewery:'Halfway Crooks Beer'});
 assert.equal(plans.length,4);assert(!plans[0].query.includes('rating'));assert(plans[2].query.includes('site:untappd.com/b/'));assert(plans[3].query.includes('site:halfwaycrooks.beer'));
 assert(!targetMatches({name:'Normal People',brewery:'Wan Wei / Terry’s Brewlab'},{english:'Normal People Golden Ale',brewery:'顽啤猴'}));
+const suppliedCredit={english:'Knee Deep Breaking Bud American IPA 2026',breweryEnglishName:'Knee Deep Brewing Co.'};
+assert(targetMatches({name:'Breaking Bud American IPA 2026',brewery:'Knee Deep Brewing Co.'},suppliedCredit));
+for(const partial of ['Breaking Bud American IPA','Breaking Bud 2026','Double Breaking Bud American IPA 2026']){
+ assert(!targetMatches({name:partial,brewery:'Knee Deep Brewing Co.'},suppliedCredit));
+}
+assert(!targetMatches({name:'Breaking Bud American IPA 2026',brewery:'Another Brewery'},suppliedCredit));
+assert(!targetMatches({name:'Breaking Bud American IPA 2026',brewery:'Knee Deep Brewing Co.'},{english:suppliedCredit.english}));
 assert(!targetMatches({name:'Vary',brewery:'Halfway Crooks Beer'},{english:'Var',brewery:'Halfway Crooks Beer'}));
 assert(targetMatches({name:'Fest Marzen',brewery:'Halfway Crooks Beer'},{english:'Fest Märzen',brewery:'Halfway Crooks Beer'}));
 assert(targetMatches({name:'Groove City Hefeweizen',brewery:'RAR Brewing (Real Ale Revival)'},{english:'Groove City Hefeweizen',brewery:'RAR Brewing',breweryAliases:['RAR Brewing (Real Ale Revival)']}));
@@ -99,11 +106,11 @@ for(const key of ['image:10:6','image:0:1','image:-1:6'])assert.equal(imageConfi
 console.log('PASS: human confirmation, product-scoped collection, bilingual name queries, safe URLs, deduplication and ten images per category.');
 
 // Reproduce Enjoyer: the source page includes site branding, a flag, hops and user avatars.
-const enjoyerSource='https://www.jiuhuar.com/craftbeer/69aae46bfdbf070d8957bbd0.html';
-const enjoyerHtml='<img src="https://qncdn.jiuhuar.com/header-logo-new.png"><img src="https://file1.jiuhuar.com/enjoyer-can" alt="Hudson Valley Enjoyer Lager Beer (Can)"><img src="https://qncdn.jiuhuar.com/draft-icon.png"><img src="https://file1.jiuhuar.com/flag" alt="美国国旗圆形图标"><img src="https://qncdn.jiuhuar.com/ic-gray.png"><img src="https://file1.jiuhuar.com/avatar?imageMogr2/thumbnail/!90r" alt="User"><img src="https://file1.jiuhuar.com/other-photo" alt="Other user">';
+const enjoyerSource='https://www.mahou.com/craftbeer/69aae46bfdbf070d8957bbd0.html';
+const enjoyerHtml='<img src="https://qncdn.jiuhuar.com/header-logo-new.png"><img src="https://www.mahou.com/enjoyer-can" alt="Hudson Valley Enjoyer Lager Beer (Can)"><img src="https://qncdn.jiuhuar.com/draft-icon.png"><img src="https://www.mahou.com/flag" alt="美国国旗圆形图标"><img src="https://qncdn.jiuhuar.com/ic-gray.png"><img src="https://www.mahou.com/avatar?imageMogr2/thumbnail/!90r" alt="User"><img src="https://www.mahou.com/other-photo" alt="Other user">';
 const enjoyerMedia=discoverMedia(enjoyerHtml,enjoyerSource,'享受者 Enjoyer',true);assert.equal(enjoyerMedia.length,1);assert(enjoyerMedia[0].url.endsWith('/enjoyer-can'));
 const {catalogImageCandidates}=await import('../lib/catalog-image-confirmation');
-const legacy=[...enjoyerMedia,{...enjoyerMedia[0],productScoped:undefined,url:'https://file1.jiuhuar.com/flag',label:'Enjoyer 图片线索'},{...enjoyerMedia[0],productScoped:undefined,url:'https://file1.jiuhuar.com/avatar',label:'Other user'}];
+const legacy=[...enjoyerMedia,{...enjoyerMedia[0],productScoped:undefined,url:'https://www.mahou.com/flag',label:'Enjoyer 图片线索'},{...enjoyerMedia[0],productScoped:undefined,url:'https://www.mahou.com/avatar',label:'Other user'}];
 const legacyValues=Array(30).fill('');legacyValues[0]='享受者 Enjoyer';assert.equal(catalogImageCandidates({id:'legacy',version:1,values:legacyValues,mediaCandidates:legacy}).length,1);
 const embedded={url:'https://untappd.com/v/test/123/photos',label:'Venue photos',snippet:JSON.stringify({beer:{bid:6239301,beer_name:'Enjoyer',beer_label:'https://assets.untappd.com/site/beer_logos/beer-6239301_58485_sm.jpeg'},brewery:{brewery_name:'Hudson Valley Brewery',contact:{url:'https://hudsonvalleybrewery.com'}}}),images:[]};
 assert.equal(discoverSearchMedia([embedded],'享受者 Enjoyer','哈德逊河谷Hudson Valley',true)[0].field,6);

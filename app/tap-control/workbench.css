@@ -109,3 +109,23 @@ body .tc-embedded .voice-workbench .tc-tabs {
   .tc-embedded .voice-workbench .tc-steps { justify-content: space-between; gap: 4px; }
   .voice-workbench .tc-tabs > button { flex: 1 1 0; padding: 6px 2px; }
 }
+
+.voice-workbench .tc-text-form .tc-recognize-row { justify-content:flex-end; }
+.voice-workbench .tc-text-foot { font-size:12px; font-variant-numeric:tabular-nums; }
+.voice-workbench .tc-text-form textarea::placeholder { color:#716c60; }
+.voice-workbench .tc-text-form textarea:focus { border-color:#357257; box-shadow:0 0 0 3px #35725722; }
+.voice-workbench .tc-text-foot span:last-child { white-space:nowrap; }
+.voice-workbench .tc-recognize-row [data-slot=button] { min-width: 144px; }
+.voice-workbench .tc-recognize-row [data-slot=button]:disabled { background:#e8e9e4; color:#666e68; border-color:#d6dbd4; opacity:1; }
+@container voice-workbench (max-width:550px) {
+  .voice-workbench .tc-input-head { padding-block:11px; }
+  .voice-workbench .tc-input-head h2 { font-size:16px; }
+  .voice-workbench .tc-text-form textarea { min-height:108px; font-size:16px; padding:10px 12px; }
+  .voice-workbench .tc-text-form .tc-text-foot { padding-bottom:8px; }
+  .voice-workbench .tc-recognize-row [data-slot=button] { width:100%; }
+  .voice-workbench .voice-workbench-tools { gap:10px; }
+}
+
+.voice-workbench .assistant-order-context .assistant-order-manual { margin-inline:0; padding:0 var(--voice-inset); border-top:1px solid var(--tc-line); }
+.voice-workbench .assistant-order-manual > summary { display:list-item; cursor:pointer; min-height:44px; padding:12px 0; font-size:13px; }
+.voice-workbench .tc-steps li { font-size:12px; }

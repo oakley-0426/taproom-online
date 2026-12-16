@@ -14,7 +14,7 @@ const request=(d:string,cookie:string)=>new Request(route(d),{headers:{Cookie:co
 const write=(d:string,body:unknown,who:string,source=origin)=>POST(new Request(route(d),{method:'POST',
   headers:{Cookie:who,Host:'localhost:3000',Origin:source,'Content-Type':'application/json'},body:JSON.stringify(body)}));
 function order(d:string,tid:string,shopId='45713492'){
-  return {tid,shopId,paidAt:d+' 21:00:00',createdAt:d+' 18:00:00',updatedAt:d+' 21:00:00',
+  return {tid,shopId,refundState:0,paidAt:d+' 21:00:00',createdAt:d+' 18:00:00',updatedAt:d+' 21:00:00',
     items:[{oid:'12',title:'同名产品',itemId:'101',skuId:'301',skuName:'标准杯',quantity:2},{oid:'13',title:'同名产品',itemId:'101',skuId:'302',skuName:'罐',quantity:1},
        {oid:'14',title:'同名产品',itemId:'101',skuId:null,skuName:'无稳定规格',quantity:1}]};
 }
@@ -71,6 +71,7 @@ try{
     return data.lines.find((l:{orderId:string;lineId:string})=>l.orderId==='o'+day&&l.lineId==='12');
   };
   assert.equal((await getEvidence('')).status,401); assert.equal((await getEvidence(clerk)).status,403);
+  assert.equal(await readLine(),undefined,'缺少逐杯时间不单独生成核对任务');
   await rows.updateOne({_id:'order/o'+day},{$set:{'order.refundState':2}});
   const refund={refundId:'r-1',tid:'o'+day,status:'SUCCESS',updatedAt:day+' 21:01:00',complete:true,
     lines:[{oid:'12',refundFen:200,quantity:1,pourEffect:'unknown'}]};
@@ -97,6 +98,41 @@ try{
   assert.equal((await putEvidence({day,key:pending.key,version:current.version,fingerprint:current.fingerprint,clear:true,basis:'现场撤回待重新核对'})).status,200);
   assert.equal((await readLine()).existing,null);
   assert.equal(await db.collection('permission_audit').countDocuments({action:'youzan.sales.lineEvidence'}),3);
+  // A later explicit correction applies from its business day. Reading older
+  // matched rows still resolves them without adding a persistent period.
+  const automaticSku='401';
+  const automaticKey=salesMappingKey('101',automaticSku)!;
+  for(const selected of [day,tomorrow]){
+    const sale=order(selected,'autocup-'+selected);
+    sale.items=[{...sale.items[0],skuId:automaticSku,title:'桶装主档',skuName:'特酷杯（375）'}];
+    await rows.insertOne({_id:'order/'+sale.tid,kind:'order',order:sale});
+  }
+  async function matchingProduct(selected:string){
+    const response=await GET(request(selected,owner));
+    assert.equal(response.status,200);
+    const body=await response.json();
+    const product=body.products.find((p:{key:string})=>p.key===automaticKey);
+    assert(product);
+    return product;
+  }
+  const auto={kind:'beer',beerId:'beer-stable',cupMl:375};
+  const inferred=await matchingProduct(day);
+  assert.equal(inferred.mapping,null);
+  assert.deepEqual(inferred.automatic,auto);
+  assert.equal(inferred.version,0);
+  assert.equal(await rows.countDocuments({_id:'mapping/'+automaticKey}),0);
+  const correction={day:tomorrow,key:automaticKey,kind:'packaged',beerId:'beer-stable',cupMl:null,version:0};
+  assert.equal((await write(tomorrow,correction,owner)).status,200);
+  const explicit=await matchingProduct(tomorrow);
+  assert.equal(explicit.mapping.kind,'packaged');
+  assert.equal(explicit.automatic,null);
+  assert.deepEqual((await matchingProduct(day)).automatic,auto);
+  const stored=await rows.findOne({_id:'mapping/'+automaticKey});
+  assert.deepEqual(stored?.periods,[{fromDay:tomorrow,kind:'packaged',beerId:'beer-stable',cupMl:null}]);
+  const conflict=order(day,'changed-label');
+  conflict.items=[{...conflict.items[0],skuId:automaticSku,title:'桶装主档',skuName:'瓶装'}];
+  await rows.insertOne({_id:'order/'+conflict.tid,kind:'order',order:conflict});
+  assert.equal((await matchingProduct(day)).automatic,null,'同日规格文字冲突时保留待对应');
   console.log('订单实际点酒及出杯依据、独立失效、权限版本冲突与撤回回归通过');
   console.log('商品与规格去重、门店和读写权限、同源、版本竞争、历史杯型、非杯装与非酒映射回归通过');
 }finally{await db.dropDatabase();await client.close();}

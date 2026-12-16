@@ -1,3 +1,5 @@
+import {paidUnitPrice,purchaseAmountCents} from './paid-unit-price';
+export {purchaseAmountCents};
 /** Supplier orders may await an explicit shared-master link. They are not physical kegs. */
 export type PurchaseSourceItem={submissionId:string;itemId:string;libraryId:string;libraryVersion:number;beerName:string;brewery:string;packageSpec:string;productVersion:string};
 export function purchaseSourceItem(value:unknown):PurchaseSourceItem|undefined{
@@ -20,6 +22,8 @@ export function purchaseOrderReference(value:unknown):PurchaseOrderReference|und
  return {id:ref.id as string,number:ref.number as string,lineId:ref.lineId as string};
 }
 export type Purchase = {
+ /** Preserve the payment basis when an owner corrects a settled order. */
+ originalSettlement?:{paidCents:number|null;totalCents:number|null};
  booking?:import('./booking-lines').BookingPlan;
  sourceItem?:PurchaseSourceItem;
  orderRef?:PurchaseOrderReference;
@@ -48,7 +52,7 @@ export function checkBatchDates(produced:string,expires:string,arrived:string,to
  if(arrived&&arrived>today)throw Error('请核对：到货日期不能晚于今天');
  if(expires&&arrived&&expires<arrived)throw Error('请核对：到期日期不能早于到货日期');
 }
-export function optionalPurchasePrice(value:unknown){const price=value===undefined||value===null?'':String(value).trim();if(price&&!/^\d{1,8}(?:\.\d{1,2})?$/.test(price))throw Error('进货价须为非负金额，最多两位小数；也可留空');return price;}
+export function optionalPurchasePrice(value:unknown){const price=value===undefined||value===null?'':String(value).trim();if(price&&!/^\d{1,8}(?:\.\d{1,2})?$/.test(price))throw Error('实付价须为非负金额，最多两位小数，也可留空');return price;}
 export function purchaseInput(p:any,today:string){
  if(['paymentRecords','paymentOpeningBalanceCents','paidAmount','partialPayment','paymentAmount'].some(key=>Object.hasOwn(p,key)))throw Error('采购资料不接受付款字段，请通过独立分次付款入口登记');
  const liters=Number(p.liters),count=Number(p.count);
@@ -64,20 +68,16 @@ export function purchaseInput(p:any,today:string){
 }
 
 export type PurchasePaymentRecord={id:string;amountCents:number;kind:'payment'|'reversal';occurredAt:string;recordedAt:string;recordedBy:string;note:string};
-/** Decimal strings are converted with integer arithmetic; no binary float rounding. */
-export function purchaseAmountCents(value:unknown):number|null{
- if(typeof value!=='string'||!/^\d{1,8}(?:\.\d{1,2})?$/.test(value))return null;
- const [whole,fraction='']=value.split('.');const cents=Number(whole)*100+Number(fraction.padEnd(2,'0'));return Number.isSafeInteger(cents)?cents:null;
-}
 export const purchaseCny=(cents:number)=>`${Math.floor(Math.abs(cents)/100)}.${String(Math.abs(cents)%100).padStart(2,'0')}`;
-export function purchasePaymentProgress(item:Pick<Purchase,'count'|'purchasePrice'|'paymentStatus'|'paymentRecords'|'paymentOpeningBalanceCents'|'booking'>){
- const unit=purchaseAmountCents(item.purchasePrice),plan=item.booking;
- const active=item.count-(plan?.cancelled??0);
+export function purchasePaymentProgress(item:Pick<Purchase,'count'|'purchasePrice'|'paymentStatus'|'paymentRecords'|'paymentOpeningBalanceCents'|'booking'|'orderRef'|'sourceItem'>&Partial<Pick<Purchase,'createdBy'|'originalSettlement'>>){
+ const plan=item.booking,active=item.count-(plan?.cancelled??0);
+ // Preserve the original null total on fully cancelled, unpriced snapshot lines.
+ const unit=purchaseAmountCents(active===0?item.purchasePrice:paidUnitPrice(item));
  let totalCents=unit===null?null:unit*active;
- if(plan?.checkedCents!==undefined){
+ if(plan?.lineAmountCents!==undefined)totalCents=plan.lineAmountCents===null?null:Math.round(plan.lineAmountCents*active/item.count);
+ else if(plan?.checkedCents!==undefined){
   const remainingQuantity=active-(plan.checkedQuantity??0);
-  const remainingUnit=unit??purchaseAmountCents(plan.labelPrice);
-  totalCents=remainingQuantity===0?plan.checkedCents:remainingUnit===null?null:plan.checkedCents+remainingUnit*remainingQuantity;
+  totalCents=remainingQuantity===0?plan.checkedCents:unit===null?null:plan.checkedCents+unit*remainingQuantity;
  }
  const detailed=item.paymentRecords!==undefined;
  let paidCents:number|null;
@@ -88,8 +88,15 @@ export function purchasePaymentProgress(item:Pick<Purchase,'count'|'purchasePric
    if(!record||typeof record!=='object'||Array.isArray(record)||Object.keys(record).some(key=>!['id','amountCents','kind','occurredAt','recordedAt','recordedBy','note'].includes(key))||typeof record.id!=='string'||!/^payment-[a-f0-9-]{36}$/.test(record.id)||ids.has(record.id)||!Number.isSafeInteger(record.amountCents)||record.amountCents===0||!['payment','reversal'].includes(record.kind)||(record.kind==='payment')!==(record.amountCents>0)||typeof record.recordedBy!=='string'||!record.recordedBy.trim()||record.recordedBy.length>200||typeof record.note!=='string'||record.note.length>500||/[\u0000-\u001f\u007f]/.test(record.note)||[record.occurredAt,record.recordedAt].some(value=>typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}T/.test(value)||!Number.isFinite(Date.parse(value))))throw Error('采购付款记录格式、金额或来源无效');
    ids.add(record.id);balance+=record.amountCents;if(!Number.isSafeInteger(balance)||balance<0)throw Error('采购累计付款不能为负或超过安全金额');
   }
-  paidCents=balance;if(totalCents===null||!Number.isSafeInteger(totalCents)||paidCents>totalCents)throw Error('采购累计付款超过订单金额，或订单单价待核对');
-  if(totalCents!==0&&item.paymentStatus!==(paidCents===totalCents?'paid':'unpaid'))throw Error('采购付款状态与累计记录不一致');
- }else{if(item.paymentOpeningBalanceCents!==undefined)throw Error('采购期初付款缺少受控明细记录');paidCents=item.paymentStatus==='paid'?totalCents:0;}
+  // A partially matched legacy ledger was validated using the plan estimate.
+  // Retain that integrity check only. Never expose its estimate as a payable balance.
+  let ledgerLimit=item.originalSettlement?item.originalSettlement.totalCents:totalCents;
+  if(ledgerLimit===null&&plan?.checkedCents!==undefined){
+   const oldUnit=purchaseAmountCents(plan.labelPrice),remaining=active-(plan.checkedQuantity??0);
+   if(oldUnit!==null&&remaining>0)ledgerLimit=plan.checkedCents+oldUnit*remaining;
+  }
+  paidCents=balance;if(ledgerLimit===null||!Number.isSafeInteger(ledgerLimit)||paidCents>ledgerLimit)throw Error('采购累计付款超过订单金额，或订单单价待核对');
+  if(ledgerLimit!==0&&item.paymentStatus!==(paidCents===ledgerLimit?'paid':'unpaid'))throw Error('采购付款状态与累计记录不一致');
+ }else{if(item.paymentOpeningBalanceCents!==undefined)throw Error('采购期初付款缺少受控明细记录');paidCents=item.originalSettlement?item.originalSettlement.paidCents:item.paymentStatus==='paid'?totalCents:0;}
  return {totalCents,paidCents,outstandingCents:totalCents===null||paidCents===null?null:totalCents-paidCents,partiallyPaid:paidCents!==null&&paidCents>0&&totalCents!==null&&paidCents<totalCents,detailed,legacyPaidUnknown:!detailed&&item.paymentStatus==='paid'&&totalCents===null};
 }

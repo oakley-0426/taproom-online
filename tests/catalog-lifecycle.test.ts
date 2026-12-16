@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {initial,command,type Beer} from '../lib/domain';
 import {catalogValues,catalogCupId,catalogBeer,type CatalogRow} from '../lib/catalog';
+import {buildSystemAnalytics,analyticsFilter} from '../lib/system-analytics';
 import {catalogLifecycleSources} from '../lib/catalog-lifecycle';
 import {lifecycleBeerVersion,lifecyclePurchaseVersion,lifecyclePricing} from '../lib/lifecycle';
 import type {LifecyclePlan} from '../lib/lifecycle-types';
@@ -9,6 +10,19 @@ const now='2026-10-23T00:00:00Z',actor={id:'admin',name:'合成管理员'};
 let state=initial('admin',now);state.beers[0].catalog={'2':'当前主档介绍','10':'世涛杯','11':'88'};
 const suppliers=[{_id:'supplier-a',name:'合成供货A',version:1},{_id:'supplier-b',name:'合成供货B',version:2}],cups=[{id:'cup-330',name:'世涛杯'},{id:'cup-400',name:'标准杯'}];
 for(const [index,cost] of [[0,'1000'],[1,'1200']] as const)state=command(state,'purchaseCreate',{beerId:'fixed-normal',supplierId:suppliers[index]._id,supplierName:suppliers[index].name,supplierVersion:suppliers[index].version,defaultSettlementTerms:'',settlementTerms:'',logistics:'transit',count:2,liters:20,purchasePrice:cost},actor,now).state;
+// Two orders of the same beer keep their own paid price. The worksheet and
+// the supplier totals must not fall back to the shared beer's sale price.
+const legacyOrders=structuredClone(state);
+for(const [index,item] of legacyOrders.purchases.entries()){
+ item.orderRef={id:'order-17387b4e-3df2-49e9-b570-5ba8525fe502',lineId:String(index+1),number:'合成测试'};
+ item.booking={labelPrice:'1600',originalQuantity:item.count,orderDate:'2026-10-20',orderNote:'',originalArrival:'2026-11',expectedArrival:'2026-11',cancelled:0,settled:0,history:[]};
+}
+legacyOrders.purchases[0].purchasePrice='';
+const amounts=buildSystemAnalytics(legacyOrders,1,{suppliers:[],internalAccounts:[],supplierAccounts:[],submissions:[]},analyticsFilter(null,null));
+assert.deepEqual(catalogLifecycleSources(legacyOrders,[],cups,suppliers).map(line=>line.purchaseCost),['1600','1200']);
+assert.deepEqual(amounts.procurement.lines.map(line=>[line.purchasePrice,line.knownAmount]),[['1600',3200],['1200',2400]]);
+assert.equal(amounts.metrics.knownPurchaseAmount,5600);
+assert.equal(legacyOrders.purchases[0].purchasePrice,'');
 const plans:LifecyclePlan[]=state.purchases.map((purchase,index)=>({id:'plan-'+index,version:3,pricingVersion:1,purchaseId:purchase.id,beerId:purchase.beerId,purchaseVersion:lifecyclePurchaseVersion(purchase),supplierVersion:suppliers[index].version,purchaseSnapshot:structuredClone(purchase),pricing:lifecyclePricing(purchase,index?'C400':'C330','none'),cup:{pricingCupId:index?'C400':'C330',catalogCupId:cups[index].id,catalogCupName:cups[index].name},beerConfirmation:{beerId:purchase.beerId,snapshot:structuredClone(state.beers[0]),snapshotHash:lifecycleBeerVersion(state.beers[0]),confirmedAt:now,confirmedBy:actor.id},poster:{archiveId:'archive-'+index,exportVersion:index+1,templateId:String(index),beerSnapshotHash:lifecycleBeerVersion(state.beers[0]),pricingVersion:1,archivedAt:now,assets:{}} as LifecyclePlan['poster'],createdAt:now,createdBy:actor.id,updatedAt:now,updatedBy:actor.id}));
 const before=structuredClone({state,plans}),sources=catalogLifecycleSources(state,plans,cups,suppliers);
 assert.equal(sources.length,2);assert.deepEqual(sources.map(item=>[item.purchaseId,item.supplierId,item.cupId,item.poster?.archiveId]),[[state.purchases[0].id,'supplier-a','cup-330','archive-0'],[state.purchases[1].id,'supplier-b','cup-400','archive-1']]);

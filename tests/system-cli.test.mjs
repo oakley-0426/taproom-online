@@ -29,6 +29,7 @@ assert.deepEqual(plan.basic, targetScripts(makefile, 'test'));
 assert(plan.basic.includes('test:feedback'));
 assert(plan.basic.includes('test:system-cli'));
 assert(plan.database.some(item => item.name === 'test:data-health-db'));
+assert.deepEqual(plan.database.find(item => item.name === 'test:order-approval-db')?.commands, [['--import', 'tsx', 'tests/order-payment-approvals-db.test.ts'], ['--import', 'tsx', 'tests/feishu-identity-db.test.ts']]);
 assert.deepEqual(plan.database.find(item => item.name === 'test:purchase-import-db')?.commands, [['--import', 'tsx', 'tests/purchase-import-db.test.ts'], ['--import', 'tsx', 'tests/purchase-import-master-db.test.ts']]);
 const search = plan.database.find(item => item.name === 'test:search-db');
 assert.deepEqual(search.commands.map(args => args.at(-1)), ['tests/catalog-search-db.test.ts', 'tests/catalog-auto-search-db.test.ts']);
@@ -42,6 +43,7 @@ for (const command of [
   'node --env-file=.env.production --import tsx tests/db.ts',
   'node --env-file-if-exists=.env.local --import tsx tests/db.ts',
   'node --import another-loader tests/db.ts',
+  'node --import tsx --test tests/one-db.ts tests/two-db.ts',
   'node --import tsx tests/../outside.ts',
   'MONGODB_URI=unapproved node --import tsx tests/db.ts',
   'node --import tsx tests/db.ts; arbitrary-command',

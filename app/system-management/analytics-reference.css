@@ -6,3 +6,14 @@
 .av-display-empty{min-height:300px;display:grid;place-items:center;font-size:13px;line-height:1.8;color:#a49b83;border:1px dashed #ded7c6;border-radius:10px;background:#faf9f4;padding:28px;text-align:center}
 
 @media(max-width:780px){.aws-mobile-navigation{position:sticky;top:40px;z-index:44;scroll-margin-top:48px}.aws-navigation-open .aws-rail{position:sticky;top:84px;z-index:43;box-shadow:0 15px 25px #4f5b3320}.aws-navigation-open .aws-rail-scroll{max-height:45dvh}.aws-navigation-open .aws-rail-footer{flex-shrink:0}}
+
+.av-workspace .av-workspace-title { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:14px; }
+.av-workspace .av-workspace-title h2 { margin:0; font-size:20px; }
+.av-workspace .av-top-actions { margin:0; width:auto; }
+.av-workspace .av-view-actions button { min-height:36px; font-size:12px; }
+.av-workspace .av-reference-primary :is(button,.av-root-status) { font-size:12px; }
+.av-workspace .av-period { font-size:12px; line-height:1.6; }
+@media (max-width:700px) {
+ .av-workspace .av-top-actions [data-slot=button], .av-workspace .av-view-actions button { min-height:44px; }
+ .av-workspace .av-reference-primary { gap:5px; }
+}

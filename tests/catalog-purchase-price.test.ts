@@ -10,7 +10,7 @@ test('both original headers remain; one edited alias mirrors exactly and server 
  const oldClient=[...base];oldClient[25]='0.00';assert.equal(reconcileCatalogPurchasePrices(oldClient,base).purchasePrice,'0');oldClient[25]='';assert.deepEqual(reconcileCatalogPurchasePrices(oldClient,base).values.slice(25,26),['']);assert.equal(reconcileCatalogPurchasePrices(oldClient,base).values[15],'');
  const conflicting=[...base];conflicting[15]='10';conflicting[25]='20';assert.throws(()=>reconcileCatalogPurchasePrices(conflicting,base),/本次修改不一致/);
  const equivalent=[...base];equivalent[15]='10';equivalent[25]='10.00';assert.equal(reconcileCatalogPurchasePrices(equivalent,base).purchasePrice,'10');
- for(const invalid of ['-1','1.001','NaN','¥100','1e2'])assert.throws(()=>reconcileCatalogPurchasePrices(linkCatalogPurchasePrice(base,15,invalid),base),/进货价/);
+ for(const invalid of ['-1','1.001','NaN','¥100','1e2'])assert.throws(()=>reconcileCatalogPurchasePrices(linkCatalogPurchasePrice(base,15,invalid),base),/实付价/);
 });
 test('unmodified historical conflicts and nonnumeric notes never get silently selected or block another edit',()=>{
  for(const base of [fields('100','200'),fields('议价后结算','含运费另计'),fields(' 100 ','100')]){const incoming=[...base];incoming[27]='只补备注';const result=reconcileCatalogPurchasePrices(incoming,base);assert.equal(result.changed,false);assert.deepEqual([result.values[15],result.values[25]],[base[15],base[25]]);assert.equal(result.purchasePrice,null);assert.equal(catalogPurchasePriceState(result.values).conflict,true);}

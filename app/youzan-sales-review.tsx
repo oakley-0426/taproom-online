@@ -12,7 +12,7 @@ import YouzanLineEvidence from './youzan-line-evidence';
 export type ReviewTarget = {beerId: string | null; beerName: string | null};
 type Section = 'issues' | 'product' | 'evidence';
 type Location = {section: Section; issue?: SalesIssue};
-const sections = {issues: '待核对明细', product: '商品与杯型', evidence: '点酒与出杯'} as const;
+const sections = {issues: '待核对明细', product: '商品与杯型', evidence: '出杯核对'} as const;
 
 function sourceHint(reason: string) {
   if (/退款|金额/.test(reason)) return '核对有赞原单和退款单，随后同步该日订单。';
@@ -22,8 +22,9 @@ function sourceHint(reason: string) {
   return '请核对原始订单和相关业务记录。';
 }
 
-export default function SalesReviewDialog({day, target, analysis, source, canMap, refreshing, error, refresh, close, restoreFocus}: {
+export default function SalesReviewDialog({day, target, analysis, source, canMap, canViewInventory, orderIds, openOrder, refreshing, error, refresh, close, restoreFocus}: {
   day: string; target: ReviewTarget; analysis: SalesAnalysis; source: SalesSource; canMap: boolean;
+  canViewInventory: boolean; orderIds: string[]; openOrder: (tid:string) => void;
   refreshing: boolean; error: string; refresh: () => void; close: () => void; restoreFocus: () => void;
 }) {
   const [scope, setScope] = useState(target);
@@ -93,7 +94,13 @@ export default function SalesReviewDialog({day, target, analysis, source, canMap
             <ul className="yz-review-list">{filtered.slice(0,limit).map(row=>
               <li key={JSON.stringify([row.orderId,row.lineId,row.reason])}>
                 <div><strong>{row.beerName || '酒款待核对'}</strong><p>{row.reason}</p>
-                  <small>订单 {row.orderId} · 明细 {row.lineId}{row.kegIds.length>0 && ' · 桶号 '+row.kegIds.join('、')}</small>
+                  <small>
+                    {orderIds.includes(row.orderId)?<a href={'#report-payment-'+row.orderId} onClick={event=>{
+                      event.preventDefault(); if(canLeave())openOrder(row.orderId);
+                    }}>订单 {row.orderId}</a>:`订单 ${row.orderId}`} · 明细 {row.lineId}
+                    {row.kegIds.map(id=><span key={id}> · {canViewInventory?
+                      <a href={'/?view=stock&kegId='+encodeURIComponent(id)}>桶 {id}</a>:`桶 ${id}`}</span>)}
+                  </small>
                   {row.review==='source' && <small>{sourceHint(row.reason)}</small>}
                 </div>
                 {canMap && row.review!=='source' && <Button type="button" variant="outline" onClick={()=>go({section:row.review==='product'?'product':'evidence',issue:row})}>

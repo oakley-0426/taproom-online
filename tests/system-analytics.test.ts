@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {initial,type Keg} from '../lib/domain';
 import type {Purchase} from '../lib/procurement';
+import {getSourceRows,formatAnalyticsValue,filterRows} from '../lib/analytics-view-engine';
 import {analyticsFilter,buildSystemAnalytics,purchasePriceCents,shanghaiDay,type AnalyticsSources} from '../lib/system-analytics';
 
 test('money accepts a recorded zero, rejects ambiguous/invalid prices and uses exact cents',()=>{
@@ -35,4 +36,26 @@ test('linked cohorts preserve snapshots, paused tap occupancy and unknown costs 
  assert.deepEqual(view.accounts.suppliers,{total:2,enabled:1,disabled:0,blockedByMaster:1,mustChangePassword:1,unopened:1});assert.equal(view.accounts.internal.disabled,1);
  assert.equal(view.procurement.bySupplier.find(row=>row.supplierId==='s1')?.outstandingKegs,8);assert.equal(view.procurement.bySupplier.find(row=>row.supplierId==='s1')?.submissions,2);
  assert.deepEqual({state,sources},before,'Read model must not alter canonical records');
+});
+
+test('analytics keeps unnumbered bindings visible without exposing mutable capacity keys',()=>{
+ const state=initial('owner');
+ const sources:AnalyticsSources={suppliers:[],supplierAccounts:[],internalAccounts:[],submissions:[]};
+ const snapshot=()=>buildSystemAnalytics(state,1,sources,analyticsFilter('',''));
+ for(const [index,tapSource] of (['automatic','automatic','specified',undefined] as const).entries()){
+  const id='k'+index,slot='A'+(index+1),start='2026-10-01T00:00:00Z';
+  state.kegs.push({id,beerId:state.beers[index].id,status:'active',liters:20,slot,produced:'',expires:'',arrived:'',firstAt:start,remaining:'',batch:''});
+  state.sessions.push({id:'bind'+index,kegId:id,tap:index+1,tapSource,slot,start,end:null,paused:index===0});
+ }
+ const view=snapshot(),rows=getSourceRows(view,'taps');
+ assert.equal(rows.length,20);
+ assert.equal(view.metrics.occupiedTaps,4);
+ assert.equal(view.metrics.pausedTaps,1);
+ assert.deepEqual(view.inventory.taps.slice(0,5).map(row=>row.tap),[null,null,3,null,5]);
+ assert.equal(formatAnalyticsValue(rows[0].tap,'taps','tap'),'未设置');
+ assert.equal(new Set(rows.map(row=>row.id)).size,20);
+ assert.equal(filterRows(rows,[{field:'tap',operator:'empty',value:null}],'taps').length,3);
+ state.sessions[0].tap=8;
+ const relocated=getSourceRows(snapshot(),'taps').find(row=>row.sessionId==='bind0');
+ assert.deepEqual(relocated,rows[0]);
 });

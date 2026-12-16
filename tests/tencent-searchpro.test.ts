@@ -20,10 +20,11 @@ try{
  assert.equal(searchConfiguration().configured,false);await assert.rejects(()=>searchBeer({name:'Active Low'},[]),/尚未配置服务API Key/);
  process.env.TENCENT_SEARCHPRO_API_KEY='test-secret';let calls=0;
  const normalizeQuery=(query:string)=>query.trim().replace(/\s+/g,' ');
+ const receivedQuery=(query:string)=>{assert(query.endsWith(' -site:jiuhuar.com'));return normalizeQuery(query.slice(0,-' -site:jiuhuar.com'.length));};
  const initialQueries=(name:string)=>[`\"${name}\" beer ABV IBU bitterness ingredients description country`,`${name} rating ratings site:untappd.com/b/`,`${name} ingredients tasting notes IBU 苦度 can bottle`];
  const imageQueries=(name:string,brewery='')=>[`\"${name}\" ${brewery} beer label logo artwork image official brewery`,`\"${name}\" ${brewery} beer can bottle product photo official brewery`].map(normalizeQuery);
  let searchQueries:string[]=[],modelPhases:string[]=[],trace:string[]=[];
- globalThis.fetch=async(input,init)=>{calls++;assert.equal(String(input),'https://api.wsa.cloud.tencent.com/SearchPro');assert.equal((init?.headers as any).Authorization,'Bearer test-secret');const body=JSON.parse(String(init?.body));assert.deepEqual(Object.keys(body),['Query']);searchQueries.push(normalizeQuery(body.Query));assert.equal(init?.redirect,'error');return Response.json(payload);};
+ globalThis.fetch=async(input,init)=>{calls++;assert.equal(String(input),'https://api.wsa.cloud.tencent.com/SearchPro');assert.equal((init?.headers as any).Authorization,'Bearer test-secret');const body=JSON.parse(String(init?.body));assert.deepEqual(Object.keys(body),['Query']);searchQueries.push(receivedQuery(body.Query));assert.equal(init?.redirect,'error');return Response.json(payload);};
  const result=await searchBeer({name:'Active Low'},[]);
  assert.equal(calls,5);assert.deepEqual(searchQueries,[...initialQueries('Active Low'),...imageQueries('Active Low')]);assert.deepEqual(result.searchPro?.runs?.map(run=>run.purpose),['酒款、版本与产地','Untappd 评分','官网介绍与包装','酒标／Logo及原图','罐瓶实拍与产品原图']);assert.equal(result.mode,'searchpro');assert.equal(result.values[1],'');assert.equal(result.values[3],'');assert.equal(result.values[6],'');assert.equal(result.searchPro?.pages[0].images[0].url,image);assert.equal(result.searchPro?.runs?.[0].requestId,'search-test-id');
  assert.equal(JSON.stringify(result).includes('test-secret'),false);
@@ -32,13 +33,13 @@ try{
  // still bounded to four textual searches and two image searches without a model.
  calls=0;searchQueries=[];
  const chineseName='高山之窗印度淡色艾尔（桶）20L',chinese=await searchBeer({name:chineseName},[]);
- assert.equal(calls,6);assert.deepEqual(searchQueries,['高山之窗 啤酒 英文名 酒厂',...initialQueries('高山之窗'),...imageQueries('高山之窗')]);
+ assert.equal(calls,6);assert.deepEqual(searchQueries,['高山之窗 啤酒 英文名 酒厂',...initialQueries('高山之窗'),...imageQueries('高山之窗').map((q,i)=>q+(i===0?' 酒标':' 精酿啤酒 罐装 产品图'))]);
  assert.deepEqual(chinese.searchPro?.runs?.map(run=>run.purpose),['中文产品与原文身份','酒款、版本与产地','Untappd 评分','官网介绍与包装','酒标／Logo及原图','罐瓶实拍与产品原图']);
  assert.equal(chinese.values[3],'','Chinese identity discovery does not manufacture a score');
  process.env.TENCENT_TOKENHUB_API_KEY='model-secret';process.env.BEER_IMAGE_VISION_ENABLED='true';calls=0;searchQueries=[];modelPhases=[];trace=[];
  const evidence={field:1,value:'5.2',url,quote:'Active Low ABV 5.2%'};
  globalThis.fetch=async(input,init)=>{
-  calls++;if(String(input).includes('api.wsa.cloud.tencent.com')){const body=JSON.parse(String(init?.body));assert.deepEqual(Object.keys(body),['Query']);searchQueries.push(normalizeQuery(body.Query));trace.push('search:'+normalizeQuery(body.Query));return Response.json(payload);}
+  calls++;if(String(input).includes('api.wsa.cloud.tencent.com')){const body=JSON.parse(String(init?.body));assert.deepEqual(Object.keys(body),['Query']);searchQueries.push(receivedQuery(body.Query));trace.push('search:'+receivedQuery(body.Query));return Response.json(payload);}
   assert.equal(String(input),'https://tokenhub.tencentmaas.com/v1/chat/completions');
   const body=JSON.parse(String(init?.body));assert.equal(body.web_search_options,undefined);assert.equal(body.messages[1].content.includes(image),false);
   const phase=JSON.parse(body.messages[1].content).beerName?'extract':'verify';modelPhases.push(phase);trace.push('model:'+phase);

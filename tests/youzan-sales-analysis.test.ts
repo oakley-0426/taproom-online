@@ -82,14 +82,15 @@ test('同桶重复供应区间不重复计算，区间冲突与无营业日不�
 });
 
 
-test('订单首末时刻只能缩小待核对范围，单个潜在桶也不据此认定归桶', () => {
+test('整单范围由同一桶完整供应才自动归桶', () => {
   const spans=[span('A','old',-8*H,-6*H),span('A','today',H,3*H),span('A','next',25*H,27*H)];
   const kegs=[keg('old','A',-6*H),keg('today','A',3*H),keg('next','A',27*H)];
   let r=analyzeYouzanSales(input([line('A','x',H,2,330,{day:null,atMs:null,earliestMs:-7*H,latestMs:-6.5*H})],spans,kegs));
   assert.equal(r.totals.cups,0);assert.equal(r.settlements[0].cups,0);assert.equal(r.issues.length,0);
   r=analyzeYouzanSales(input([line('A','x',H,2,330,{atMs:null,earliestMs:H,latestMs:2*H})],spans,kegs));
+  assert.equal(r.totals.cups,2);assert.equal(r.settlements[0].cups,2);assert.equal(r.issues.length,0);
+  r=analyzeYouzanSales(input([line('A','gap',H,2,330,{atMs:null,earliestMs:H-1,latestMs:2*H})],spans,kegs));
   assert.equal(r.totals.cups,2);assert.equal(r.settlements[0].cups,null);
-  assert.equal(r.settlements[0].knownCups,0);assert.deepEqual(r.issues[0].kegIds,['today']);
 });
 
 
@@ -115,7 +116,76 @@ test('单款待核对项目指向具体商品规格和原订单行', () => {
   const row = line('A','line-2',H,2,0,{cupMl:null, productKey:'a-spec', atMs:null});
   const report = analyzeYouzanSales(input([row],[span('A','1',0,6*H)],[keg('1','A',6*H)]));
   assert.deepEqual(report.issues.map(i=>[i.review,i.beerId,i.productKey,i.orderId,i.lineId]), [
-    ['evidence','A','a-spec','table-7','line-2'],
+    ['source','A','a-spec','table-7','line-2'],
     ['product','A','a-spec','table-7','line-2'],
   ]);
+});
+
+
+test('自动识别只采用酒款唯一匹配和明确的单杯规格', async () => {
+  const {saleCupSpec,uniqueBeerMatch}=await import('../lib/youzan-product-match');
+  const beer={id:'beer-one',name:'立吞 紫苏桃子 酸艾尔'};
+  assert.equal(uniqueBeerMatch([beer],'立吞  紫苏桃子 酸艾尔')?.id,beer.id);
+  assert.equal(uniqueBeerMatch([beer,{id:'beer-two',name:beer.name}],beer.name),null);
+  for(const [sku,ml] of [['特酷杯（375）',375],['直筒高脚杯355',355],['收腰拉格杯 440 毫升',440]] as const)
+    assert.equal(saleCupSpec(sku)?.cupMl,ml,sku);
+  for(const sku of ['375mL','罐装 375mL','特酷杯 / 罐装','440mL×4'])
+    assert.equal(saleCupSpec(sku),null,sku);
+});
+
+test('整单收款与成功退款不依赖商品行，退款 ID 去重并保留金额凭据', async () => {
+  const {projectYouzanSales}=await import('../lib/youzan-sales-projection');
+  const start=day+' 18:00:00', end='2026-11-11 01:59:59', paidAt=day+' 20:00:00';
+  const order={tid:'trade',shopId:'45713492',paidAt,createdAt:paidAt,updatedAt:paidAt,status:'TRADE_SUCCESS',
+    paymentFen:8800,refundState:0,items:[]};
+  const base={day,start,end,now:Date.parse('2026-11-11T10:00:00+08:00'),
+    inventory:{beers:[],kegs:[],sessions:[],events:[]},windows:[{day,start,end,ordersAt:'synced'}],
+    refunds:[],orders:[{order}],mappings:[],cupHistory:[],canViewCosts:false,changeAt:null};
+  const paid=projectYouzanSales(base);
+  assert.equal(paid.reconciliation.netFen,8800);
+  assert.deepEqual(paid.reconciliation.orders[0].issues,['缺商品明细']);
+  const refund={refundId:'refund',tid:order.tid,status:'SUCCESS',updatedAt:paidAt,complete:false,orderRefundFen:800,lines:[]};
+  const refunded={order:{...order,refundState:2},refundCoverage:{orderUpdatedAt:paidAt,complete:true,refundIds:['refund']}};
+  const net=projectYouzanSales({...base,orders:[{order},refunded],refunds:[refund,refund]});
+  assert.deepEqual([net.reconciliation.orderCount,net.reconciliation.paymentFen,net.reconciliation.refundFen,net.reconciliation.netFen],
+    [1,8800,800,8000]);
+  const incomplete=projectYouzanSales({...base,orders:[refunded],refunds:[{...refund,orderRefundFen:null}]});
+  assert.deepEqual([incomplete.reconciliation.paymentFen,incomplete.reconciliation.netFen],[8800,null]);
+  const pending={...order,tid:'pending',paidAt:null,status:'WAIT_BUYER_PAY'};
+  const boundary=projectYouzanSales({...base,orders:[{order:{...order,paidAt:end}},{order:pending},
+    {order:{...order,tid:'outside',paidAt:'2026-11-11 02:00:00'}}]});
+  assert.equal(boundary.reconciliation.orderCount,1);
+  assert.deepEqual(boundary.reconciliation.unpaid.map(row=>row.tid),['pending']);
+});
+
+test('78 元直接显示；杯型待核对只影响该酒款销量，瓶罐计件', async () => {
+  const {projectYouzanSales}=await import('../lib/youzan-sales-projection');
+  const day='2026-12-09',start=day+' 18:00:00',end=day+' 22:00:00',itemsEnd=day+' 21:59:00';
+  const beer=(id:string,name:string)=>({id,name,brewery:'合成',style:'其他',origin:'未知',abv:'',tags:[]});
+  const item=(oid:string,title:string,skuName:string,quantity:number,paymentFen:number)=>
+    ({oid,title,skuName,quantity,paymentFen,orderedAt:day+' 20:00:00',timePrecision:'second' as const});
+  const order=(tid:string,paymentFen:number,items:ReturnType<typeof item>[])=>({tid,paymentFen,items,shopId:'45713492',
+    paidAt:day+' 20:00:01',updatedAt:day+' 20:00:01',status:'TRADE_SUCCESS',refundState:0});
+  const r=projectYouzanSales({day,start,end,now:Date.parse('2026-12-09T22:00:00+08:00'),
+    inventory:{beers:[beer('A','淡艾尔'),beer('B','世涛')],kegs:[],sessions:[],events:[]},
+    windows:[{day,start,end:itemsEnd,ordersAt:'synced',refundsAt:'synced'}],
+    cutoffs:{payments:end,items:itemsEnd,refunds:itemsEnd},refunds:[],mappings:[],cupHistory:[],
+    orders:[{order:order('a',7800,[item('1','淡艾尔','单杯',1,7800)])},
+      {order:order('b',4400,[item('1','世涛','瓶装 330mL',2,2400),item('2','世涛','500 mL',1,2000)])}],
+    canViewCosts:false,changeAt:null});
+  const a=r.analysis.beers.find(row=>row.beerId==='A'),b=r.analysis.beers.find(row=>row.beerId==='B');
+  assert.deepEqual([a?.netFen,a?.litres,b?.netFen,b?.litres],[7800,null,2000,0.5]);
+  assert.equal(r.reconciliation.orders[0].netFen,7800);
+  assert.equal(r.reconciliation.netFen,12200);
+  assert.equal(r.packagedUnits,2);
+  assert(!b?.reasons.some(reason=>reason.includes('同步')||reason.includes('杯型')));
+});
+
+test('末晚 4 L 与售罄一桶归当晚，20 L 桶跨三晚销售共 18 L', () => {
+  const spans=[span('A','barrel',H,4*H),span('A','barrel',25*H,28*H),span('A','barrel',49*H,52*H)];
+  const kegs=[keg('barrel','A',52*H)];
+  const lines=[line('A','first',2*H,16,500),line('A','second',26*H,12,500),line('A','last',50*H,8,500)]
+    .map(row=>({...row,orderDayAtMs:row.atMs!}));
+  const last=analyzeYouzanSales(input(lines,spans,kegs,{startMs:48*H,endMs:72*H}));
+  assert.deepEqual([last.totals.litres,last.settlements.length,last.settlements[0].litres,last.settlements[0].lossL],[4,1,18,2]);
 });

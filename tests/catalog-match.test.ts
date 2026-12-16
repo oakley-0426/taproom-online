@@ -18,6 +18,36 @@ assert.equal(candidates.length,2);assert(candidates.every(candidate=>candidate.d
 assert(candidates[0].differences.some(value=>value.includes('中文介绍')));assert(candidates[0].differences.some(value=>value.includes('规格未知')));assert(candidates[0].differences.some(value=>value.includes('来源不同')));
 assert.notEqual(candidates[0].evidence[0].value,candidates[1].evidence[0].value,'Sources stay separate rather than combining different years');
 const results=researchedBeerInfoResults(outcome);assert.equal(results.length,2);assert(results.every(result=>result.matchCandidate?.decision==='pending'&&result.choices.every(choice=>choice.manualReview)));
+const mediaCandidates=sources.map((source,i)=>({url:'https://brewery.example/'+(2024+i)+'.jpg',sourceUrl:source.url,label:'Original Beer '+(2024+i),field:7 as const,kind:'product-photo' as const,productScoped:true,status:'needs_review' as const}));
+const pictured={...outcome,mediaCandidates,review:{...outcome.review!,images:mediaCandidates}};
+for(const [index,candidate] of candidates.entries()){
+ const own=researchCandidateOutcome(pictured,candidate);
+ assert.deepEqual(own.mediaCandidates,[mediaCandidates[index]]);
+ assert.deepEqual(own.review?.images,own.mediaCandidates);
+ assert.equal(researchCandidateOutcome(pictured,{...candidate,version:String(2025-index)}).mediaCandidates?.length,0);
+}
+const extra={...mediaCandidates[0],sourceUrl:'https://brewery.example/gallery',url:'https://brewery.example/gallery-original.jpg'};
+const unassigned=researchedBeerInfoResults({...pictured,mediaCandidates:[extra]});
+assert.equal(unassigned[0].id,'online:images');assert.equal(unassigned[0].mediaCandidates?.[0].url,extra.url);
+assert.equal(unassigned.filter(result=>result.matchCandidate&&result.mediaCandidates?.length).length,0);
+{
+// An original saved search can have text and product media on different sites.
+const ownPhoto={...extra,label:'Original Beer product photo',manualConfirmation:true};
+const one={...outcome,sources:[...sources,{url:ownPhoto.sourceUrl,label:'Original Beer'}],identity:outcome.candidateIdentity,review:{...outcome.review!,identity:'missing' as const,evidence:[evidence[0]]},mediaCandidates:[ownPhoto]};
+const review=researchedBeerInfoResults(one);
+assert.equal(review.length,1);
+assert.equal(review[0].mediaCandidates?.[0].url,ownPhoto.url);
+assert(review[0].choices.some(c=>c.field==='description'&&c.manualReview));
+assert.equal(review[0].matchCandidate?.decision,'pending');
+for(const invalid of ['Unrelated beer','Original Beer 2025','Double Original Beer','Original Beer Gluten Free']){
+ const split=researchedBeerInfoResults({...one,mediaCandidates:[{...ownPhoto,label:invalid}]});
+ assert(!split.some(r=>r.matchCandidate&&r.mediaCandidates?.length));
+}
+for(const other of [{name:'Different Beer'},{brewery:'Other Brewery'},{version:'2024'},{specification:'330ml'},{decision:'different' as const}]){
+ const split=researchedBeerInfoResults({...one,review:{...one.review,approximateCandidates:[{...candidates[0],...other}]}});
+ assert(!split.some(r=>r.matchCandidate&&r.mediaCandidates?.length));
+}
+}
 assert.equal(researchCandidateOutcome(outcome,candidates[0]).review?.identity,'ambiguous','Remembered matching never changes automatic identity verification');
 const row={id:'research',version:1,values,review:{...normalized.review!,evidence:[]}};
 assert.equal(catalogTextEvidence(row).length,4,'Alternative evidence is available through existing single-field adoption');assert.deepEqual(recommendedKeys(row),[],'Approximate candidates are never automatically selected');

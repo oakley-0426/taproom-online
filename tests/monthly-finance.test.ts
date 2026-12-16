@@ -105,7 +105,7 @@ console.log('月报财务通过：营业日、到货、分摊、冲回、缺价�
 
 {
   // The procurement-cost and actual-payment columns keep their own bases.
-  // Explicitly settled kegs release label value in the effective business month.
+  // Explicitly settled kegs release the per-keg cost in the effective business month.
   const booking = {orderDate:'2026-11-01',orderNote:'',originalArrival:'2026-11',expectedArrival:'2026-12',
     originalQuantity:3,labelPrice:'1080',cancelled:1,settled:2,history:[
       {kind:'cancel' as const,at:when('11-29'),quantity:1,by:'test',reason:'少配'},
@@ -115,15 +115,15 @@ console.log('月报财务通过：营业日、到货、分摊、冲回、缺价�
   const records=[{...paid('a',91800,when('11-30')),recordedAt:when('12-02')},paid('b',91800,when('12-04'))];
   const order={...purchase,count:3,booking,purchasePrice:'918',updatedAt:when('12-04'),paymentRecords:records};
   const nov=evaluate([order],[keg,opened],[],events);
-  assert.deepEqual([nov.summary.orderedCents,nov.summary.paidCents,nov.summary.outstandingCents,nov.summary.orderedPendingKegs],[275400,91800,108000,0]);
-  assert.equal(nov.suppliers[0].outstandingCents,108000);
+  assert.deepEqual([nov.summary.orderedCents,nov.summary.paidCents,nov.summary.outstandingCents,nov.summary.orderedPendingKegs],[275400,91800,91800,0]);
+  assert.equal(nov.suppliers[0].outstandingCents,91800);
   const december=monthlyFinance({...state,purchases:[order],kegs:[keg,opened],events},
     {...period,month:'2026-12',start:end,cutoff:period.now,end:period.now});
   assert.equal(december.summary.outstandingCents,0);assert.equal(december.summary.paidCents,91800);
   const deposit={...order,count:2,purchasePrice:'',receiptIds:[],booking:{...booking,originalQuantity:2,cancelled:0,settled:0,
     history:[{...booking.history[1],at:when('11-21'),amountCents:30000,quantity:0}]},paymentRecords:[paid('deposit',30000,when('11-21'))]};
   const s=evaluate([deposit]).summary;
-  assert.deepEqual([s.missingPriceLines,s.outstandingCents,s.orderedPendingKegs,s.paidCents],[1,216000,2,30000]);
+  assert.deepEqual([s.missingPriceLines,s.unknownBalanceLines,s.orderedPendingKegs,s.paidCents],[1,1,2,30000]);
   const postponed={...order,receiptIds:[],booking:{...booking,history:[{...booking.history[0],at:when('12-02')}]}};
   assert.equal(evaluate([postponed]).summary.orderedPendingKegs,3);
 }
@@ -136,9 +136,20 @@ console.log('月报财务通过：营业日、到货、分摊、冲回、缺价�
   const unpaid = {...imported,id:'unpaid',booking:{...booking,sourcePaymentStatus:'未付款',settled:0}};
   const future = {...unpaid,id:'later-import',createdAt:when('12-03')};
   const report = evaluate([imported,unpaid,future]);
-  assert.deepEqual(report.orders.map(row=>[row.id,row.outstandingCents]),[[imported.id,0],[unpaid.id,178000]]);
-  assert.equal(report.suppliers[0].outstandingCents,178000);
-  assert.equal(report.summary.outstandingCents,178000);
+  assert.deepEqual(report.orders.map(row=>[row.id,row.outstandingCents]),[[imported.id,0],[unpaid.id,60000]]);
+  assert.equal(report.suppliers[0].outstandingCents,60000);
+  assert.equal(report.summary.outstandingCents,60000);
   assert.equal(report.summary.paidCents,0);
   assert.equal(report.summary.orderedPendingKegs,2);
+}
+
+{
+  const preordered:Purchase={...purchase,orderRef:{id:'order-557498e9-afae-4049-9cdd-be94abd18056',number:'历史预订',lineId:'1'},purchasePrice:'',
+    booking:{orderDate:'2026-11-01',orderNote:'',originalArrival:'2026-11',expectedArrival:'2026-11',
+      originalQuantity:2,labelPrice:'1450.50',cancelled:0,settled:0,history:[]}};
+  const summary=evaluate([preordered],[{...keg,purchasePrice:''}],[],events).summary;
+  assert.deepEqual([summary.orderedCents,summary.outstandingCents,summary.unopenedCostCents],[290100,290100,145050]);
+  const imported={...preordered,booking:{...preordered.booking!,sourceKind:'seasonal-workbook' as const,sourceQuotedPrice:'1450.50'}};
+  const missing=evaluate([imported]).summary;
+  assert.deepEqual([missing.missingPriceLines,missing.unknownBalanceLines],[1,1]);
 }

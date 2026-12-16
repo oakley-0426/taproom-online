@@ -58,7 +58,7 @@ export default function SupplierAccountsClient({embedded=false}:{embedded?:boole
  const latest=operation&&suppliers?.find(item=>item.id===operation.supplier.id),stale=!!operation&&!!latest&&(latest.version!==operation.supplier.version||latest.account?.version!==operation.supplier.account?.version);
  const filtered=suppliers?.filter(supplier=>supplier.name.toLocaleLowerCase().includes(query.toLocaleLowerCase()))??[];
  const content=<section className="supplier-internal-page">
-  <header className="si-heading"><div><a href="/?view=suppliers">← 返回供应商名录</a>{embedded&&<><h2>供应商账号</h2><p>{description}</p></>}</div><SupplierInternalLinks/></header>
+  <header className="si-heading"><div><a href="/?view=suppliers">← 返回供应商名录</a>{embedded&&<><h2>供应商账号</h2><p>{description}</p></>}</div>{!embedded&&<SupplierInternalLinks/>}</header>
   <div className="si-callout">供应商账号仅用于外部资料填报；密码和登录会话与内部员工体系分开。初始或重置密码首次登录必须更改。</div>
   {error&&!operation&&<div className="error-box" role="alert">{error}</div>}{notice&&<div className="si-success" role="status">{notice}</div>}
   <div className="si-toolbar"><label>查找供应商<Input value={query} onChange={event=>setQuery(event.target.value)} placeholder="按供应商名称筛选"/></label><Button variant="outline" disabled={busy||loading||unknown} onClick={()=>void load()}>{loading?'正在读取…':'刷新账号状态'}</Button></div>

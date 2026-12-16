@@ -33,7 +33,7 @@ cookie=managerCookieName+'='+await createManagerSession('catalog-manager');
  const save=await store.POST(request('/api/store',payload,operation));assert.equal(save.status,200,await save.clone().text());
  assert.equal((await store.POST(request('/api/store',payload,operation))).status,200);
  const after=await readStore(user.id),shared=after.state.beers[0];assert.equal(shared.ibu,'70');assert.deepEqual(after.state.kegs,initial.state.kegs);assert.deepEqual(after.state.purchases,initial.state.purchases);assert.deepEqual(after.state.sessions,initial.state.sessions);
- const query={name:shared.name},draftId=searchDraftId(user.id,'synthetic-history'),source='https://www.jiuhuar.com/craftbeer/synthetic.html';
+ const query={name:shared.name},draftId=searchDraftId(user.id,'synthetic-history'),source='https://www.mahou.com/craftbeer/synthetic.html';
  const outcome={status:'待核对',values:[shared.name,...Array(29).fill('')],sources:[{url:source,label:'Synthetic source'}],candidates:[],mode:'searchpro',identity:{name:shared.name,brewery:shared.brewery},review:{testedAt:new Date().toISOString(),identity:'matched',warning:'',evidence:[]},mediaCandidates:[{field:6,url:'http://127.0.0.1/not-public',sourceUrl:source,label:'Synthetic unsafe candidate',kind:'label',status:'needs_review'}],searchPro:{pages:[{url:source,label:shared.brewery+' '+shared.name,snippet:shared.brewery+' '+shared.name+' 苦度(IBU): 70',images:[]}]}};
  const createdAt=new Date(),matchScope=researchMatchScope(query,user.permissions,await librarySignature(db),shared);
  await db.collection('catalog_search_drafts').insertOne({_id:draftId as any,name:query.name,createdBy:user.id,permissionScope:JSON.stringify(user.permissions),createdAt,matchQuery:query,matchBeerId:shared.id,matchScope,outcome});
@@ -50,7 +50,7 @@ cookie=managerCookieName+'='+await createManagerSession('catalog-manager');
 
  // Use the real allowed-CDN reader and GridFS pipeline, replacing only its public
  // HTTP response with generated pixels. No request can leave this process.
- const imageUrl='https://file1.jiuhuar.com/synthetic-research-photo.png';
+ const imageUrl='https://www.mahou.com/synthetic-research-photo.png';
  const imageBytes=await sharp({create:{width:960,height:900,channels:3,background:'#286244'}}).png().toBuffer();
  const imageCandidate={field:7,url:imageUrl,sourceUrl:source,label:shared.name+' synthetic product photo',kind:'product-photo',status:'needs_review',productScoped:true,manualConfirmation:true};
  await db.collection('catalog_search_drafts').updateOne({_id:draftId as any},{$push:{'outcome.mediaCandidates':imageCandidate}});

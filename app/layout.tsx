@@ -4,7 +4,7 @@ import "./brand-theme.css";
 import "./experience-theme.css";
 import "./ui-clarity.css";
 import FeedbackWidget from './feedback-widget';
-import DevelopmentJourney from './development-journey';
+import {WorkspaceSettingsProvider} from './workspace-settings';
 import './usability-preview.css';
 import './workspace-density.css';
 import {resolveDevelopmentJourneyStart} from '@/lib/development-journey';
@@ -31,9 +31,17 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // The public store proxy serves no supplier routes. Private installations still do.
+  const settings = {
+    startedAt: resolveDevelopmentJourneyStart(process.env.DEVELOPMENT_STARTED_AT),
+    supplierLogin: process.env.APP_PUBLIC_ORIGIN?.replace(/\/+$/, '') !== 'https://test.naughtymonkey.cn',
+  };
   return (
     <html lang="zh-CN">
-      <body className="antialiased"><DevelopmentJourney startedAt={resolveDevelopmentJourneyStart(process.env.DEVELOPMENT_STARTED_AT)}/>{children}<FeedbackWidget /></body>
+      <body className="antialiased">
+        <WorkspaceSettingsProvider settings={settings}>{children}</WorkspaceSettingsProvider>
+        <FeedbackWidget />
+      </body>
     </html>
   );
 }

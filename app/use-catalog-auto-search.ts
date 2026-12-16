@@ -5,7 +5,7 @@ import {draftSearchFingerprint,draftSearchInput,mergeDraftResearch,type SearchDr
 import {catalogSearchState} from '@/lib/catalog-search-state';
 import {observe,observationFetch} from './operations-observation-client';
 export type DraftSearchState={phase:'waiting'|'searching'|'done'|'error';message:string;fingerprint:string;progress?:SearchProgress};
-export default function useCatalogAutoSearch<T extends SearchDraftRow&{dirty?:boolean;status?:string}>(rows:T[],setRows:Dispatch<SetStateAction<T[]>>,paused:boolean,scopeKey=''){
+export default function useCatalogAutoSearch<T extends SearchDraftRow&{dirty?:boolean;status?:string}>(rows:T[],setRows:Dispatch<SetStateAction<T[]>>,paused:boolean,scopeKey='',onClassifications?:(items:import('@/lib/catalog-classifications').ClassificationOption[])=>void){
  const [states,setStates]=useState<Record<string,DraftSearchState&{scopeKey:string}>>({}),[tick,setTick]=useState(0),[manual,setManual]=useState<Record<string,{fingerprint:string;beerId?:string;scopeKey:string}>>({});
  const latestRows=useRef(rows),activeScope=useRef(scopeKey);latestRows.current=rows;activeScope.current=scopeKey;
  const rowKey=(id:string)=>JSON.stringify([scopeKey,id]);
@@ -36,6 +36,7 @@ export default function useCatalogAutoSearch<T extends SearchDraftRow&{dirty?:bo
     if(result.status===429&&attempt<3){retryTimer=setTimeout(()=>void run(attempt+1),1000);return;}
     if(result.status<200||result.status>=300)throw Error(data.message||'搜索失败');
     if(!data.outcome||!data.draftKey)throw Error('未取得完整搜集回执，当前资料已保留；请主动重试。');
+    if(data.outcome.classifications?.length)onClassifications?.(data.outcome.classifications);
     handled.current.set(rowKey(job.id),job.fingerprint);
     setRows(old=>old.map(row=>activeScope.current===scopeKey&&row.id===job.id&&row.beerId===job.beerId&&draftSearchFingerprint(row)===job.fingerprint?{...mergeDraftResearch(row,data.outcome!,data.draftKey!),dirty:true}:row));
     const count=[1,2,3,4,5,26].filter(i=>data.outcome!.values[i]).length;

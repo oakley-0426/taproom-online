@@ -1,8 +1,9 @@
 import {createPublicPageReader} from './public-product-page';
 import {reviewedPageHosts as hosts,breweryOfficialHosts} from './catalog-media-sources';
 import {ratingResearchSources} from './catalog-rating';
-import {primaryResearchName} from './catalog-research-plan';
-import {mediaUrl,productTextMatches,productPageExcerpt,discoverMedia,discoverProductFacts,canCollectProductSource,
+import {conflictingImageEdition} from './catalog-image-identity';
+import {imageNameCore,primaryResearchName} from './catalog-research-plan';
+import {mediaUrl,imageNameMatches,productTextMatches,productPageExcerpt,discoverMedia,discoverProductFacts,canCollectProductSource,
  decodeMediaText as decode,decodedPath,productPath,type MediaCandidate,type ProductPageFact,type ProductSourceEvidence,type PublicPageReader} from './catalog-media';
 
 // Known publishers receive the same DNS pinning and public-address checks as new publishers.
@@ -10,10 +11,10 @@ export const reviewedProductPage=createPublicPageReader({acceptUrl:(value,initia
  const url=new URL(value),source=new URL(initial);
  return hosts.has(url.hostname)&&!!mediaUrl(value)&&!url.port&&url.hostname.replace(/^www\./,'')===source.hostname.replace(/^www\./,'');
 }});
-type ProductCollectionSession={pages:Map<string,ReturnType<typeof reviewedProductPage>>;linked:Set<string>;sitemapAttempted:boolean;publicReader?:PublicPageReader;evidence?:ProductSourceEvidence[]};
+type ProductCollectionSession={pages:Map<string,ReturnType<typeof reviewedProductPage>>;retryPages:Set<string>;linked:Set<string>;sitemapAttempted:boolean;publicReader?:PublicPageReader;evidence?:ProductSourceEvidence[]};
 // Share page reads and fallback budgets within one beer search, never across users or requests.
 export function createProductDataCollector(publicReader?:PublicPageReader,evidence?:ProductSourceEvidence[]){
- const session:ProductCollectionSession={pages:new Map(),linked:new Set(),sitemapAttempted:false,publicReader,evidence};
+ const session:ProductCollectionSession={pages:new Map(),retryPages:new Set(),linked:new Set(),sitemapAttempted:false,publicReader,evidence};
  return (urls:string[],name:string,brewery='',signal?:AbortSignal,manualReview=false)=>collectProductData(urls,name,brewery,signal,manualReview,session);
 }
 export async function collectProductData(sourceUrls:string[],productName:string,brewery='',signal?:AbortSignal,manualReview=false,session?:ProductCollectionSession){
@@ -21,13 +22,37 @@ export async function collectProductData(sourceUrls:string[],productName:string,
  const pageSources:{url:string;snippet:string}[]=[],pageFailures:{url:string;message:string}[]=[];
  const seen=new Set<string>();
  const linked=session?.linked||new Set<string>();
+ const core=imageNameCore(productName);
  const readPage=(url:string,format:'html'|'sitemap'='html')=>{
   const key=format+':'+url,cached=session?.pages.get(key);if(cached)return cached;
-  const pending=hosts.has(new URL(url).hostname)?reviewedProductPage(url,signal,format):session?.publicReader?session.publicReader(url,signal,format):Promise.reject(Error('不支持的产品页'));session?.pages.set(key,pending);return pending;
+  const target=new URL(url);
+  const request=hosts.has(target.hostname)?reviewedProductPage(url,signal,format):session?.publicReader?session.publicReader(url,signal,format):Promise.reject(Error('不支持的产品页'));
+  if(!session)return request;
+  const pending=request.catch(error=>{
+   // A transient failure in the text stage must not hide a product's images.
+   // A later stage may re-read at most two exact pages once per search.
+   const interrupted=error?.name==='TimeoutError'||['ETIMEDOUT','ECONNRESET','ERR_STREAM_PREMATURE_CLOSE'].includes(error?.code);
+   const path=decodedPath(target.pathname);
+   if(interrupted&&format==='html'&&!signal?.aborted&&!session.retryPages.has(key)&&session.retryPages.size<2&&
+    imageNameMatches(path,core)&&!conflictingImageEdition(path,productName)){
+    session.retryPages.add(key);
+    session.pages.delete(key);
+   }
+   throw error;
+  });
+  session.pages.set(key,pending);
+  return pending;
  };
  const supported=[...new Set(sourceUrls)].filter(value=>{try{const url=new URL(value),evidence=session?.evidence?.find(p=>p.url===value);if(!mediaUrl(value)||url.port||!hosts.has(url.hostname)&&!(session?.publicReader&&evidence&&canCollectProductSource(evidence,productName,brewery)))return false;const bid=url.hostname.replace(/^www\./,'')==='untappd.com'?url.pathname.match(/^\/b\/[^/]+\/(\d+)/)?.[1]:null;const key=bid?'untappd:'+bid:url.href;if(seen.has(key))return false;seen.add(key);return true;}catch{return false;}});
  const officialHosts=breweryOfficialHosts(brewery);
- const priority=(value:string)=>{const u=new URL(value);return (officialHosts.includes(u.hostname.replace(/^www\./,''))?10:0)+(productTextMatches(decodedPath(u.pathname),primaryResearchName(productName))?4:0)+(/\/(?:products?|product-page)\//.test(u.pathname)?4:productPath.test(u.pathname)?2:0)-(u.hostname.replace(/^www\./,'')==='untappd.com'?1:0);};
+ const priority=(value:string)=>{
+  const u=new URL(value),host=u.hostname.replace(/^www\./,''),path=decodedPath(u.pathname);
+  const title=session?.evidence?.find(page=>page.url===value)?.label||'';
+  if(conflictingImageEdition(path+' '+title,productName))return -20;
+  const exact=imageNameMatches(path,core),named=imageNameMatches(title,productName);
+  return (officialHosts.includes(host)?exact||named?10:3:0)+(exact?6:0)+(named?4:0)+
+   (/\/(?:products?|product-page)\//.test(u.pathname)?4:productPath.test(u.pathname)?2:0)-(host==='untappd.com'?1:0);
+ };
  await Promise.all(ratingResearchSources(supported.sort((a,b)=>priority(b)-priority(a)).map(url=>({url})),8).map(({url:sourceUrl})=>sourceUrl).map(async sourceUrl=>{
   signal?.throwIfAborted();
   let url:URL;try{url=new URL(sourceUrl);}catch{return;}

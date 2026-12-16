@@ -7,7 +7,7 @@ import {
 } from "./youzan-client";
 
 type Range = { start: string; end: string; policy?: string };
-type Source = "orders" | "refunds";
+import {salesSourceWindow, type SalesSourceKind as Source, type SalesWindow} from "./youzan-sales-window";
 type Coverage = { checkedAt: string; orderUpdatedAt: string; refundIds: string[]; complete: boolean };
 type SalesRecord = {
   _id: string; kind?: "order" | "refund" | "window" | "changes";
@@ -15,7 +15,7 @@ type SalesRecord = {
   refundCoverage?: Coverage; refundRecheckAt?: string;
   lineSeen?: { oid: string; latestAt: string; quantity: number }[];
   day?: string; start?: string; end?: string; dataStart?:string; dataEnd?:string; policy?: string; windowObservedAt?: string;
-  ordersAt?: string; refundsAt?: string; through?: string; syncedAt?: string; firstStart?: string;
+  ordersAt?: string; refundsAt?: string; sources?:SalesWindow["sources"]; through?: string; syncedAt?: string; firstStart?: string;
 };
 export type SalesSyncStatus = Record<Source, "ok" | "failed">;
 const records = (db: Db) => db.collection<SalesRecord>("youzan_sales_records");
@@ -74,8 +74,20 @@ async function markWindow(db: Db, session: ClientSession, day: string, range: Ra
   const same = prior?.start === range.start && prior?.end === range.end && prior.policy === range.policy;
   if (!same && (prior?.windowObservedAt ?? "") > at) return;
   const mark = source === "orders" ? "ordersAt" : "refundsAt";
+  const other = source === "orders" ? "refunds" : "orders";
+  const from = range.policy ? day+" 02:00:00" : range.start;
+  const samePolicy=prior?.policy===range.policy;
+  const previous:SalesWindow|null=prior?.start&&prior.end&&samePolicy?{
+    day,start:prior.start,end:prior.end,dataStart:prior.dataStart,dataEnd:prior.dataEnd,
+    ordersAt:prior.ordersAt,refundsAt:prior.refundsAt,sources:prior.sources,
+  }:null;
+  const retained=previous?salesSourceWindow(previous,other):null;
+  const current=previous?salesSourceWindow(previous,source):null;
+  const observed={start:range.start,end:range.end,dataStart:from,dataEnd:range.end,observedAt:at};
+  const sources={...(retained?{[other]:retained}:{}),
+    [source]:current&&current.start===range.start&&current.end>range.end?current:observed};
   await col.updateOne(key, {
-    $set: { kind: "window", day, start: range.start, end: range.end, dataStart:range.policy?day+" 02:00:00":range.start, dataEnd:range.end, ...(range.policy ? {policy:range.policy} : {}) },
+    $set: { kind: "window", day, start: range.start, end: range.end, dataStart:from, dataEnd:range.end, sources, ...(range.policy ? {policy:range.policy} : {}) },
     $max: { [mark]: at, windowObservedAt: at },
     ...(!same ? { $unset: { [source === "orders" ? "refundsAt" : "ordersAt"]: "" } } : {}),
   }, { session, upsert: true });
@@ -139,12 +151,12 @@ async function checkRefunds(db: Db, now: Date, user?: AuthorizedActor) {
       for (const refund of refunds) await putRefund(db, session, refund, at, false);
       const refundIds = refunds.map(r => r.refundId).sort();
       const known = await col.find({ kind: "refund", "refund.tid": order.tid }, { session, projection: { refund: 1 } }).toArray();
-      const ids = new Set(refundIds), oids = new Set(order.items.map(i => i.oid));
+      const ids = new Set(refundIds);
       const settled = known.flatMap(row => row.refund && isYouzanRefundSuccess(row.refund.status) ? [row.refund] : []);
       const complete = [0, 2, 12].includes(order.refundState ?? -1) &&
         (order.refundState === 0 ? settled.length === 0 : settled.length > 0) &&
         known.every(row => row.refund && ids.has(row.refund.refundId)) &&
-        settled.every(r => r.complete && r.lines.every(l => oids.has(l.oid)));
+        settled.every(r => r.orderRefundFen != null || (r.orderRefundFen === undefined && r.complete));
       const refundCoverage: Coverage = { checkedAt: at, orderUpdatedAt: order.updatedAt, refundIds, complete };
       await col.updateOne({ _id: candidate._id }, complete ?
         { $set: { refundCoverage }, $unset: { refundRecheckAt: "" } } :
@@ -173,9 +185,12 @@ export async function syncYouzanSalesDay(db: Db, day: string, range: Range, now 
 export async function hasFinalSalesWindow(db: Db, day: string, window: Range) {
   const row = await records(db).findOne({ _id: "window/" + day });
   const earliest = epoch(window.end) + 30_000;
-  return row?.start === window.start && row.end === window.end &&
-    row.policy === window.policy &&
-    Date.parse(row.ordersAt ?? "") >= earliest && Date.parse(row.refundsAt ?? "") >= earliest;
+  if(!row?.start||!row.end||row.policy!==window.policy)return false;
+  const saved={...row,day,start:row.start,end:row.end};
+  return (["orders","refunds"] as const).every(source=>{
+    const coverage=salesSourceWindow(saved,source);
+    return coverage?.start===window.start&&coverage.end===window.end&&Date.parse(coverage.observedAt)>=earliest;
+  });
 }
 
 export function nextYouzanChangeRange(through: string | undefined, firstStart: string, now: Date): Range | null {

@@ -154,3 +154,7 @@
 .yz-kpi-link:focus-visible { outline:2px solid currentColor; outline-offset:3px; }
 
 .yz-review-dialog > [data-slot="dialog-header"], .yz-review-dialog > .yz-review-nav { flex-shrink:0; }
+
+.yz-supply-gaps summary { cursor:pointer; min-height:44px; line-height:1.6; padding-block:10px; color:var(--nm-green,#275b42); font-weight:600; }
+.yz-supply-gaps p { margin:0; border-top:1px solid var(--nm-line,#dce3dc); }
+.yz-supply-gaps a { display:block; padding:10px 0; }

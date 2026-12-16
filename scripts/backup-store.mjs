@@ -3,7 +3,7 @@ import {createHash, randomUUID} from 'node:crypto';
 import {mkdir, readFile, writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {BSON} from 'mongodb';
-import {slots, validate} from '../lib/domain.ts';
+import {slots, successionSlot, validate} from '../lib/domain.ts';
 import {purchaseOrders} from '../lib/purchase-orders.ts';
 import {createIndexes,createObservationTtlIndex} from './mongo.mjs';
 import {validObservationDocument,validObservationSettingsDocument} from '../lib/operations-observation-db.ts';
@@ -23,6 +23,7 @@ const youzanReportCollections=['youzan_report_days','youzan_report_orders'];
 const dailyNotificationCollections=['daily_report_settings','daily_report_deliveries'];
 const bookingCollections=['booking_payment_invoices','booking_payment_files','booking_payment_proofs'];
 const observationCollections=['operations_observation_events','operations_observation_settings'];
+const tableOrderCollections = ['table_order_tables','table_orders','table_order_requests','table_order_products','table_order_groups'];
 export const backupCollections = Object.freeze([
   'store_meta', 'beers', 'kegs', 'tap_sessions', 'keg_events', 'daily_reports',
   'stocktakes', 'idempotency_requests', 'users', 'suppliers', 'beer_images',
@@ -38,7 +39,7 @@ export const backupCollections = Object.freeze([
   ...preparationCollections,
   ...supplierCollections,
   'supplier_settlements', 'supplier_purchase_demands', 'succession_plans', 'supplier_direct_logistics',
-  ...observationCollections, ...bookingCollections, ...dailyNotificationCollections, ...youzanReportCollections, 'youzan_sales_records',
+  ...observationCollections, ...bookingCollections, ...dailyNotificationCollections, ...youzanReportCollections, 'youzan_sales_records', ...tableOrderCollections, 'purchase_order_trash', 'purchase_order_originals',
 ]);
 // This development-only marker belongs to the isolated runtime, never restored business data.
 export const backupSessionCollections=Object.freeze(['auth_sessions','login_attempts','supplier_auth_sessions','supplier_login_attempts']);
@@ -90,6 +91,13 @@ function inspectSupplierIntakeFile(file,compact=false){
   if(file.recognition!==undefined){requireValue(file.kind==='purchase-order','供应商原单识别不能引用产品图片');inspectSupplierRecognition(file.recognition);}
   const {dataBase64,...metadata}=file;
   return {...metadata,verifiedSize:size,verifiedSha256:digest};
+}
+function inspectOrderOriginal(image){
+  const {dataBase64,...metadata}=image;
+  requireValue(typeof dataBase64==='string'&&dataBase64.length>0&&dataBase64.length<=6990508,'订购原图长度无效');
+  const bytes=Buffer.from(dataBase64,'base64');
+  requireValue(bytes.length<=5*1024*1024&&bytes.toString('base64')===dataBase64&&sha256(bytes)===image.sha256,'订购原图编码或摘要校验失败');
+  return metadata;
 }
 function inspectFeishuVersion(version, compact = false) {
   requireValue(exactKeys(version,['_id','sourceId','fingerprint','fields','files','warnings','createdAt','createdBy',...(compact?['verifiedFingerprint']:[])]) && Array.isArray(version.fields) && version.fields.length <= 200 && Array.isArray(version.files) && Array.isArray(version.warnings) && version.warnings.length <= 40 && version.warnings.every(value=>typeof value==='string'), '备份飞书审批版本字段或警告无效');
@@ -255,7 +263,7 @@ function validateRelations(c,compact) {
     requireValue(Number.isInteger(binding.tap) && binding.tap >= 1 && binding.tap <= 20 && (binding.slot === '' || positions.has(binding.slot)), '酒头或销售位超出范围');
   }
   for(const purchase of c.purchases??[])requireValue(purchase.id===purchase._id,'业务 ID 与文档 ID 不一致：purchases');
-  validate({beers:c.beers, kegs: c.kegs, sessions: c.tap_sessions,purchases:c.purchases??[]});
+  validate({boardSlotOrder:meta.boardSlotOrder,beers:c.beers, kegs: c.kegs, sessions: c.tap_sessions,purchases:c.purchases??[]});
   for (const supplier of c.suppliers) requireValue(Array.isArray(supplier.beerIds) && supplier.beerIds.every(id => beers.has(id)), '供应商酒款关联无效');
   const suppliers = new Set(c.suppliers.map(doc => doc._id));
   const supplierAccounts=new Map(),supplierAccountIds=new Set(),supplierLoginKeys=new Set(),allSupplierMembers=new Map((c.supplier_accounts??[]).map(account=>[account._id,account]));
@@ -439,16 +447,37 @@ function validateRelations(c,compact) {
     else{const purchase=(c.purchases??[]).find(p=>p._id===supply.purchaseId);requireValue(supply.kind==='purchase'&&exactKeys(supply,['kind','purchaseId','unit','shipmentId'])&&purchase&&(!nextBeerId||purchase.beerId===nextBeerId)&&Number.isSafeInteger(supply.unit)&&supply.unit>=1&&supply.unit<=purchase.count,'接续采购数量关联无效');if(supply.shipmentId)requireValue((c.supplier_intake_submissions??[]).some(source=>source.items.some(item=>item.purchaseId===supply.purchaseId)&&(source.shipments??[]).some(batch=>batch.id===supply.shipmentId)),'接续发货批次关联无效');}
   };
   for(const plan of c.succession_plans??[]){
-    requireValue(exactKeys(plan,['_id','id','slotId','version','nextBeerId','expectedOn','liters','preparationDays','supply','reviewReason','createdAt','createdBy','updatedAt','updatedBy','history','mutations'])&&plan._id===plan.slotId&&positions.has(plan.slotId)&&!successionSlots.has(plan.slotId)&&typeof plan.id==='string'&&plan.id.startsWith('succession-')&&Number.isSafeInteger(plan.version)&&plan.version>=1,'接续计划身份、销售位或版本无效');successionSlots.add(plan.slotId);
+    requireValue((!Object.hasOwn(plan,'boardSelection')||typeof plan.boardSelection==='boolean')&&exactKeys(plan,['_id','id','slotId','version','boardSelection','nextBeerId','expectedOn','liters','preparationDays','supply','reviewReason','createdAt','createdBy','updatedAt','updatedBy','history','mutations'])&&plan._id===plan.slotId&&positions.has(plan.slotId)&&!successionSlots.has(plan.slotId)&&typeof plan.id==='string'&&plan.id.startsWith('succession-')&&Number.isSafeInteger(plan.version)&&plan.version>=1,'接续计划身份、销售位或版本无效');successionSlots.add(plan.slotId);
     requireValue((plan.nextBeerId===''||beers.has(plan.nextBeerId))&&(plan.expectedOn===''||/^\d{4}-\d{2}-\d{2}$/.test(plan.expectedOn))&&(plan.liters===null||Number.isFinite(plan.liters)&&plan.liters>0&&plan.liters<=1000)&&(plan.preparationDays===null||Number.isSafeInteger(plan.preparationDays)&&plan.preparationDays>=0&&plan.preparationDays<=365)&&users.has(plan.createdBy)&&users.has(plan.updatedBy)&&isoTime(plan.createdAt)&&isoTime(plan.updatedAt)&&typeof plan.reviewReason==='string','接续计划酒款、日期或审计无效');
     successionSupply(plan.supply,plan.nextBeerId);
     if(plan.nextBeerId&&plan.supply){const key=plan.supply.kind==='keg'?'keg:'+plan.supply.kegId:'purchase:'+plan.supply.purchaseId+':'+plan.supply.unit;requireValue(!successionClaims.has(key),'接续供给重复分配');successionClaims.add(key);}
     requireValue(Array.isArray(plan.history)&&plan.history.length>0&&Array.isArray(plan.mutations),'接续计划历史缺失');
-    for(const h of plan.history){requireValue(['save','cancel','mounted','unexpected_mount'].includes(h.action)&&users.has(h.by)&&isoTime(h.at),'接续计划历史办理人或日期无效');for(const snapshot of [h.before,h.after])if(snapshot){requireValue(snapshot.nextBeerId===''||beers.has(snapshot.nextBeerId),'接续历史酒款引用无效');successionSupply(snapshot.supply,snapshot.nextBeerId);}if(h.sessionId)requireValue(c.tap_sessions.some(binding=>binding.id===h.sessionId&&binding.kegId===h.kegId&&binding.slot===plan.slotId),'接续历史实际绑定引用无效');}
+    for(const h of plan.history){requireValue(['save','cancel','mounted','unexpected_mount'].includes(h.action)&&users.has(h.by)&&isoTime(h.at),'接续计划历史办理人或日期无效');for(const snapshot of [h.before,h.after])if(snapshot){requireValue(snapshot.nextBeerId===''||beers.has(snapshot.nextBeerId),'接续历史酒款引用无效');successionSupply(snapshot.supply,snapshot.nextBeerId);}if(h.sessionId)requireValue(c.tap_sessions.some(binding=>binding.id===h.sessionId&&binding.kegId===h.kegId&&successionSlot(meta,binding)===plan.slotId),'接续历史实际绑定引用无效');}
     for(const mutation of plan.mutations)requireValue(sha256Value(mutation.key)&&sha256Value(mutation.fingerprint)&&object(mutation.result),'接续请求指纹无效');
   }
   for(const purchase of c.purchases??[]){requireValue(suppliers.has(purchase.supplierId),'采购供应商引用无效');for(const record of purchase.paymentRecords||[])requireValue(users.has(record.recordedBy),'采购付款记录引用无效的内部办理人');}
   const purchases=new Set((c.purchases??[]).map(doc=>doc._id)),importedPurchases=new Set();
+  // Recycled orders retain complete original rows and source deduplication.
+  // Financial, inventory and other operational references still require active purchases.
+  const recycledPurchaseIds=new Set();
+  for(const item of c.purchase_order_trash??[]){
+    requireValue(item._id===item.orderId&&limitedText(item.orderId,200)&&limitedText(item.number,240)&&['explicit','image-import','legacy-single'].includes(item.source)&&['deleted','restored'].includes(item.status)&&Number.isSafeInteger(item.version)&&item.version>=1&&Array.isArray(item.purchases)&&item.purchases.length>0&&Array.isArray(item.purchaseIds)&&item.purchaseIds.length===item.purchases.length&&new Set(item.purchaseIds).size===item.purchaseIds.length&&Array.isArray(item.positions)&&item.positions.length===item.purchases.length&&item.positions.every(v=>Number.isSafeInteger(v)&&v>=0),'订单回收原件身份或位置无效');
+    requireValue(users.has(item.deletedBy)&&limitedText(item.deletedByName,240)&&isoTime(item.deletedAt)&&limitedText(item.reason,500)&&Array.isArray(item.history)&&item.history.length>0&&item.history.every(h=>['delete','restore'].includes(h.action)&&users.has(h.by)&&limitedText(h.name,240)&&isoTime(h.at)&&limitedText(h.reason,500))&&item.history.at(-1).action===(item.status==='deleted'?'delete':'restore'),'订单回收操作记录无效');
+    validate({beers:c.beers,kegs:[],sessions:[],purchases:item.purchases});
+    requireValue(item.purchases.every((p,index)=>p.id===item.purchaseIds[index]&&suppliers.has(p.supplierId)&&p.receiptIds.length===0&&p.logistics==='reserved'&&p.paymentStatus==='unpaid'&&!p.paymentRecords?.length&&!p.paymentOpeningBalanceCents&&!p.booking?.settled&&!p.booking?.checkedQuantity&&!p.booking?.checkedCents&&!p.booking?.history.some(event=>event.kind==='payment')&&!p.sourceItem?.submissionId&&p.booking?.sourcePaymentStatus!=='已付款'),'订单回收原件包含不可删除业务事实');
+    const groups=purchaseOrders({beers:c.beers,purchases:item.purchases},{imports:(c.purchase_import_sources??[]).map(source=>({id:source._id,name:source.name,registered:source.registered}))});
+    requireValue(groups.length===1&&groups[0].id===item.orderId&&groups[0].number===item.number,'回收订单分组身份不一致');
+    if(item.status==='deleted')for(const id of item.purchaseIds){requireValue(!purchases.has(id)&&!recycledPurchaseIds.has(id),'回收订单与活跃明细重复');recycledPurchaseIds.add(id);}
+  }
+
+  const originalKeys=new Set();
+  const sourceOrders=new Set([...(c.purchases??[]).map(p=>p.orderRef?.id),...(c.purchase_order_trash??[]).map(t=>t.orderId)]);
+  for(const image of c.purchase_order_originals??[]){
+    requireValue(limitedText(image.orderId,200)&&sourceOrders.has(image.orderId)&&typeof image.source==='string'&&/^[a-zA-Z0-9-]{1,64}$/.test(image.source),'订购原图的订单或来源无效');
+    const key=JSON.stringify([image.orderId,image.source]);requireValue(!originalKeys.has(key),'订购原图来源重复');originalKeys.add(key);
+    requireValue(limitedText(image.name,120)&&['image/png','image/jpeg','image/webp'].includes(image.mimeType)&&sha256Value(image.sha256),'订购原图元数据无效');
+    if(!compact)inspectOrderOriginal(image);
+  }
   const invoiceFiles=new Set((c.booking_payment_files??[]).map(file=>file._id));
   const invoiceProofs=new Map((c.booking_payment_proofs??[]).map(proof=>[proof._id,proof]));
   const invoices=new Map((c.booking_payment_invoices??[]).map(doc=>[doc._id,doc]));
@@ -473,7 +502,7 @@ function validateRelations(c,compact) {
     requireValue(Number.isSafeInteger(source.size)&&source.size>0&&source.size<=5*1024*1024&&source.size===size&&sha256===source.sha256&&(compact||bytes.toString('base64')===source.imageBase64),'订购图片原件长度或摘要无效');
     const registration=source.registered;
     requireValue(registration===null||registration&&registration.sourceId===source._id&&users.has(registration.by)&&typeof registration.at==='string'&&Number.isFinite(Date.parse(registration.at))&&typeof registration.fingerprint==='string'&&/^[a-f0-9]{64}$/.test(registration.fingerprint)&&Array.isArray(registration.purchaseIds)&&registration.purchaseIds.length>0&&registration.purchaseIds.length<=20,'订购图片采购登记标记无效');
-    if(registration)for(const id of registration.purchaseIds){requireValue(purchases.has(id)&&!importedPurchases.has(id),'订购图片采购引用缺失或重复');importedPurchases.add(id);}
+    if(registration)for(const id of registration.purchaseIds){requireValue((purchases.has(id)||recycledPurchaseIds.has(id))&&!importedPurchases.has(id),'订购图片采购引用缺失或重复');importedPurchases.add(id);}
   }
   const feishuSources=new Map((c.feishu_approval_sources??[]).map(doc=>[doc._id,doc]));
   const feishuVersions=new Map((c.feishu_approval_versions??[]).map(doc=>[doc._id,doc]));
@@ -635,7 +664,10 @@ export async function restoreBackup(client, payload, target, current) {
 }
 
 function streamHelpers(){
-  const beforeSalesRecords=backupCollections.filter(name=>name!=='youzan_sales_records');
+  const beforeOrderOriginals=backupCollections.filter(name=>name!=='purchase_order_originals');
+  const beforeOrderTrash=beforeOrderOriginals.filter(name=>name!=='purchase_order_trash');
+  const beforeTableOrders=beforeOrderTrash.filter(name=>!tableOrderCollections.includes(name));
+  const beforeSalesRecords=beforeTableOrders.filter(name=>name!=='youzan_sales_records');
   const beforeYouzan=beforeSalesRecords.filter(name=>!youzanReportCollections.includes(name));
   const beforeNotifications=beforeYouzan.filter(name=>!dailyNotificationCollections.includes(name));
   const beforeBooking=beforeNotifications.filter(name=>!bookingCollections.includes(name));
@@ -653,5 +685,5 @@ function streamHelpers(){
   const beforeImports=beforeLifecycle.filter(name=>name!=='purchase_import_sources');
   const beforePurchases=beforeImports.filter(name=>name!=='purchases');
   const beforeFeedback = beforePurchases.filter(name => !feedbackCollections.includes(name));
-  return {collections:backupCollections,legacyCollectionLists:[beforeSalesRecords,beforeYouzan,beforeNotifications,beforeBooking,beforeObservation,beforeDirect,beforeDemands,beforeSuccession,beforeBoth,beforeSettlement,beforePortalDevelopment,beforeSupplierAccounts,beforePreparation,beforeFeishu,beforeLifecycle,beforeImports,beforePurchases,beforeFeedback,beforeFeedback.filter(name=>!['permission_templates','permission_audit'].includes(name))],excludedCollections:backupExcludedCollections,sessionCollections:backupSessionCollections,canonical,validateRelations,inspectFeishuVersion,inspectSupplierIntakeFile,validateObservationDocument:validObservationDocument,validateTarget,createIndexes};
+  return {collections:backupCollections,legacyCollectionLists:[beforeOrderOriginals,beforeOrderTrash,beforeTableOrders,beforeSalesRecords,beforeYouzan,beforeNotifications,beforeBooking,beforeObservation,beforeDirect,beforeDemands,beforeSuccession,beforeBoth,beforeSettlement,beforePortalDevelopment,beforeSupplierAccounts,beforePreparation,beforeFeishu,beforeLifecycle,beforeImports,beforePurchases,beforeFeedback,beforeFeedback.filter(name=>!['permission_templates','permission_audit'].includes(name))],excludedCollections:backupExcludedCollections,sessionCollections:backupSessionCollections,canonical,validateRelations,inspectFeishuVersion,inspectSupplierIntakeFile,inspectOrderOriginal,validateObservationDocument:validObservationDocument,validateTarget,createIndexes};
 }
