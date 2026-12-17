@@ -10,12 +10,12 @@ export type ReviewEditState = 'idle' | 'editing' | 'saving';
 type EditStateHandler = (state: ReviewEditState) => void;
 type Product = {
   key: string; title: string; sku: string; productId: string; skuId: string | null;
-  quantity: number; version: number; mapping: MappingPeriod | null;
+  quantity: number; sourceMl?:number|null; version: number; mapping: MappingPeriod | null;
   matchedBeerId: string | null; automatic: Pick<MappingPeriod,'kind'|'beerId'|'cupMl'> | null;
 };
 type Choices = { day: string; canEdit: boolean; products: Product[]; beers: { id: string; name: string }[] };
 const kinds = { beer: '杯装酒', packaged: '非杯装商品', nonBeer: '非酒商品' };
-const cupNames = { 330: '世涛杯（大肚杯）', 355: '直筒高脚杯（高脚杯）', 375: '特酷杯', 400: '标准杯（直杯）' };
+const cupNames = { 270: '收腰拉格杯', 440: '会员杯', 330: '世涛杯（大肚杯）', 355: '直筒高脚杯（高脚杯）', 375: '特酷杯', 400: '标准杯（直杯）' };
 
 function MappingEditor({day, product, beers, saved, cancel, refresh, onEditState}: {
   day: string; product: Product; beers: Choices['beers']; saved: () => void; cancel: () => void; refresh: () => void; onEditState?: EditStateHandler;
@@ -23,7 +23,7 @@ function MappingEditor({day, product, beers, saved, cancel, refresh, onEditState
   const original = product.mapping ?? product.automatic;
   const [kind, setKind] = useState<MappingPeriod['kind'] | ''>(original?.kind ?? '');
   const [beer, setBeer] = useState(original ? original.beerId ?? '' : product.matchedBeerId ?? '');
-  const priorMl = original?.cupMl;
+  const priorMl = product.sourceMl??original?.cupMl;
   const custom = priorMl != null && !(priorMl in cupNames);
   const [cup, setCup] = useState(custom ? 'custom' : priorMl?.toString() ?? '');
   const [customMl, setCustomMl] = useState(custom ? String(priorMl) : '');
@@ -62,17 +62,17 @@ function MappingEditor({day, product, beers, saved, cancel, refresh, onEditState
         options={[...(kind === 'packaged' ? [{id:'',label:'不关联酒款'}] : []),...beers.map(b=>({id:b.id,label:b.name+' · '+b.id}))]}
         onSelect={setBeer} showCreate={false} canCreate={false} createLabel="" onCreate={()=>{}}/>
     </div>}
-    {kind === 'beer' && <label>售卖杯型<select value={cup} disabled={busy} onChange={e=>setCup(e.target.value)}>
+    {kind === 'beer' && <label>售卖杯型<select value={cup} disabled={busy||!!product.sourceMl} onChange={e=>setCup(e.target.value)}>
       <option value="">采用售卖时已确认的杯型</option>{Object.entries(cupNames).map(([ml,name])=><option key={ml} value={ml}>{name} · {ml} mL</option>)}
       <option value="custom">其他已核实容量</option>
     </select></label>}
     {kind === 'beer' && cup === 'custom' && <label>每杯容量（mL）
       <Input type="number" inputMode="numeric" min={1} max={5000} step={1}
-        value={customMl} disabled={busy} onChange={e=>setCustomMl(e.target.value)}
+        value={customMl} disabled={busy||!!product.sourceMl} onChange={e=>setCustomMl(e.target.value)}
         aria-invalid={!!customMl && invalidCup} placeholder="填写已核实的毫升数"/>
       {customMl && invalidCup && <small>请输入 1 至 5000 之间的整数。</small>}
     </label>}
-    {kind === 'beer' && <p className="muted">原单明确标注杯型时优先采用原单。请按实际售卖容量填写。</p>}
+    {kind === 'beer' && <p className="muted">{product.sourceMl?'原单已明确每杯 '+product.sourceMl+' mL，关联酒款后按此容量计算。':'请按实际售卖容量填写，留空时仅使用有历史依据的准备杯型。'}</p>}
     <p className="muted">本次对应自 {day} 营业日起生效，直到下一条已确认的对应生效。</p>
     <div className="yz-map-actions">
       <Button type="button" disabled={busy || conflict || invalidCup || !dirty || !kind || (kind === 'beer' && !beer)} onClick={()=>void submit()}>{busy ? '正在保存…' : '保存商品对应'}</Button>
@@ -145,7 +145,7 @@ export default function YouzanProductMappings({day, onSaved, embedded = false, i
           return <li key={p.key}>
           <div className="yz-map-item"><div><strong>{p.title || '商品名称待核对'}</strong>{p.sku && <span> · {p.sku}</span>}
             <small>商品 {p.productId}{p.skuId && ' · 规格 '+p.skuId} · 数量 {p.quantity}</small>
-            <p>{effective ? [p.automatic && '自动识别',kinds[effective.kind],beerNames.get(effective.beerId ?? '') || effective.beerId,effective.cupMl && (effective.cupMl+' mL'),p.mapping && p.mapping.fromDay+' 起'].filter(Boolean).join(' · ') : '待对应'}</p>
+            <p>{effective ? [p.automatic && '自动识别',kinds[effective.kind],beerNames.get(effective.beerId ?? '') || effective.beerId,effective.kind==='beer' && (p.sourceMl??effective.cupMl) && ((p.sourceMl??effective.cupMl)+' mL'),p.mapping && p.mapping.fromDay+' 起'].filter(Boolean).join(' · ') : '待对应'}</p>
           </div>{editing!==p.key && <Button type="button" variant="outline" disabled={!!editing} onClick={()=>{setNotice('');edit(p.key);}}>{effective?'更正对应':'设置对应'}</Button>}</div>
           {editing===p.key && <MappingEditor day={day} product={p} beers={data.beers} saved={saved} cancel={()=>edit('')} refresh={refresh} onEditState={onEditState}/>}
         </li>;})}</ul>

@@ -3,10 +3,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DailySupplyGap } from '@/lib/daily-board-report';
 import { Button } from '@/components/ui/button';
-import type { YouzanOrder as Order } from '@/lib/youzan-client';
+import type {OrderOperator} from '@/lib/youzan-operators';
+import type { YouzanOrder } from '@/lib/youzan-client';
 import YouzanSalesAnalysis from './youzan-sales-analysis';
 import './youzan-daily-orders.css';
 
+type Order=YouzanOrder & {operators?:OrderOperator[]};
 type DailyOrders = {
   day: string;
   configured: boolean;
@@ -61,6 +63,8 @@ function OrderDetails({order,day}: {order: Order; day?: string}) {
       <span>{yuan.format(order.paymentFen / 100)}</span>
     </summary>
     <div className="youzan-order-info">
+      {!!order.operators?.length && <span>操作员　{order.operators.map(o=>
+        (o.markers?.join('、')||o.alias)+(o.username?' · '+o.username:'（未绑定）')).join('　/　')}</span>}
       <span>交易单创建时间 {order.createdAt ? displayTime(order.createdAt) : "未提供"}</span>
       <span>付款时间 {displayTime(order.paidAt)}</span>
       <span>交易成功时间 {order.succeededAt ? displayTime(order.succeededAt) : "未记录"}</span>
@@ -69,7 +73,7 @@ function OrderDetails({order,day}: {order: Order; day?: string}) {
     </div>
     {order.items.length > 0 ? <ul className="youzan-items">
       {order.items.map((item, index) => <li key={item.oid || index}>
-        <span>{item.title || '未提供商品名称'}</span><span>× {item.quantity}</span>
+        <span>{item.title || '未提供商品名称'}{item.skuName&&<small> · {item.skuName}</small>}</span><span>× {item.quantity}</span>
         <span>{yuan.format(item.paymentFen / 100)}</span>
       </li>)}
     </ul> : <p className="muted">该订单未返回商品明细。</p>}

@@ -1,7 +1,7 @@
 'use client';
 
 import {useEffect,useRef,useState} from 'react';
-import {AudioLines,CalendarDays,ChartColumn,Beer,Calculator,ChevronDown,ClipboardCheck,ClipboardList,FileText,LayoutGrid,LogOut,MessageSquare,MoreHorizontal,Package,Palette,Settings,ShoppingCart,UserRound,UsersRound} from 'lucide-react';
+import {AudioLines,CalendarDays,ChartColumn,LayoutDashboard,Beer,Calculator,ChevronDown,ClipboardCheck,ClipboardList,FileText,LayoutGrid,LogOut,MessageSquare,MoreHorizontal,Package,Palette,Settings,ShoppingCart,UserRound,UsersRound} from 'lucide-react';
 import {type PermissionSubject} from '@/lib/permissions';
 import {canNavigateTo,primaryNavigation,systemNavigation,systemNavigationGroups,type SystemPage,type WorkspaceView} from '@/lib/system-navigation';
 import {BrandLogo} from './brand';
@@ -9,8 +9,8 @@ import BuildIdentity from './build-identity';
 import {useStockCount} from './use-stock-count';
 import './workspace-navigation.css';
 
-const icons={'counter-orders':ClipboardList,'order-calendar':CalendarDays,'monthly-report':ChartColumn,'board-overview':LayoutGrid,succession:ClipboardCheck,procurement:ShoppingCart,preparation:ClipboardCheck,orders:ClipboardList,catalog:FileText,posters:Palette,taps:Beer,boards:LayoutGrid,stock:Package,count:ClipboardCheck,reports:FileText,suppliers:Package,beers:Beer,pricing:Calculator,feedback:MessageSquare,'tap-control':AudioLines,team:UsersRound,account:UserRound,'developer-feedback':MessageSquare,'system-management':Settings};
-const routePages=new Set<SystemPage>(['counter-orders','board-overview','succession','preparation','team','account','system-management','developer-feedback','monthly-report']);
+const icons={overview:LayoutDashboard,'counter-orders':ClipboardList,'order-calendar':CalendarDays,'monthly-report':ChartColumn,'board-overview':LayoutGrid,succession:ClipboardCheck,procurement:ShoppingCart,preparation:ClipboardCheck,orders:ClipboardList,catalog:FileText,posters:Palette,taps:Beer,boards:LayoutGrid,stock:Package,count:ClipboardCheck,reports:FileText,suppliers:Package,beers:Beer,pricing:Calculator,feedback:MessageSquare,'tap-control':AudioLines,team:UsersRound,account:UserRound,'developer-feedback':MessageSquare,'system-management':Settings};
+const routePages=new Set<SystemPage>(['overview','counter-orders','board-overview','succession','preparation','team','account','system-management','developer-feedback','monthly-report']);
 
 export default function SystemSidebar({user,current,onNavigate,stockCount,onLogout}:{user:PermissionSubject;current:SystemPage;onNavigate?:(view:WorkspaceView)=>void;stockCount?:number|null;onLogout?:()=>void}) {
   const stock=useStockCount(user,stockCount),navigation=useRef<HTMLElement|null>(null);

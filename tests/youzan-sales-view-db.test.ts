@@ -74,11 +74,11 @@ try{
   assert.deepEqual((await records.findOne({_id:'order/'+tid})).order,one);
   await records.updateOne({_id:'order/'+tid},{$set:{'order.items.0.skuName':'330 mL'}});
   assert.equal((await view(day)).analysis.totals.litres,9.9,'原始规格明确标注容量时优先采用原单');
-  for(const sku of ['440mL','收腰拉格杯 440 毫升']) {
+  for(const sku of ['440mL','收腰拉格杯 440 毫升','会员折扣440']) {
     await records.updateOne({_id:'order/'+tid},{$set:{'order.items.0.skuName':sku}});
     assert.equal((await view(day)).analysis.totals.litres,13.2,sku);
   }
-  for(const sku of ['会员折扣440','收腰拉格杯440','4x440ml','2L/440ml','440ml×4','400毫升/440mL']) {
+  for(const sku of ['收腰拉格杯440','4x440ml','2L/440ml','440ml×4','400毫升/440mL']) {
     await records.updateOne({_id:'order/'+tid},{$set:{'order.items.0.skuName':sku}});
     assert.equal((await view(day)).analysis.totals.litres,8.1,sku+' 仍采用人工核实容量');
   }

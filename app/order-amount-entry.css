@@ -1,0 +1,25 @@
+.order-amount-check {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .25rem .85rem;
+  font-size: .875rem;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  color: #405337;
+  overflow-wrap: anywhere;
+}
+.order-amount-check button {
+  min-height: 2.75rem;
+  max-width: 100%;
+  white-space: normal;
+  padding: .35rem .7rem;
+  border: 1px solid #bdcbb3;
+  background: #f6f8f1;
+  border-radius: .5rem;
+  color: #234820;
+  cursor: pointer;
+}
+.order-amount-check button:hover {background:#e7efdd}
+.order-amount-check button:focus-visible {outline: 2px solid #355336; outline-offset: 2px}

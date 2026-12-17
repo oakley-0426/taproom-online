@@ -6,7 +6,7 @@ import {Button} from '@/components/ui/button';
 import {Input} from '@/components/ui/input';
 import type {Count, Store} from '@/lib/domain';
 import type {Permission} from '@/lib/permissions';
-import {countLocation, countObservationRequest, inventoryCountReview, normalizeCountKegCode} from '@/lib/inventory-count-review';
+import {countLocation, countObservationRequest, inventoryCountReview, measuredMl, normalizeCountKegCode} from '@/lib/inventory-count-review';
 import './inventory-count-panel.css';
 
 type Props = {
@@ -72,17 +72,25 @@ function ActiveCount({count, s, busy, act, allowed, onOpenKeg, onFinish}: Props 
       <p>保存后结束本次盘点，差异仍需人工核查，不会自动更改库存。</p>
       <div className="row"><Button disabled={busy || !allowed('count.end')} onClick={async () => {if (await onFinish()) setConfirmFinish(false);}}>确认结束并保存差异</Button><Button variant="outline" disabled={busy} onClick={() => setConfirmFinish(false)}>继续核对</Button></div>
     </div>}
-    {allowed('count.participate') ? <CountObservationForm key={count.id} countId={count.id} busy={busy} act={act}/> : <p className="info-box">当前账号可查看本次盘点，记录实物核对需获得“参与盘点”权限。</p>}
+    {review.receipts.length>0 && <p className="info-box">盘点期间登记收货 {review.receipts.length} 桶，其中 {review.receipts.filter(id=>!count.seen.some(row=>row.id===id)).length} 桶还未扫码。新收货不在开始清单内，请另行核对。</p>}
+    {allowed('count.participate') ? <CountObservationForm key={count.id} s={s} count={count} busy={busy} act={act}/> : <p className="info-box">当前账号可查看本次盘点，记录实物核对需获得“参与盘点”权限。</p>}
     <CountReview s={s} count={count} onOpenKeg={onOpenKeg}/>
   </>;
 }
 
-function CountObservationForm({countId, busy, act}: {countId: string; busy: boolean; act: Props['act']}) {
+function CountObservationForm({count, s, busy, act}: {count: Count; s: Store; busy: boolean; act: Props['act']}) {
+  const [remaining, setRemaining] = useState('');
   const [code, setCode] = useState(''), [location, setLocation] = useState(''), [confirmed, setConfirmed] = useState(false);
   const [camera, setCamera] = useState(false), [cameraError, setCameraError] = useState(''), [feedback, setFeedback] = useState<Feedback>(null), [saving, setSaving] = useState(false);
   const lock = useRef(false), video = useRef<HTMLVideoElement>(null), codeInput = useRef<HTMLInputElement>(null);
   const inputId = useId();
-  function changeCode(value: string) {setCode(value); setLocation(''); setConfirmed(false); setCameraError('');}
+  let kegId='';
+  if(code.trim()) {
+    try {kegId=normalizeCountKegCode(code,window.location.origin);} catch { /* Do not warn while typing a partial code. */ }
+  }
+  const keg=s.kegs.find(row=>row.id===kegId);
+  const last=count.seen.find(row=>row.id===kegId)?.measurement;
+  function changeCode(value: string) {setCode(value); setLocation(''); setRemaining(''); setConfirmed(false); setCameraError('');}
   useEffect(() => {
     if (!camera) return;
     let stream: MediaStream | undefined, stopped = false, frame = 0;
@@ -126,10 +134,11 @@ function CountObservationForm({countId, busy, act}: {countId: string; busy: bool
     setFeedback(null);
     try {
       const observation = countObservationRequest({code, location, confirmed}, window.location.origin);
+      const ml=measuredMl(remaining.trim(),keg?.liters??0);
       lock.current = true; setSaving(true); setCamera(false);
-      const result = await act('countScan', {countId, ...observation});
+      const result = await act('countScan', {countId: count.id, ...observation, ...(ml===undefined?{}:{remaining:ml/1000})});
       if (!result) {setFeedback({ok: false, text: '本桶核对未能确认保存，输入已保留，请查看页面错误后重试。'}); return;}
-      setCode(''); setLocation(''); setConfirmed(false);
+      changeCode('');
       setFeedback({ok: true, text: `${observation.kegId} 已记录 · 实见${countLocation(observation.tap ? Number(observation.tap) : null)}。${result.message || ''} 请扫描下一桶并重新确认位置。`});
       requestAnimationFrame(() => codeInput.current?.focus());
     } catch (error) {setFeedback({ok: false, text: error instanceof Error ? error.message : '保存失败，输入已保留，请稍后重试。'});}
@@ -144,6 +153,12 @@ function CountObservationForm({countId, busy, act}: {countId: string; busy: bool
       {camera && <video ref={video} playsInline muted className="scan-video" aria-label="盘点扫码相机"/>}
       {cameraError && <p className="error-text" role="alert">{cameraError}</p>}
       <label htmlFor={inputId + '-location'}>本桶实物所在位置<select id={inputId + '-location'} value={location} onChange={event => {setLocation(event.target.value); setConfirmed(false);}}><option value="">请重新选择本桶位置</option><option value="cold">冷库</option>{Array.from({length: 20}, (_, index) => <option key={index} value={index + 1}>{index + 1}号酒头</option>)}</select></label>
+      {keg && (keg.status==='active'||keg.status==='partial') && <label htmlFor={inputId+'-remaining'}>
+        实测余量（升，选填，最多 {keg.liters} L）
+        <Input id={inputId+'-remaining'} inputMode="decimal" autoComplete="off" value={remaining} placeholder="未测请留空，空桶填 0"
+          onChange={e=>{setRemaining(e.target.value);setConfirmed(false);}}/>
+        <small className="muted">{last ? '上次实测 '+last.ml/1000+' L，留空保留原测量时间与读数。' : '只记录盘点时的余量，不会自动售罄或下枪。'}</small>
+      </label>}
       <label className="checkline"><input type="checkbox" checked={confirmed} disabled={!code.trim() || !location} onChange={event => setConfirmed(event.target.checked)}/>已核对当前桶号与“{location ? countLocation(location === 'cold' ? null : Number(location)) : '尚未选择的位置'}”实物一致</label>
       <Button disabled={!code.trim() || !location || !confirmed || busy || saving}>{saving ? '正在保存本桶核对…' : '记录本桶实物核对'}</Button>
     </fieldset>
@@ -169,6 +184,7 @@ function CountReview({s, count, onOpenKeg}: {s: Store; count: Count; onOpenKeg: 
       <div className="row"><button className="count-keg-link" type="button" onClick={() => onOpenKeg(row.id)}><strong>{row.id}</strong><span>{row.beerName}</span><small>查看酒桶详情</small></button><span className={'pill ' + (row.kind === 'matched' ? 'green' : 'amber')}>{reviewLabels[row.kind]}</span>{row.changes.length > 0 && <span className="pill neutral">期间变动 {row.changes.length} 条</span>}</div>
       <p className="count-location-comparison"><span>账面：{row.expectedTap === undefined ? '开始时不在清单' : countLocation(row.expectedTap)}</span><span aria-hidden="true">→</span><strong>实见：{row.observedAt ? countLocation(row.observedTap) : '未核对'}</strong></p>
       {row.observedAt && <small className="muted">最近核对 {time(row.observedAt)}</small>}
+      {row.measurement && <p>实测余量 {row.measurement.ml/1000} L（{time(row.measurement.at)}）</p>}
       {!!row.changes.length && <details className="count-row-changes"><summary>核查期间业务变动</summary>{row.changes.map(event => <p key={event.id}>{time(event.recordedAt)} · {event.summary} · {event.actor}</p>)}</details>}
     </article>)}{!rows.length && !(filter === 'changed' && outsideChanges.length) && <p className="empty-state">此分类没有记录。</p>}</div>
     {filter === 'changed' && outsideChanges.length > 0 && <div className="count-outside-changes"><h3>清单外的期间变动</h3>{outsideChanges.map(event => <p key={event.id}><button type="button" className="count-keg-link" onClick={() => onOpenKeg(event.kegId!)}>{event.kegId}</button> · {time(event.recordedAt)} · {event.summary}</p>)}</div>}

@@ -1,3 +1,4 @@
+import {classifySale} from './youzan-product-match';
 import {createHash} from 'node:crypto';
 import type {ClientSession, Db} from 'mongodb';
 import {authorizedTransaction,type AuthorizedActor} from './authorization';
@@ -75,7 +76,7 @@ async function evidenceRows(db:Db,day:string,session?:ClientSession){
       const key=lineEvidenceKey(order.tid,item.oid),record=byId.get('evidence/'+key);
       const mappingKey=!item.skuId&&item.skuName?null:salesMappingKey(item.itemId,item.skuId);
       const mapping=mappingKey?mappingOnDay(byProduct.get('mapping/'+mappingKey),day):null;
-      if(mapping && mapping.kind!=='beer')continue;
+      if(classifySale([],item.title,item.skuName??'',mapping).nonDraft)continue;
       const needsTime=!(isStamp(item.orderedAt)&&(item.timePrecision==='second'||item.timePrecision==='minute'));
       const complete=!!refundCoverage?.complete&&refundCoverage.orderUpdatedAt===order.updatedAt;
       const needsPoured=['TRADE_CLOSED','TRADE_CLOSE'].includes(order.status)||

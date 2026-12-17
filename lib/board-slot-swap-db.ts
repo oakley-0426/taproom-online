@@ -5,7 +5,7 @@ import {can,type Permission} from './permissions';
 import {readStoreWithRelated,saveStore} from '../db/store';
 import {assertScopedBoardPlan} from './board-overview';
 import {SuccessionError,type SuccessionPlan} from './succession';
-import {checkBoardMove,insertBoardSlot} from './board-slot-swap';
+import {checkBoardMove,moveBoardSlot} from './board-slot-swap';
 
 const reply=(body:unknown,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'private, no-store','Vary':'Cookie'}});
 const digest=(value:unknown)=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
@@ -25,8 +25,8 @@ export async function moveBoardSlots(request:Request) {
     if(raw.length>4096)return reply({message:'请求过大'},413);
     let payload:unknown;
     try {payload=JSON.parse(raw);} catch {return reply({message:'请求格式错误'},400);}
-    // The old page described a two-row exchange. Only replay its existing
-    // receipts. Never silently turn an old request into a multi-row move.
+    // Legacy "swap" requests are replay-only. The current operation is
+    // explicit: "insert" within one board, "exchange" between boards.
     const legacy=(payload as {action?:unknown}|null)?.action==='swap';
     const parse=()=>{checkBoardMove(payload);return payload;};
     const input=legacy?null:parse();
@@ -43,14 +43,14 @@ export async function moveBoardSlots(request:Request) {
     };
     const prior=replay(snap);
     if(prior)return prior;
-    if(!input)throw new SuccessionError('酒板已改为顺移，请刷新页面后重新拖动',409);
+    if(!input)throw new SuccessionError('酒板移位方式已更新，请刷新页面后重新拖动',409);
     if(snap.revision!==input.revision)throw new SuccessionError('酒板已变化，请按最新位置重新拖动',409);
     if(!full){
       for(const plan of snap.related)assertScopedBoardPlan(plan);
       if(snap.state.kegs.some(keg=>ids.includes(keg.slot)&&keg.status==='partial'))
         throw new PermissionError('含余酒分配的销售位请由店长调整');
     }
-    const {state,movedPlans,changes,message}=insertBoardSlot(snap.state,snap.related,input,user,new Date().toISOString());
+    const {state,movedPlans,changes,message}=moveBoardSlot(snap.state,snap.related,input,user,new Date().toISOString());
     const result={ok:true,message,revision:snap.revision+1};
     state.processed.push({key:token,hash,result});
     const saved=await saveStore(state,snap.revision,async(db,session)=>{
@@ -67,7 +67,7 @@ export async function moveBoardSlots(request:Request) {
           if(!matched)throw new SuccessionError('接续计划已变化，请刷新酒板',409);
         }else if(next)await collection.insertOne(next,{session});
       }
-      await audit(db,session,fresh,'board.move',changes.from+'→'+changes.to,{...changes,revision:result.revision});
+      await audit(db,session,fresh,'board.move',changes.from+(input.action==='exchange'?'↔':'→')+changes.to,{...changes,revision:result.revision});
     });
     if(!saved)return replay(await snapshot())??reply({message:'另一项操作已完成，请按最新酒板重新拖动'},409);
     return reply(result);

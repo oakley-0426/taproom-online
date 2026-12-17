@@ -45,7 +45,7 @@ export function baseLineAmount(p:Purchase){
 function snapshot(rows:Purchase[],state:Store){
  return rows.map(p=>({purchaseId:p.id,beerId:p.beerId,beerName:state.beers.find(b=>b.id===p.beerId)?.name||p.sourceItem?.beerName||'',
   supplierId:p.supplierId,supplierName:p.supplierName,liters:p.liters,count:p.count,received:p.receiptIds.length,
-  cancelled:p.booking?.cancelled||0,orderDate:p.booking?.orderDate||p.createdAt.slice(0,10),expectedArrival:p.booking?.expectedArrival||'',
+  cancelled:p.booking?.cancelled||0,orderDate:p.booking?.sourceKind==='seasonal-workbook'?p.booking.orderDate:p.booking?.orderDate||p.createdAt.slice(0,10),expectedArrival:p.booking?.expectedArrival||'',
   orderNote:p.booking?.orderNote||'',lineAmountCents:baseLineAmount(p),
   paidCents:purchasePaymentProgress(p).paidCents}));
 }
@@ -104,4 +104,34 @@ export function correctOrderBase(state:Store,group:PurchaseOrderGroup,input:Base
  const after=snapshot(updated,state);
  if(JSON.stringify(before)===JSON.stringify(after))fail('底单内容没有变化。');
  return {before,after,updated,changedLinks};
+}
+
+/** The compact source editor changes one line. In particular it must not fill
+ * unknown dates on imported bookings, or rewrite other suppliers and prices. */
+export function correctSourceLine(state:Store,group:PurchaseOrderGroup,line:BaseLine,at:string){
+ const original=state.purchases.filter(p=>group.purchaseIds.includes(p.id));
+ const p=original.find(item=>item.id===line.purchaseId);
+ if(!p||!p.beerId||p.beerId!==line.beerId)throw new BaseEditError('订单明细已变化，请重新打开。',409);
+ const before=snapshot(original,state);
+ const plan=p.booking,paid=purchasePaymentProgress(p),received=p.receiptIds.length;
+ if(line.count<(plan?.cancelled||0)+Math.max(received,plan?.checkedQuantity||0,plan?.settled||0))
+  fail('订购桶数不得少于已取消数量加上已收、已核对或已结算的桶数。');
+ if(received&&p.liters!==line.liters)fail('已收货的酒款不能更改每桶容量。');
+ if(p.sourceItem&&(p.liters!==line.liters||p.count!==line.count))fail('供应商关联单请先核对原始数量与规格。');
+ if(line.lineAmountCents===null&&((paid.paidCents||0)>0||baseLineAmount(p)!==null))fail('已有进价的明细不能在此清空进价。');
+ if(!plan&&line.lineAmountCents!==null&&line.lineAmountCents%line.count!==0)
+  fail('历史单仅记录每桶进价，请填写能精确到分的单价。');
+ const price=lineUnitPrice(line.lineAmountCents,line.count);
+ if(!p.originalSettlement&&(p.paymentStatus==='paid'||(paid.paidCents||0)>0))
+  p.originalSettlement={paidCents:paid.paidCents,totalCents:paid.totalCents};
+ if(line.lineAmountCents!==baseLineAmount(p)||p.count!==line.count){
+  p.purchasePrice=price;
+  if(plan){plan.labelPrice=price;plan.lineAmountCents=line.lineAmountCents;}
+ }
+ p.count=line.count;p.liters=line.liters;p.updatedAt=at;
+ if(plan)plan.originalQuantity=line.count;
+ if(received)p.logistics=received===p.count-(plan?.cancelled||0)?'arrived':'reserved';
+ const after=snapshot(original,state);
+ if(JSON.stringify(before)===JSON.stringify(after))fail('底单内容没有变化。');
+ return {before,after};
 }

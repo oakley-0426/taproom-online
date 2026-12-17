@@ -1,6 +1,6 @@
 import {boardRotation} from './board-rotation';
 import {dayOf, slots, uid, validate, type Store} from './domain';
-import {insertionSteps,type BoardMove,type SlotSnapshot} from './board-swap-input';
+import {moveSteps,type BoardMove,type SlotSnapshot} from './board-swap-input';
 import {SuccessionError, type SuccessionPlan} from './succession';
 
 function validPosition(value:unknown):value is SlotSnapshot {
@@ -12,16 +12,18 @@ function validPosition(value:unknown):value is SlotSnapshot {
 
 export function checkBoardMove(value:unknown):asserts value is BoardMove {
   const input=value as Partial<BoardMove>|null;
-  if(!input||input.action!=='insert'||Object.keys(input).length!==5||!Number.isSafeInteger(input.revision)||
+  if(!input||(input.action!=='insert'&&input.action!=='exchange')||Object.keys(input).length!==5||!Number.isSafeInteger(input.revision)||
      Number(input.revision)<0||!validPosition(input.from)||!validPosition(input.to)||
      !Array.isArray(input.between)||input.between.length>3||!input.between.every(validPosition))
     throw new SuccessionError('移位资料不完整，请刷新酒板');
   const {from,to,between}=input;
   const source=slots.find(slot=>slot.id===from.slotId);
   const target=slots.find(slot=>slot.id===to.slotId);
-  if(!source||!target||source===target||source.board!==target.board)
-    throw new SuccessionError('只能在同一酒板内选择两个不同的销售位');
-  const path=insertionSteps(slots,source,target);
+  if(!source||!target||source===target)
+    throw new SuccessionError('请选择两个不同的销售位');
+  if(input.action!==(source.board===target.board?'insert':'exchange'))
+    throw new SuccessionError('同板请顺移，跨板请互换，请刷新酒板后重试');
+  const path=moveSteps(slots,source,target,input.action);
   if(path.length!==between.length+2||between.some((row,index)=>row.slotId!==path[index+1].from.id))
     throw new SuccessionError('请核对起点和目标之间的所有销售位');
 }
@@ -41,13 +43,13 @@ function liveFacts(state:Store,today:string) {
 /** Move the whole arrangement, including its existing history and receipts.
  * The store revision advances once. Moving a plan is not a new selection:
  * keep its identity/version so a waiting successor is never selected twice. */
-export function insertBoardSlot(original:Store,plans:SuccessionPlan[],input:BoardMove,
+export function moveBoardSlot(original:Store,plans:SuccessionPlan[],input:BoardMove,
                                actor:{id:string;name:string},at:string) {
   checkBoardMove(input);
   validate(original);
   const from=input.from.slotId,to=input.to.slotId,today=dayOf(at);
   const affected=[input.from,...input.between,input.to];
-  const steps=insertionSteps(affected,input.from,input.to);
+  const steps=moveSteps(affected,input.from,input.to,input.action);
   const moves=new Map(steps.map(step=>[step.from.slotId,step.to.slotId]));
   const destination=(id:string)=>moves.get(id)??id;
   const before=liveFacts(original,today);
@@ -83,11 +85,13 @@ export function insertBoardSlot(original:Store,plans:SuccessionPlan[],input:Boar
        was.waitingId!==now.waitingId||was.reserveId!==now.reserveId)
       throw new SuccessionError('无法完整移动主款和备款，原安排已保留，请刷新核对',409);
   }
-  const summary=from+' → '+to+' 主款和备款已一起移动，其余 '+(affected.length-1)+' 位已顺移';
+  const summary=input.action==='exchange'
+    ?from+' ↔ '+to+' 主款和备款已整行互换'
+    :from+' → '+to+' 主款和备款已一起移动，其余 '+(affected.length-1)+' 位已顺移';
   const day=state.closedDays.includes(state.businessDay)?today:state.businessDay;
   state.events.push({id:uid(),type:'boardSlotMove',slot:from,summary,actor:actor.name,actorId:actor.id,
     occurredAt:at,recordedAt:at,day,reason:''});
-  const changes={from,to,movedKegs,positions:affected.map(({slotId})=>({
+  const changes={from,to,action:input.action,movedKegs,positions:affected.map(({slotId})=>({
     slotId,destination:destination(slotId),...before.get(slotId),
     planId:plans.find(plan=>plan.slotId===slotId)?.id??null,
   }))};

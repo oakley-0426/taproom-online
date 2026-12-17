@@ -2,7 +2,7 @@ import type { ClientSession, Db } from "mongodb";
 import { getClient } from "../scripts/mongo.mjs";
 import { authorizedTransaction, PermissionError, type AuthorizedActor } from "./authorization";
 import {
-  fetchYouzanChangedOrders, fetchYouzanCreatedOrders, fetchYouzanChangedRefunds,
+  reportYouzanFailure, fetchYouzanChangedOrders, fetchYouzanCreatedOrders, fetchYouzanChangedRefunds,
   fetchYouzanOrderRefunds, isYouzanRefundSuccess, type YouzanRefund, type YouzanSalesOrder,
 } from "./youzan-client";
 
@@ -135,7 +135,8 @@ async function checkRefunds(db: Db, now: Date, user?: AuthorizedActor) {
     const nextCheck = new Date(now.getTime() + 30 * 60_000).toISOString();
     let refunds: YouzanRefund[];
     try { refunds = (await fetchYouzanOrderRefunds(order, now)).refunds; }
-    catch {
+    catch (error) {
+      reportYouzanFailure('refund-check',error);
       // Let other orders make progress when one old/invalid order cannot be reconciled.
       await commit(db, user, "refund-check", async (session) => {
         await records(db).updateOne({ _id: candidate._id, refundRecheckAt: candidate.refundRecheckAt },
@@ -166,16 +167,17 @@ async function checkRefunds(db: Db, now: Date, user?: AuthorizedActor) {
   return !failed;
 }
 
-async function attempt(work: () => Promise<void>): Promise<"ok" | "failed"> {
+async function attempt(step:Source|'changes-orders'|'changes-refunds',work: () => Promise<void>): Promise<"ok" | "failed"> {
   try { await work(); return "ok"; } catch (error) {
     if (error instanceof PermissionError) throw error;
+    reportYouzanFailure(step,error);
     return "failed";
   }
 }
 
 export async function syncYouzanSalesDay(db: Db, day: string, range: Range, now = new Date(), user?: AuthorizedActor): Promise<SalesSyncStatus> {
-  const orders = await attempt(() => syncSource(db, "orders", range, now, user, day));
-  const refunds = await attempt(async () => {
+  const orders = await attempt('orders',() => syncSource(db, "orders", range, now, user, day));
+  const refunds = await attempt('refunds',async () => {
     await syncSource(db, "refunds", range, now, user, day);
     if (!await checkRefunds(db, now, user)) throw new Error("有赞逐单退款待复核");
   });
@@ -205,7 +207,7 @@ export function nextYouzanChangeRange(through: string | undefined, firstStart: s
 export async function syncYouzanChanges(db: Db, firstStart: string, now = new Date()): Promise<SalesSyncStatus> {
   const result: SalesSyncStatus = { orders: "ok", refunds: "ok" };
   for (const source of ["orders", "refunds"] as const) {
-    result[source] = await attempt(async () => {
+    result[source] = await attempt(source==='orders'?'changes-orders':'changes-refunds',async () => {
       await records(db).updateOne({ _id: "changes/" + source }, {
         $setOnInsert: { kind: "changes", firstStart },
       }, { upsert: true });

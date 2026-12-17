@@ -10,7 +10,8 @@ type Row=BoardLiveRow;
 type Motion=ReturnType<typeof liftBoardPair>;
 type Drag={
   motion?:Motion;pointer:number;row:Row;x:number;y:number;active:boolean;
-  button:HTMLElement;direct:boolean;touch:boolean;hold?:number;travelled:boolean;dispose?:()=>void;
+  button:HTMLElement;rail:HTMLElement;startX:number;touch:boolean;hold?:number;travelled:boolean;dispose?:()=>void;
+  targetId?:string;horizontal?:boolean;nextTurn?:number;edge?:{direction:number;start:number;left:number;goal:number};
 };
 export type SwapControl={
   revision:number;
@@ -21,6 +22,42 @@ export type SwapControl={
 };
 
 const populated=(row:Row)=>!!(row.current||row.waiting||row.reserve||row.plan?.nextBeerId);
+
+// A deliberate pause at the edge turns one board at a time. Do not start
+// a horizontal scroll during a vertical drag from a badge near the left edge.
+function scrollRail(current:Drag) {
+  const {rail,x,y}=current;
+  const bounds=rail.getBoundingClientRect();
+  const limit=rail.scrollWidth-rail.clientWidth;
+  const direction=x<bounds.left+38?-1:x>bounds.right-38?1:0;
+  if(!current.horizontal||!direction||y<bounds.top||y>bounds.bottom||
+    x<bounds.left-18||x>bounds.right+18||(direction>0?rail.scrollLeft>=limit-1:rail.scrollLeft<=1)){
+    current.edge=undefined;
+    current.nextTurn=undefined;
+    return false;
+  }
+  const now=performance.now();
+  if(current.edge?.direction!==direction){
+    const left=rail.scrollLeft;
+    // Align the entering edge with the viewport. On a phone this keeps
+    // the finger on B rather than on the small visible strip of C.
+    const stops=Array.from(rail.children,board=>{
+      const box=board.getBoundingClientRect();
+      return left+(direction>0?box.right-bounds.right:box.left-bounds.left);
+    });
+    const goal=direction>0?stops.find(at=>at>left+2):stops.findLast(at=>at<left-2);
+    current.edge={direction,start:current.nextTurn??now+240,left,goal:goal??(direction>0?limit:0)};
+  }
+  const {start,left,goal}=current.edge;
+  if(now<start)return true;
+  const t=window.matchMedia('(prefers-reduced-motion: reduce)').matches?1:Math.min(1,(now-start)/320);
+  rail.scrollLeft=left+(goal-left)*t*t*(3-2*t);
+  if(t===1){
+    current.nextTurn=now+650;
+    current.edge=undefined;
+  }
+  return true;
+}
 
 export function useBoardSwap(boards:BoardOverview['boards'],control?:SwapControl) {
   const [source,setSource]=useState<Row|null>(null);
@@ -58,6 +95,8 @@ export function useBoardSwap(boards:BoardOverview['boards'],control?:SwapControl
     window.addEventListener('blur',clear);
     return ()=>{
       drag.current?.dispose?.();
+      drag.current?.motion?.reset();
+      drag.current=null;
       window.removeEventListener('keydown',cancel);
       window.removeEventListener('blur',clear);
       cancelAnimationFrame(frame.current);
@@ -71,7 +110,6 @@ export function useBoardSwap(boards:BoardOverview['boards'],control?:SwapControl
   }
   function invalid(from:Row,to?:Row) {
     if(!to||from.slot.id===to.slot.id)return '松开取消移动';
-    if(to.slot.board!==from.slot.board)return '只能在同一酒板内移动';
     const steps=rowSteps(rows,from,to);
     if(!steps.length)return '酒板已变化，请重新拖动';
     const blocked=steps.find(step=>step.from.swapBlocked);
@@ -96,18 +134,21 @@ export function useBoardSwap(boards:BoardOverview['boards'],control?:SwapControl
     const current=drag.current;
     if(!current?.active)return;
     const {x,y,row}=current;
+    const scrolling=current.travelled&&scrollRail(current);
     const target=targetAt(x,y),error=invalid(row,target);
+    current.targetId=target?.slot.id;
     current.motion?.move(x,y,error?undefined:target?.slot.id);
     setOver(!error&&target?target.slot.id:'');
     if(error||!target)setHint(error);
-    else {
+    else if(row.slot.board!==target.slot.board){
+      setHint(row.slot.id+' ↔ '+target.slot.id+(populated(target)?'，主款和备款整行互换':'，移入空位，原位留空'));
+    }else{
       const distance=rows.indexOf(target)-rows.findIndex(item=>item.slot.id===row.slot.id);
       setHint(row.slot.id+' → '+target.slot.id+'，沿途 '+Math.abs(distance)+' 组主备款'+(distance>0?'上移':'下移')+'一位');
     }
-    if(current.travelled&&(y<56||y>window.innerHeight-56)) {
-      window.scrollBy(0,y<56?-9:9);
-      frame.current=requestAnimationFrame(preview);
-    }
+    const before=window.scrollY;
+    if(current.travelled&&(y<56||y>window.innerHeight-56))window.scrollBy(0,y<56?-9:9);
+    if(scrolling||before!==window.scrollY)frame.current=requestAnimationFrame(preview);
   }
   function lift(current:Drag) {
     current.active=true;
@@ -123,8 +164,10 @@ export function useBoardSwap(boards:BoardOverview['boards'],control?:SwapControl
     const card=event.currentTarget;
     const button=(event.target as Element).closest('button')??card;
     const direct=button.matches('.board-swap-handle'),touch=event.pointerType==='touch';
+    const rail=card.closest<HTMLElement>('.board-live-rail');
+    if(!rail)return;
     button.setPointerCapture(event.pointerId);
-    const current:Drag={pointer:event.pointerId,row,x:event.clientX,y:event.clientY,active:false,button,direct,touch,travelled:false};
+    const current:Drag={pointer:event.pointerId,row,x:event.clientX,y:event.clientY,active:false,button,rail,startX:event.clientX,touch,travelled:false};
     drag.current=current;
     if(touch&&!direct){
       // Quick swipes still scroll the page or board rail. Only a held card
@@ -148,7 +191,7 @@ export function useBoardSwap(boards:BoardOverview['boards'],control?:SwapControl
     if(!current.travelled) {
       const dx=Math.abs(current.x-event.clientX),dy=Math.abs(current.y-event.clientY);
       if(Math.hypot(dx,dy)<(current.hold?9:6))return;
-      if((current.hold&&!current.active)||(!current.direct&&event.pointerType==='mouse'&&dx>dy*2)){
+      if(current.hold&&!current.active){
         current.dispose?.();
         drag.current=null;
         return;
@@ -157,6 +200,7 @@ export function useBoardSwap(boards:BoardOverview['boards'],control?:SwapControl
       if(!current.active)lift(current);
     }
     event.stopPropagation();
+    if(Math.abs(event.clientX-current.startX)>18)current.horizontal=true;
     current.x=event.clientX;
     current.y=event.clientY;
     cancelAnimationFrame(frame.current);
@@ -167,7 +211,16 @@ export function useBoardSwap(boards:BoardOverview['boards'],control?:SwapControl
     if(!current||event.pointerId!==current.pointer)return;
     current.dispose?.();
     drag.current=null;
-    if(current.active)finish(current.row,current.travelled?targetAt(event.clientX,event.clientY):undefined,current.motion);
+    if(!current.active)return;
+    const target=current.travelled?targetAt(event.clientX,event.clientY):undefined;
+    // Scrolling or a resize can put a different slot under a stationary
+    // pointer. Never commit a move to a slot the user did not preview.
+    if(target&&target.slot.id!==current.row.slot.id&&target.slot.id!==current.targetId){
+      finish(current.row,undefined,current.motion);
+      setHint('落点已变化，已取消移动');
+      return;
+    }
+    finish(current.row,target,current.motion);
   }
   function cardProps(row:Row) {
     if(!control||row.swapBlocked)return {};
@@ -191,7 +244,7 @@ export function useBoardSwap(boards:BoardOverview['boards'],control?:SwapControl
     if(source)return finish(source,row);
     if(!populated(row))return;
     setSource(row);
-    setHint('已选 '+row.slot.id+'，点同板位号插入，再点原位取消');
+    setHint('已选 '+row.slot.id+'，同板顺移，跨板互换，再点原位取消');
   }
   function handle(row:Row) {
     if(!control||row.swapBlocked)return null;
@@ -200,7 +253,7 @@ export function useBoardSwap(boards:BoardOverview['boards'],control?:SwapControl
     return <button type="button" className="board-live-id board-swap-handle" data-swap-id={id}
       disabled={control.disabled||(!source&&!populated(row))}
       aria-pressed={active} aria-label={id+' 主款和备款一起移动'}
-      title="拖到同板目标位，沿途主款和备款一起顺移。也可依次点击两个位号"
+      title="主款和备款一起移动，同板顺移，跨板互换。拖到左右边缘切板，也可依次点击两个位号"
       onClick={()=>select(row)}>
       <GripVertical size={13} aria-hidden/><span>{id}</span>
     </button>;
@@ -210,6 +263,6 @@ export function useBoardSwap(boards:BoardOverview['boards'],control?:SwapControl
     if(over===row.slot.id)return 'target';
     if(source&&!invalid(source,row))return 'available';
   }
-  const message=control&&(hint||control.status||'拖动整行，主款和备款一起顺移。手机长按拖动');
+  const message=control&&(hint||control.status||'整行拖动，同板顺移，跨板互换。手机长按，贴边切板');
   return {handle,cardProps,stateFor,message,clear};
 }

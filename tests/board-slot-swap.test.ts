@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {initial,command,validate,slots,type Store,type MountArrangement} from '../lib/domain';
 import {boardOverview} from '../lib/board-overview';
-import {insertBoardSlot,checkBoardMove} from '../lib/board-slot-swap';
+import {moveBoardSlot,checkBoardMove} from '../lib/board-slot-swap';
 import {boardMoveInput,type BoardMove} from '../lib/board-swap-input';
 import type {SuccessionPlan} from '../lib/succession';
 
@@ -25,13 +25,13 @@ function input(state:Store,plans:SuccessionPlan[],a:string,b:string):BoardMove{
 }
 function swap(state:Store,plans:SuccessionPlan[],a:string,b:string){
   const before=structuredClone({state,plans}),from=rows(state,plans);
-  const change=insertBoardSlot(state,plans,input(state,plans,a,b),who,at);
+  const change=moveBoardSlot(state,plans,input(state,plans,a,b),who,at);
   assert.deepEqual({state,plans},before);
   const resultPlans=[...plans.filter(p=>!change.movedPlans.some(moved=>moved.id===p.id)),...change.movedPlans];
   const ids=from.map(row=>row.slot.id);
   const start=ids.indexOf(a),end=ids.indexOf(b);
-  ids.splice(start,1);
-  ids.splice(end,0,a);
+  if(a[0]===b[0])ids.splice(end,0,...ids.splice(start,1));
+  else [ids[start],ids[end]]=[ids[end],ids[start]];
   const after=rows(change.state,resultPlans);
   assert.deepEqual(after.map(row=>row.slot.id),slots.map(slot=>slot.id));
   for(const old of from){
@@ -69,10 +69,10 @@ for(const invalid of [null,{},[original],{...original,extra:true},{...original,r
   assert.throws(()=>checkBoardMove(invalid));
 }
 for(const patch of [{sessionId:'old'},{reserveId:'changed'},{waitingId:'changed'},{version:5}]){
-  assert.throws(()=>insertBoardSlot(state,plans,{...original,to:{...original.to,...patch}},who,at),/已变化/);
+  assert.throws(()=>moveBoardSlot(state,plans,{...original,to:{...original.to,...patch}},who,at),/已变化/);
 }
-assert.throws(()=>insertBoardSlot(state,plans,input(state,plans,'A5','A1'),who,at),/开始拖动/);
-for(const invalid of [[],slots.map(()=>'A1'),slots.map(({id})=>id==='A2'?'B2':id==='B2'?'A2':id)])
+assert.throws(()=>moveBoardSlot(state,plans,input(state,plans,'A5','A1'),who,at),/开始拖动/);
+for(const invalid of [[],slots.map(()=>'A1'),slots.map(({id})=>id==='A2'?'X2':id)])
   assert.throws(()=>validate({...state,boardSlotOrder:invalid}),/销售位顺序/);
 const long=input(state,plans,'A1','A4');
 assert.deepEqual(long.between.map(s=>s.slotId),['A2','A3']);
@@ -80,7 +80,7 @@ for(const between of [[],null,[long.to,long.from],long.between.slice().reverse()
   assert.throws(()=>checkBoardMove({...long,between}));
 for(const patch of [{sessionId:'old'},{reserveId:'changed'},{waitingId:'changed'},{version:5}]){
   const between=long.between.map((row,i)=>i===0?{...row,...patch}:row);
-  assert.throws(()=>insertBoardSlot(state,plans,{...long,between},who,at),/已变化/);
+  assert.throws(()=>moveBoardSlot(state,plans,{...long,between},who,at),/已变化/);
 }
 const four=swap(state,plans,'A1','A4');
 assert.deepEqual(four.plans.map(p=>p.slotId),['A4','A1','A2']);
@@ -90,6 +90,24 @@ const undo=swap(four.state,four.plans,'A4','A1');
 assert.deepEqual(rows(undo.state,undo.plans),rows(state,plans));
 assert.deepEqual(undo.state.boardSlotOrder,slots.map(s=>s.id));
 console.log('PASS insertion in both directions with competing reserves and a vacant row, invalid and stale intermediate rows rejected');
+// A cross-board move leaves every other row untouched, even when both
+// endpoints have competing reserves and other rows have assignments.
+const across=input(state,plans,'A2','B1');
+assert.equal(across.action,'exchange');
+assert.deepEqual(across.between,[]);
+assert.throws(()=>checkBoardMove({...across,action:'insert'}));
+assert.throws(()=>checkBoardMove({...across,between:[long.between[0]]}));
+assert.throws(()=>checkBoardMove({...original,action:'exchange'}));
+const crossed=swap(state,plans,'A2','B1');
+assert.equal(crossed.state.kegs[7].slot,'A2');
+assert.equal(crossed.state.kegs[2].slot,'B1');
+assert.deepEqual(swap(crossed.state,crossed.plans,'B1','A2').state.kegs,state.kegs);
+const far=swap(state,plans,'A1','D5');
+assert.equal(rows(far.state,far.plans)[0].current,null);
+const farBack=swap(far.state,far.plans,'D5','A1');
+assert.deepEqual(rows(farBack.state,farBack.plans),rows(state,plans));
+assert.deepEqual(farBack.state.boardSlotOrder,slots.map(s=>s.id));
+console.log('PASS A2↔B1 and A1↔D5 exchanges, empty target, rejected same-board exchange and cross-board insertion');
 const one=swap(state,plans,'A1','A2');
 assert.equal(one.state.sessions[0].paused,true);
 assert.equal(one.state.sessions[0].tap,7);
@@ -134,3 +152,40 @@ for(let i=0;i<40;i++){
   if(a!==b)state=swap(state,[],a,b).state;
 }
 console.log('PASS repeated automatic reserve moves, 20-row membership, stable IDs, no duplicate or lost keg');
+
+// Cross a board before and after selling out. The historical sale stays on
+// the board where it occurred, while the waiting keg follows its group.
+state=receive(initial(who.id,at),'fixed-normal',3,'A1');
+state=mount(state,'K-000001',6);
+({state,plans}=swap(state,[],'A1','C5'));
+state=stock(state,'finish',{kegId:'K-000001',sessionId:state.sessions[0].id});
+assert.equal(state.sessions[0].rotationKey,'A1');
+assert.equal(state.sessions[0].slot,'C5');
+assert.throws(()=>validate({...state,sessions:[{...state.sessions[0],rotationKey:'X1'}]}),/接续销售位/);
+({state,plans}=swap(state,plans,'C5','B2'));
+assert.equal(state.sessions[0].slot,'C5');
+assert.equal(input(state,plans,'B2','D5').from.waitingId,'K-000002');
+state=mount(state,'K-000002',6);
+assert.equal(input(state,plans,'B2','D5').from.reserveId,'K-000003');
+console.log('PASS cross-board sell-out, waiting successor and next reserve without rewriting the actual sale slot');
+
+// Two full boards must exchange exactly two rows. Cover all 300 directed
+// cross-board pairs, with distinct active kegs and reserves in every slot.
+state=initial(who.id,at);
+for(const [index,slot] of slots.entries()){
+  const id='full-'+slot.id;
+  state.beers.push({...state.beers[0],id,name:'满板 '+slot.id});
+  state=receive(state,id,2,slot.id);
+  state=mount(state,state.kegs.at(-2)!.id,index+1);
+}
+let checked=0;
+for(const a of slots)for(const b of slots){
+  if(a.board===b.board)continue;
+  const exchanged=swap(state,[],a.id,b.id);
+  assert.equal(exchanged.state.sessions.length,20);
+  assert.equal(exchanged.state.sessions.filter((s,i)=>s.slot!==state.sessions[i].slot).length,2);
+  assert.equal(exchanged.state.kegs.filter((k,i)=>k.slot!==state.kegs[i].slot).length,4);
+  checked++;
+}
+assert.equal(checked,300);
+console.log('PASS all 300 directed full-board exchanges, 5 positions per board, only two main/reserve pairs changed');

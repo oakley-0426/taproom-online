@@ -5,6 +5,7 @@ export type BookingEvent={kind:'reschedule'|'cancel'|'payment';at:string;by:stri
 export type BookingPlan={
   lineAmountCents?:number|null;orderDate:string;orderNote:string;originalArrival:string;expectedArrival:string;labelPrice:string;originalQuantity:number;
   sourceKind?:'seasonal-workbook';sourceHash?:string;sourceRow?:number;sourcePaymentStatus?:string;sourceQuotedPrice?:string;sourceArrivalRange?:string;
+  sourceLogistics?:{recordId:string;beerId:string;name:string;status:'到店'|'已订货';checkedAt:string};
   cancelled:number;settled:number;history:BookingEvent[];checkedQuantity?:number;checkedCents?:number;
 };
 export function sourceMarkedPaid(booking:Pick<BookingPlan,'sourceKind'|'sourcePaymentStatus'>|undefined){

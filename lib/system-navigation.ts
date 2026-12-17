@@ -1,9 +1,9 @@
-import {can, isDeveloper, type Permission, type PermissionSubject} from './permissions';
+import {can, hasAdministratorAccess, isDeveloper, type Permission, type PermissionSubject} from './permissions';
 
 /** Navigation only; every existing API retains its own authorization checks. */
 export const workspaceViews = ['procurement','tap-control','catalog','posters','taps','boards','stock','count','reports','suppliers','beers','pricing','feedback','orders','order-calendar'] as const;
 export type WorkspaceView = typeof workspaceViews[number];
-export type SystemPage = WorkspaceView|'board-overview'|'succession'|'preparation'|'team'|'account'|'system-management'|'developer-feedback'|'counter-orders'|'monthly-report';
+export type SystemPage = WorkspaceView|'overview'|'board-overview'|'succession'|'preparation'|'team'|'account'|'system-management'|'developer-feedback'|'counter-orders'|'monthly-report';
 export const systemNavigationGroups = [
   {id:'main',label:'门店工作区'},
   {id:'operations',label:'运营记录'},
@@ -16,6 +16,7 @@ type NavigationEntry = {id:SystemPage;label:string;href:string;group:NavigationG
 export const preparationReadPermissions:readonly Permission[]=['purchase.view','beer.view','catalog.view','supplier.view'];
 export const systemManagementReadPermissions:readonly Permission[]=['inventory.view','beer.view','purchase.view','supplier.view','employee.view'];
 export const systemNavigation:readonly NavigationEntry[] = [
+  {id:'overview',label:'经营概况',href:'/overview',group:'main'},
   {id:'tap-control',label:'语音工作台',href:'/tap-control',group:'main'},
   {id:'orders',label:'订购单',href:'/orders',group:'main',permission:'purchase.view'},
   {id:'order-calendar',label:'订购日历',href:'/order-calendar',group:'main',permission:'purchase.view'},
@@ -45,6 +46,7 @@ export function canNavigateTo(user:(PermissionSubject&{isOwner?:boolean;isDevelo
   if(!user)return false;
   if(page==='account')return true;
   if(user.mustChangePassword)return false;
+  if(page==='overview')return hasAdministratorAccess(user)&&(['report.view','purchase.view','inventory.view','beer.view'] as const).every(permission=>can(user,permission));
   if(page==='system-management')return (user.isOwner===true||user.isDeveloper===true)&&systemManagementReadPermissions.every(permission=>can(user,permission));
   if(page==='counter-orders'||page==='monthly-report')return isDeveloper(user);
   if(page==='feedback')return true;

@@ -13,7 +13,7 @@ import OperationsObservationProvider from './operations-observation-provider';
 export type SystemPageIdentity=PermissionSubject&{id:string;name:string;username?:string;templateId?:string;role?:string;isOwner?:boolean;isDeveloper?:boolean;feedbackSupportLead?:boolean};
 
 /** Standalone account/team forms share navigation and the existing account session. */
-export default function SystemPageFrame({page,title,description,children,renderAuthenticated}:{title:string;description?:string;page:'board-overview'|'account'|'team'|'succession'|'preparation'|'suppliers'|'system-management'|'developer-feedback'|'counter-orders'|'monthly-report';children?:ReactNode;renderAuthenticated?:(user:SystemPageIdentity)=>ReactNode}) {
+export default function SystemPageFrame({page,title,description,children,renderAuthenticated}:{title:string;description?:string;page:'overview'|'board-overview'|'account'|'team'|'succession'|'preparation'|'suppliers'|'system-management'|'developer-feedback'|'counter-orders'|'monthly-report';children?:ReactNode;renderAuthenticated?:(user:SystemPageIdentity)=>ReactNode}) {
   const [user,setUser]=useState<SystemPageIdentity|null>(null),[sessionGate,setSessionGate]=useState<SessionGateState>('checking'),[error,setError]=useState(''),[ended,setEnded]=useState(false);
   const request=useRef<AbortController|null>(null),sequence=useRef(0),stopped=useRef(false),identityId=useRef<string|null>(null);
   const refresh=useCallback(async()=>{
@@ -37,7 +37,7 @@ export default function SystemPageFrame({page,title,description,children,renderA
       setUser(data.user);setError('');
     } catch(cause) {
       if(!controller.signal.aborted&&ticket===sequence.current){
-        if(page==='monthly-report'||page==='counter-orders')setUser(null);
+        if(page==='overview'||page==='monthly-report'||page==='counter-orders')setUser(null);
         setError(sessionReadError(cause));
         setSessionGate(previous=>previous==='anonymous'?previous:'error');
       }

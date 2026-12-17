@@ -1,4 +1,5 @@
 "use client";
+import {defaultReportDay} from '@/lib/store-business-hours';
 import CatalogClassificationFields from './catalog-classification-fields';
 import {KegPrintSheets,KegOperationBody,isKegOperation,ScanInput,Correction,kegLabels,fmt,age} from './keg-operation-forms';
 import DailyReportNotifications from './daily-report-notifications';
@@ -16,7 +17,7 @@ import LifecycleNavigation from './lifecycle-navigation';
 import {publishStoreRefresh,subscribeStoreRefresh} from '@/lib/store-refresh';
 import StockGroups from './stock-groups';
 import {SourceDataButton} from './source-data-button';
-import {physicalStockCount} from '@/lib/inventory-display';
+import {physicalStockCount,stockOverview} from '@/lib/inventory-display';
 import './inventory-copy-ui.css';
 import TapControlPanel from './tap-control-panel';
 import {canNavigateTo,compatibleWorkspaceView,preparationHref,workspaceViews,type SystemPage,type WorkspaceView} from '@/lib/system-navigation';
@@ -47,7 +48,7 @@ import {Button} from '@/components/ui/button';
 import {Input} from '@/components/ui/input';
 import {Dialog,DialogContent,DialogTitle,DialogDescription} from '@/components/ui/dialog';
 import {FileText,Plus,ScanLine,Clock,ChevronRight,Check} from 'lucide-react';
-import {slots,boardNames,styles,reserves,shortage,current,dayOf,isAvailableReserve,type Store,type Keg,type Beer} from '@/lib/domain';
+import {slots,boardNames,styles,reserves,shortage,current,dayOf,type Store,type Keg,type Beer} from '@/lib/domain';
 import {StoreResponseGate} from '@/lib/client-response-gate';
 
 import {BUILD_INFO} from '@/lib/build-info';
@@ -203,7 +204,21 @@ export default function App({initialView='tap-control'}:{initialView?:View}){
  const receivePurchase=(id:string)=>{if(busyRef.current||!window.dispatchEvent(new Event('taproom:navigate',{cancelable:true})))return;setModalDirty(false);setModal(null);setView('orders');const url=new URL(location.href);url.pathname='/orders';url.search='';url.searchParams.set('receivePurchaseId',id);history.replaceState(history.state,'',url.pathname+url.search);};
  if(!data)return <SessionGate state={sessionGate} error={error} onRetry={sessionGate==='logout-error'?logout:load} onLogin={loggedIn}/>;
  const state=s!,today=dayOf(new Date().toISOString()),live=state.sessions.filter(x=>!x.end),gaps=shortage(state,today),isClosed=state.closedDays.includes(state.businessDay);
- const reportDay=selectedReport?.userId===data.me.id?selectedReport.day:state.businessDay;
+ const currentReportDay=defaultReportDay();
+ const stockSummary=view==='stock'&&allowed('inventory.view')?stockOverview(state.kegs,today,stockBeerId):null;
+ const stockBeer=view==='stock'&&stockBeerId?state.beers.find(b=>b.id===stockBeerId):undefined;
+ const reportQuery=new URLSearchParams(window.location.search);
+ const linkedDay=reportQuery.get('view')==='reports'&&reportQuery.getAll('day').length===1?reportQuery.get('day')??'':'';
+ const validDay=(value:string)=>/^20\d\d-\d\d-\d\d$/.test(value)&&value<=today&&Number.isFinite(Date.parse(value))&&new Date(value).toISOString().slice(0,10)===value;
+ const reportDay=selectedReport?.userId===data.me.id?selectedReport.day:validDay(linkedDay)?linkedDay:currentReportDay;
+ function selectReport(day:string) {
+  if(!validDay(day)||!data)return;
+  setSelectedReport({userId:data.me.id,day});
+  const url=new URL(location.href);
+  url.searchParams.set('view','reports');
+  url.searchParams.set('day',day);
+  history.replaceState(history.state,'',url.pathname+url.search);
+ }
  const reportVersions=state.reports.filter(report=>report.day===reportDay).sort((a,b)=>b.version-a.version);
  const findBeer=(k:Keg)=>state.beers.find(b=>b.id===k.beerId)!;
  const openPricing=(beerId?:string)=>{if(!window.dispatchEvent(new Event('taproom:navigate',{cancelable:true})))return;setLifecycleContext(null);setPricingBeerId(beerId);setView('pricing');const url=new URL(location.href);for(const key of ['purchaseId','beerId','planId'])url.searchParams.delete(key);url.searchParams.set('view','pricing');history.replaceState(history.state,'',url.pathname+url.search);};
@@ -226,7 +241,7 @@ export default function App({initialView='tap-control'}:{initialView?:View}){
  return <div className="shell"><OperationsObservationProvider identity={importIdentity(data.me)} page={view}/><SystemSidebar user={data.me} current={view} onNavigate={navigate} stockCount={allowed('inventory.view')?(stockReadFailed?null:physicalStockCount(state.kegs)):undefined} onLogout={logout}/><div className="workspace" data-workspace-page={view}><header className="topbar workspace-toolbar"><WorkspaceHeading title={heading}/><div className="workspace-day"><span className="muted">当前营业日</span><strong>{state.businessDay}</strong><span className={'pill '+(isClosed?'neutral':'green')}>{isClosed?'已结束':'营业中'}</span></div><WorkspaceTopActions user={data.me} onLogout={logout} page={view} busy={busy} assistantPending={assistantPending} onVoice={allowed('model.call')?openAssistant:()=>navigate('tap-control')} onRefresh={load}/></header><main className="main"><SuccessionReturnLink/>{['taps','boards','stock','count','reports'].includes(view)&&(allowed('inventory.view')||allowed('inventory.receive'))&&
    <div className="head-actions workspace-inventory-actions">
      {allowed('inventory.view')&&<Button variant="outline" onClick={()=>show('scan')}><ScanLine/>扫码查询</Button>}
-     {allowed('inventory.receive')&&<Button variant={view==='reports'||view==='count'?'outline':'default'} onClick={()=>show('receive')}><Plus/>酒桶入库</Button>}
+     {allowed('inventory.receive')&&<Button variant={view==='reports'||view==='count'?'outline':'default'} disabled={view==='stock'&&!!stockBeerId&&!stockBeer} onClick={()=>show('receive',stockBeer?{beerId:stockBeer.id}:{})}><Plus/>酒桶入库</Button>}
    </div>}
  {canView(view)&&<LifecycleNavigation page={view} user={data.me} onNavigate={navigate}/>}
  {canView(view)&&view==='pricing'&&!lifecycleContext&&<section className="workspace-tool-notice" aria-label="临时试算说明"><p>试算不会更改在售价格，也不会保存到订购单。</p>{canView('preparation')&&<a href="/preparation">前往酒款准备保存方案 →</a>}</section>}
@@ -244,7 +259,35 @@ export default function App({initialView='tap-control'}:{initialView?:View}){
  {canView(view)&&view==='orders'&&<ProcurementPanel state={state} revision={data.revision} me={data.me} busy={busy} act={act} getActionFailure={()=>actionFailure.current} onPrintReceived={print} onOpenReceived={id=>show('detail',{id})} onImportCommitted={onImportCommitted} onImportBusy={onImportBusy}/>}
  {canView(view)&&view==='orders'&&['supplier.view','supplier.contacts','beer.view','beer.edit','purchase.view','purchase.edit'].every(p=>canPrepareOrder(data.me,p as Permission))&&<SupplierOrderTasks state={data.state}/>}
  {canView(view)&&view==='procurement'&&<PurchaseOverview state={state}/>}
- {canView(view)&&view==='stock'&&<>{allowed('inventory.view')&&<><div className="stock-section-heading" id="stock-search"><h2>库存概况</h2><Button variant="outline" onClick={()=>navigate('count')}>周盘点与差异记录</Button></div>{allowed('purchase.view')&&<div className="workspace-shortcuts"><a href="/orders?tab=receiving">查看待收货订购单 →</a><p>确认收货后才计入库存。</p></div>}<div className="stock-summary-counts"><span>店内实物 <b>{physicalStockCount(state.kegs)}桶</b></span><span>可用备用 <b>{state.kegs.filter(k=>isAvailableReserve(k,today)).length}桶</b></span><span className="muted">已过期、效期不明或异常保留的酒桶计入实物，不计入可用备用。</span></div><div className="toolbar"><Input aria-label="搜索库存" placeholder="搜索酒名、桶号或销售位" value={query} onChange={e=>setQuery(e.target.value)}/><div className="filterbar">{[['physical','店内实物'],['available','可用备用'],['ready','未开桶'],['active','上枪中'],['partial','余酒'],['hold','异常'],['all','全部含历史']].map(([v,n])=><button className={filter===v?'active':''} key={v} onClick={()=>setFilter(v)}>{n}</button>)}</div></div>{stockBeerId&&<p>当前酒款 · {state.beers.find(beer=>beer.id===stockBeerId)?.name||stockBeerId} <Button type="button" variant="outline" onClick={()=>{setStockBeerId(null);const url=new URL(location.href);url.searchParams.delete('beerId');history.replaceState(history.state,'',url.pathname+url.search);}}>查看全部酒款</Button></p>}<StockGroups me={data.me} state={state} beerId={stockBeerId||undefined} filter={filter} query={query} today={today} onOpen={id=>show('detail',{id})}/></>}</>}
+ {canView(view)&&view==='stock'&&allowed('inventory.view')&&<>
+   <div className="stock-section-heading" id="stock-search">
+     <h2>库存概况</h2>
+     <Button variant="outline" onClick={()=>navigate('count')}>周盘点与差异记录</Button>
+   </div>
+   {state.businessDay<currentReportDay&&<p className="info-box" role="status">当前营业日仍为 {state.businessDay}，已早于最近的营业时段。请核对营业日报和开闭店记录。</p>}
+   {allowed('purchase.view')&&<div className="workspace-shortcuts">
+     <a href="/orders?tab=receiving">查看待收货订购单 →</a><p>确认收货后才计入库存。</p>
+   </div>}
+   {stockSummary&&<div className="stock-summary-counts">
+     <span>{stockBeerId?'本款实物':'店内实物'} <b>{stockSummary.physical}桶</b></span>
+     <span>可用备用 <b>{stockSummary.available}桶</b></span>
+     <span>其中效期内 <b>{stockSummary.dated}桶</b></span>
+     <span>未填效期 <b>{stockSummary.undated}桶</b></span>
+     <span className="muted">未填效期的备用桶使用前需核查。已过期、日期无效或异常保留的酒桶仅计入实物。</span>
+   </div>}
+   <div className="toolbar">
+     <Input aria-label="搜索库存" placeholder="搜索酒名、桶号或销售位" value={query} onChange={e=>setQuery(e.target.value)}/>
+     <div className="filterbar">
+       {[['physical','店内实物'],['available','可用备用'],['undated','备用缺效期'],['ready','未开桶'],['active','上枪中'],['partial','余酒'],['hold','异常'],['all','全部含历史']].map(([v,n])=>
+         <button type="button" className={filter===v?'active':''} aria-pressed={filter===v} key={v} onClick={()=>setFilter(v)}>{n}</button>)}
+     </div>
+   </div>
+   {stockBeerId&&<p>{stockBeer?'当前酒款 · '+stockBeer.name:'未找到指定酒款，请返回全部酒款后再入库。'} <Button type="button" variant="outline" onClick={()=>{
+     setStockBeerId(null);const url=new URL(location.href);url.searchParams.delete('beerId');history.replaceState(history.state,'',url.pathname+url.search);
+   }}>查看全部酒款</Button></p>}
+   <StockGroups me={data.me} state={state} beerId={stockBeerId||undefined} filter={filter} query={query} today={today}
+     revision={stockReadFailed?undefined:data.revision} refresh={lastReadAt} goCount={()=>navigate('count')} onOpen={id=>show('detail',{id})}/>
+ </>}
  {!canView(view)&&<section className="empty-state" role="status"><h2>当前账号没有此模块的查看权限</h2><p>请选择系统导航中已授权的模块，或联系管理员。</p></section>}
  {canView('tap-control')&&<div hidden={view!=='tap-control'}><TapControlPanel embedded shortcuts={assistantShortcuts} active={view==='tap-control'} activation={assistantActivation} onPendingCountChange={setAssistantPending} key={data.me.id}/></div>}
  {view==='feedback'&&<FeedbackPanel key={data.me.id+':'+data.me.permissions.join(',')} userId={data.me.id} initialPage={feedbackPage}/>}
@@ -258,7 +301,9 @@ export default function App({initialView='tap-control'}:{initialView?:View}){
  {canView(view)&&view==='count'&&<InventoryCountPanel allowed={allowed} s={state} busy={busy} act={act} onOpenKeg={id=>show('detail',{id})}/>}
  {canView(view)&&view==='reports'&&<section className="reports">
   <div className="report-actions">
-   <label>营业日<Input type="date" required max={today} value={reportDay} onChange={event=>setSelectedReport({userId:data.me.id,day:event.target.value||state.businessDay})}/></label>
+   <label>营业日<Input type="date" required max={today} value={reportDay} onChange={event=>selectReport(event.target.value||currentReportDay)}/></label>
+   {reportDay!==currentReportDay&&<Button variant="outline" onClick={()=>selectReport(currentReportDay)}>当前营业日</Button>}
+   {reportDay!==state.businessDay&&state.businessDay!==currentReportDay&&validDay(state.businessDay)&&<Button variant="outline" onClick={()=>selectReport(state.businessDay)}>门店交班日 {state.businessDay}</Button>}
    {allowed('report.update')&&reportVersions.length>0&&<Button disabled={busy} variant="outline" onClick={()=>show('close',{day:reportDay,regenerate:true})}>更新已有日报</Button>}
    {reportDay===state.businessDay&&<>
     {isClosed&&allowed('day.open')&&<Button variant="outline" disabled={busy} onClick={()=>show('reopen',{day:reportDay})}>恢复日营业</Button>}

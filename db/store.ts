@@ -36,9 +36,13 @@ export async function readStore(_user:string):Promise<StoreSnapshot>{return read
  * Omitting processed from the returned shape also makes a copied display
  * snapshot fail saveStore's completeness guard rather than erase replay data. */
 export async function readStoreForDisplay(_user:string):Promise<{state:Omit<Store,'processed'>;revision:number}>{
- return readSnapshot(async(_db,_session,snapshot)=>{
+ return readDisplayProjection(_user,async(_db,_session,snapshot)=>snapshot);
+}
+/** Read related display data in the same snapshot without loading historical command responses. */
+export async function readDisplayProjection<T>(_user:string,project:(db:Db,session:ClientSession,snapshot:{state:Omit<Store,'processed'>;revision:number})=>Promise<T>):Promise<T>{
+ return readSnapshot(async(db,session,snapshot)=>{
   const {processed,...state}=snapshot.state;
-  return {state,revision:snapshot.revision};
+  return project(db,session,{state,revision:snapshot.revision});
  },false);
 }
 // Related projections must use this session sequentially so that master data,

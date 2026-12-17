@@ -39,6 +39,25 @@ type Settings = {
 
 export class YouzanClientError extends Error {}
 
+// Never send provider payloads, order IDs, credentials or exception text to the journal.
+export function youzanFailureKind(error:unknown) {
+  if(error instanceof ProviderError)return 'provider-'+error.providerCode;
+  if(error instanceof YouzanClientError) {
+    if(error.message.includes('4007'))return 'provider-4007';
+    if(error.message.includes('分页'))return 'pagination';
+    if(error.message.includes('连接有赞'))return 'transport';
+    if(error.message.includes('凭据')||error.message.includes('门店'))return 'authorization';
+    return 'incomplete-response';
+  }
+  if(error instanceof Error&&'code' in error&&error.code===11000)return 'write-conflict';
+  if(error instanceof Error&&'status' in error&&error.status===409)return 'busy';
+  return 'internal';
+}
+export function reportYouzanFailure(step:'orders'|'refunds'|'payments'|'active'|'offhours'|'changes-orders'|'changes-refunds'|'refund-check',error:unknown) {
+  if(process.env.APP_DEPLOYMENT_ENV==='test'&&process.env.NODE_ENV==='production')
+    console.warn('[youzan-sync]',step,youzanFailureKind(error));
+}
+
 const storeId = "45713492";
 const credentialPath = () => process.env.YOUZAN_CREDENTIAL_FILE || "/run/taproom-youzan-test/youzan.json";
 

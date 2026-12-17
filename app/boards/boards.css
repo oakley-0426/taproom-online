@@ -237,7 +237,9 @@ button.board-live-next:disabled { opacity: .6; cursor: wait; }
 }
 .board-workspace .board-live-card[data-movable] :is(.board-live-detail-trigger, .board-live-next) { cursor: grab; }
 .board-workspace .board-live-card[data-movable] img { -webkit-user-drag: none; }
-.board-workspace .board-live-card[data-movable] .board-next-action { cursor: pointer; }
+.board-workspace .board-live-card button:enabled :is(.board-live-name, .board-next-name, .board-next-action) {
+ justify-self: start; cursor: pointer;
+}
 @media (hover: hover) and (pointer: fine) {
  .board-workspace .board-live-slots:not([data-motion]) .board-slot-track:not([data-swap]) > .board-live-card[data-movable]:hover {
   box-shadow: inset 3px 0 #94ab87; background-color: #fafbf8;
@@ -278,10 +280,13 @@ button.board-live-next:disabled { opacity: .6; cursor: wait; }
 /* The slot stays put for hit testing. Move the whole main/reserve card. */
 .board-workspace .board-live-slots { position: relative; }
 .board-workspace .board-slot-track { position: relative; }
-.board-live-slots[data-motion] { isolation: isolate; background: #f2f4ed; cursor: grabbing; }
-.board-live-slots[data-motion]::before {
+.board-live-rail[data-dragging] { isolation: isolate; cursor: grabbing; overflow-anchor: none; }
+.board-live-rail[data-dragging] .board-live-browser { overflow: visible; }
+.board-live-rail[data-dragging] .board-live-header { border-radius: 14px 14px 0 0; }
+.board-live-slots[data-motion] { background: #f2f4ed; cursor: grabbing; }
+.board-live-slots[data-motion][data-well]::before {
  content: ''; position: absolute; z-index: 0; pointer-events: none;
- top: 0; transform: translateY(var(--well-top)); height: var(--well-height); inset-inline: 0;
+ top: 0; transform: translateY(var(--well-top)); height: var(--well-height, 0px); inset-inline: 0;
  border-radius: 12px; background: #eaf1e5; border: 1.5px dashed #68906f;
  box-shadow: inset 0 3px 7px #3557380d;
 }

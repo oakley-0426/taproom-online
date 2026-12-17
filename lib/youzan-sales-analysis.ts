@@ -2,7 +2,7 @@ export type SalesRefund = { id: string; fen: number; revisionMs?: number };
 export type SalesLine = {
   orderId: string; lineId: string; revisionMs: number; day: string | null;
   beerId: string | null; beerName: string; quantity: number | null;
-  productKey?: string | null;
+  productKey?: string | null; skuName?:string;
   cupMl: number | null; cupName?: string; atMs: number | null; precisionMs: number | null;
   orderDayAtMs?: number; nonDraft?: boolean; earliestMs?: number | null; latestMs?: number | null;
   netFen: number | null; grossFen?: number | null; refunds?: SalesRefund[];
@@ -24,6 +24,8 @@ export type SalesTotals = {
 export type BeerSales = SalesTotals & {
   beerId: string | null; beerName: string; hours: number | null; cupsPerHour: number | null;
   litresPerHour: number | null; reasons: string[];
+  cupSizes?: {name:string;ml:number|null;cups:number}[];
+  hoursStatus?: 'unmapped'|'missing'|'incomplete'|'overlap';
 };
 export type KegSettlement = SalesTotals & {
   kegId: string; beerId: string; beerName: string; soldOutAtMs: number; capacityL: number | null;
@@ -33,6 +35,7 @@ export type KegSettlement = SalesTotals & {
 };
 export type SalesIssue = {
   orderId: string; lineId: string; reason: string; beerName: string; beerId: string | null;
+  day?:string|null; skuName?:string; scope?:'day'|'cycle'; area?:'product'|'supply'|'pour'|'amount';
   kegIds: string[]; productKey: string | null; review: 'product' | 'evidence' | 'source';
 };
 export type SalesAnalysis = {day: string; totals: SalesTotals; beers: BeerSales[]; settlements: KegSettlement[]; issues: SalesIssue[]};
@@ -111,12 +114,42 @@ function latestLines(lines: SalesLine[]) {
   return [...latest.values()];
 }
 
+// The daily report and owner overview must prove that the entire possible
+// serving interval belongs to one physical keg, including during a switch.
+export function makeSupplyMatcher(intervals: SupplyInterval[], kegs: SalesKeg[]) {
+  const known = new Set(kegs.map(keg => keg.kegId));
+  return (beerId:string|null, from:number, to:number, hasTime:boolean) => {
+    // Unclassified goods belong to the product queue. They cannot implicate
+    // every active keg (or an unrelated keg with an undated first mounting).
+    if(!beerId)return {ids:[] as string[],uniquelyCovered:false,candidates:new Set<string>()};
+    const match = intervals.filter(s => s.beerId === beerId &&
+      overlaps(from, to, s.startMs, s.endMs));
+    const ids = [...new Set(match.map(s => s.kegId))];
+    const competingHistory = !hasTime && kegs.some(k => k.beerId === beerId &&
+      !k.historyComplete && (k.soldOutAtMs === null || k.soldOutAtMs >= from));
+    const uniquelyCovered = Number.isFinite(from) && Number.isFinite(to) &&
+      beerId && ids.length === 1 && known.has(ids[0]) && !competingHistory &&
+      match.every(s => s.complete) && mergedDuration(match.map(s => ({
+        startMs: Math.max(from, s.startMs), endMs: Math.min(to, s.endMs)
+      }))) === to - from;
+    const candidates = new Set(ids);
+    if (!uniquelyCovered) {
+      for (const keg of kegs) {
+        if (!keg.historyComplete && keg.beerId === beerId &&
+            (keg.soldOutAtMs === null || from <= keg.soldOutAtMs)) candidates.add(keg.kegId);
+      }
+    }
+    return {ids, uniquelyCovered, candidates};
+  };
+}
+
 export function analyzeYouzanSales(input: SalesAnalysisInput): SalesAnalysis {
   const {day, startMs, endMs} = input, issues: SalesIssue[] = [];
   const store = empty(), byBeer = new Map<string, {beerId: string | null; name: string; acc: Accumulator}>();
   const byKeg = new Map(input.kegs.map(k => [k.kegId, {keg: k, acc: empty()}]));
   const covered = new Set(input.coverage.kegs);
   const intervals = input.intervals.filter(s => Number.isFinite(s.startMs) && Number.isFinite(s.endMs) && s.endMs > s.startMs);
+  const matchLine = makeSupplyMatcher(intervals, input.kegs);
   const dailyIntervals = intervals.filter(s => overlaps(startMs, endMs, s.startMs, s.endMs));
   function beer(beerId: string | null, name: string) {
     const key = JSON.stringify([beerId, beerId ? null : name]);
@@ -148,36 +181,26 @@ export function analyzeYouzanSales(input: SalesAnalysisInput): SalesAnalysis {
       continue;
     }
     if (inDay) {
-      add(store, line); add(beer(line.beerId, line.beerName).acc, line);
+      add(store, line);
+      // A known serving is reportable even before we know its catalog ID.
+      // Unclassified merchandise stays out of the draft ranking.
+      if(line.beerId||positive(line.cupMl)) add(beer(line.beerId, line.beerName).acc, line);
     } else if (maybeDay) {
       uncertainLine(store, line, '存在营业日归属待核对的明细');
       uncertainLine(beer(line.beerId, line.beerName).acc, line, '点酒时间或营业日待核对');
     }
     const from = hasTime ? time! : lower, to = hasTime ? stop : upper;
-    const match = intervals.filter(s => (!line.beerId || s.beerId === line.beerId) &&
-      overlaps(from, to, s.startMs, s.endMs));
-    const ids = [...new Set(match.map(s => s.kegId))];
-    const competingHistory = !hasTime && input.kegs.some(k => k.beerId === line.beerId &&
-      !k.historyComplete && (k.soldOutAtMs === null || k.soldOutAtMs >= from));
-    const uniquelyCovered = Number.isFinite(from) && Number.isFinite(to) &&
-      line.beerId && ids.length === 1 && byKeg.has(ids[0]) && !competingHistory &&
-      match.every(s => s.complete) && mergedDuration(match.map(s => ({
-        startMs: Math.max(from, s.startMs), endMs: Math.min(to, s.endMs)
-      }))) === to - from;
-    function issue(reason: string, kegIds: string[], review: SalesIssue['review']) {
+    const {ids, uniquelyCovered, candidates} = matchLine(line.beerId,from,to,hasTime);
+    function issue(reason: string, kegIds: string[], review: SalesIssue['review'],area:SalesIssue['area']) {
       issues.push({orderId: line.orderId, lineId: line.lineId, beerName: line.beerName,
-        beerId: line.beerId, productKey: line.productKey ?? null, reason, kegIds, review});
+        beerId: line.beerId, productKey: line.productKey ?? null, reason, kegIds, review,area,
+        skuName:line.skuName,day:line.day,scope:inDay||maybeDay?'day':'cycle'});
     }
     if (uniquelyCovered) {
       add(byKeg.get(ids[0])!.acc, line);
     } else {
       const reason = !line.beerId ? '酒款映射待核对' : ids.length > 1 ? '待确认出酒桶（涉及多个桶）' : '待确认出酒桶（供应记录未完整覆盖）';
       // Include a keg with missing history even if its missing segment yielded no match.
-      const candidates = new Set(ids);
-      for (const {keg} of byKeg.values()) {
-        if (!keg.historyComplete && (!line.beerId || keg.beerId === line.beerId) &&
-            (keg.soldOutAtMs === null || (hasTime ? time! : lower) <= keg.soldOutAtMs)) candidates.add(keg.kegId);
-      }
       for (const id of candidates) {
         const target = byKeg.get(id);
         if (target) uncertainLine(target.acc, line, reason);
@@ -185,14 +208,15 @@ export function analyzeYouzanSales(input: SalesAnalysisInput): SalesAnalysis {
       if (inDay || maybeDay || [...candidates].some(id => {
         const t = byKeg.get(id)?.keg.soldOutAtMs;
         return t != null && (input.settlementScope === 'all' || (t>=startMs&&t<endMs));
-      })) issue(reason, [...candidates], !line.beerId ? (line.productKey ? 'product' : 'source') : 'source');
+      })) issue(reason, [...candidates], !line.beerId&&line.productKey?'product':'source',line.beerId?'supply':'product');
     }
     if (inDay) {
       const detail = empty(); add(detail, line);
       for (const reason of detail.reasons) {
-        if (reason === '售卖时杯型容量待核对') issue(reason, ids, line.productKey ? 'product' : 'source');
-        else if (reason === '已出杯数待核对') issue(reason, ids, !line.beerId && line.productKey ? 'product' : 'evidence');
-        else issue(reason, ids, 'source');
+        if (reason === '售卖时杯型容量待核对') issue(reason, ids, line.productKey ? 'product' : 'source','product');
+        else if (reason === '已出杯数待核对') {
+          if(line.beerId||positive(line.cupMl))issue(reason,ids,'evidence','pour');
+        } else issue(reason, ids, 'source','amount');
       }
     }
   }
@@ -208,10 +232,11 @@ export function analyzeYouzanSales(input: SalesAnalysisInput): SalesAnalysis {
       s.kegId !== t.kegId && overlaps(s.startMs,s.endMs,t.startMs,t.endMs)));
     const uncertainHistory = spans.some(s => !s.complete || !byKeg.get(s.kegId)?.keg.historyComplete);
     let hours: number | null = null;
-    if (!spans.length || uncertainHistory || ambiguous) acc.reasons.add('有效在售时长待核对');
+    const hoursStatus:BeerSales['hoursStatus']=!beerId?'unmapped':!spans.length?'missing':uncertainHistory?'incomplete':ambiguous?'overlap':undefined;
+    if (hoursStatus) acc.reasons.add('有效在售时长待核对');
     else hours = mergedDuration(spans.map(s => ({startMs: Math.max(startMs,s.startMs), endMs: Math.min(endMs,s.endMs)}))) / 3600000;
     const t = totals(acc);
-    return {...t, beerId, beerName: name, hours,
+    return {...t, beerId, beerName: name, hours,hoursStatus,cupSizes:[...acc.sizes.values()],
       cupsPerHour: hours && t.cups !== null ? t.cups / hours : null,
       litresPerHour: hours && t.litres !== null ? t.litres / hours : null, reasons: [...acc.reasons]};
   }).sort((a,b) => b.knownCups-a.knownCups || a.beerName.localeCompare(b.beerName,'zh-CN'));
@@ -219,16 +244,18 @@ export function analyzeYouzanSales(input: SalesAnalysisInput): SalesAnalysis {
   for (const {keg,acc} of byKeg.values()) {
     if (keg.soldOutAtMs === null || (input.settlementScope !== 'all' && !(keg.soldOutAtMs>=startMs&&keg.soldOutAtMs<endMs))) continue;
     if (!covered.has(keg.kegId)) incomplete(acc, '整桶销售明细覆盖不完整');
+    const noSales=!acc.cups&&!acc.reasons.size&&!acc.fen;
+    if(noSales) acc.reasons.add('该桶未匹配出杯记录，暂不推算酒损和毛利');
     if (!keg.historyComplete || !intervals.some(s => s.kegId === keg.kegId) ||
         intervals.some(s => s.kegId === keg.kegId && !s.complete)) incomplete(acc,'整桶在枪历史待核对');
     const t = totals(acc);
-    const lossL = t.litres !== null && positive(keg.capacityL) ? (keg.capacityL * 1000 - acc.ml) / 1000 : null;
+    const lossL = !noSales && t.litres !== null && positive(keg.capacityL) ? (keg.capacityL * 1000 - acc.ml) / 1000 : null;
     if (!positive(keg.capacityL)) acc.reasons.add('桶标称容量待核对');
     if (lossL !== null && lossL < 0) acc.reasons.add('折算升数超过桶容量，请核对杯型、杯数和桶号');
     const validCost = whole(keg.costFen) && keg.costFen >= 0;
     if (!validCost) acc.reasons.add('整桶进货成本待核对');
-    const grossFen = t.netFen !== null && validCost ? t.netFen - keg.costFen! : null;
-    settlements.push({...keg, ...t, soldOutAtMs:keg.soldOutAtMs, cupSizes:[...acc.sizes.values()], lossL,
+    const grossFen = !noSales && t.netFen !== null && validCost ? t.netFen - keg.costFen! : null;
+    settlements.push({...keg, ...t, partial:t.partial||noSales, soldOutAtMs:keg.soldOutAtMs, cupSizes:[...acc.sizes.values()], lossL,
       lossPercent:lossL !== null ? 100 * lossL / keg.capacityL! : null, grossFen,
       marginPercent:grossFen !== null && t.netFen !== null && t.netFen !== 0 ? 100 * grossFen / t.netFen : null,
       reasons:[...acc.reasons]});

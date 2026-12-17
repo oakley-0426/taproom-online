@@ -1,10 +1,14 @@
 import assert from 'node:assert/strict';
 import {initial,command,isAvailableReserve,type Keg} from '../lib/domain';
-import {groupStock,matchingStock,physicalStockCount} from '../lib/inventory-display';
+import {groupStock,matchingStock,physicalStockCount,stockOverview} from '../lib/inventory-display';
 const now='2026-10-20T05:00:00.000Z',today='2026-10-20',actor={id:'test-owner',name:'合成管理员'};
 let store=initial(actor.id,now);
 store=command(store,'receive',{beerId:'fixed-normal',liters:20,count:5},actor,now).state;
 assert.equal(physicalStockCount(store.kegs),5,'undated receipts are physical stock');
+assert.deepEqual(stockOverview(store.kegs,today),{physical:5,available:5,dated:0,undated:5});
+const sku=[...store.kegs,{...store.kegs[0],id:'K-000006',beerId:'other',expires:'2026-10-20'}];
+assert.deepEqual(stockOverview(sku,today,'other'),{physical:1,available:1,dated:1,undated:0});
+assert.deepEqual(stockOverview(sku,today,'absent'),{physical:0,available:0,dated:0,undated:0});
 assert.equal(store.kegs.filter(k=>isAvailableReserve(k,today)).length,5,'optional unknown expiry remains eligible reserve without inventing a date');
 let groups=groupStock(matchingStock(store.kegs,store.beers,'physical','',today));
 assert.equal(groups.length,1);assert.equal(groups[0].kegs.length,5);

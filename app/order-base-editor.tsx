@@ -4,6 +4,7 @@ import {useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {LockKeyhole,Plus,X} from 'lucide-react';
 import {lineUnitPrice} from '@/lib/paid-unit-price';
+import {OrderAmountEntry} from './order-amount-entry';
 import {Button} from '@/components/ui/button';
 import type {BaseChange,BaseLine,BaseHistory} from '@/lib/order-base-edit';
 import type {Purchase} from '@/lib/procurement';
@@ -118,7 +119,10 @@ function EditorDialog({orderId,purchases,onSaved,onClose,disabled}:Props&{onClos
         </select></label>
         <label>容量（升/桶）<input disabled={!!received||row.remove} required type="number" min="0.01" max="1000" step="any" value={row.liters||''} onChange={e=>line(i,{liters:Number(e.target.value)})}/></label>
         <label>订购桶数<input disabled={row.remove} required type="number" min={minCount} max="100" value={row.count||''} onChange={e=>line(i,{count:Number(e.target.value)})}/></label>
-        <label className="obe-price">本款订购总额（元）<input disabled={row.remove} type="number" inputMode="decimal" min="0.01" step=".01" max="99999999.99" placeholder="待补" value={amounts[i]??''} onChange={e=>{const value=e.target.value;setAmounts(amounts.map((v,j)=>j===i?value:v));line(i,{lineAmountCents:value===''?null:Math.round(Number(value)*100)});}}/></label>
+        <OrderAmountEntry disabled={row.remove} count={row.count} value={amounts[i]??''} onChange={value=>{
+         setAmounts(amounts.map((v,j)=>j===i?value:v));
+         line(i,{lineAmountCents:value===''?null:Math.round(Number(value)*100)});
+        }}/>
        </div>
       </div>;
      })}

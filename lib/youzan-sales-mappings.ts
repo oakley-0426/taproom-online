@@ -1,4 +1,4 @@
-import {saleCupSpec,uniqueBeerMatch} from './youzan-product-match';
+import {classifySale} from './youzan-product-match';
 import {createHash} from 'node:crypto';
 import type {ClientSession, Db} from 'mongodb';
 import {authorizedTransaction, type AuthorizedActor} from './authorization';
@@ -79,15 +79,18 @@ export async function readSalesMappings(db:Db,day:string) {
   const products=await dayProducts(db,day);
   const records=await db.collection<MappingRecord>('youzan_sales_records').find({_id:{$in:[...products.keys()].map(k=>'mapping/'+k)},kind:'mapping'}).toArray();
   const byId=new Map(records.map(r=>[r._id,r]));
-  const beers=await db.collection<{_id:string;name:string}>('beers').find({},{projection:{name:1}}).sort({name:1,_id:1}).toArray();
+  const beers=await db.collection<{_id:string;name:string;brewery?:string;style?:string;styleLabel?:string}>('beers').find({},{projection:{name:1,brewery:1,style:1,styleLabel:1}}).sort({name:1,_id:1}).toArray();
+  const catalog=beers.map(r=>({...r,id:r._id}));
   const choices=beers.map(r=>({id:r._id,name:r.name}));
   return {day,canEdit:true,beers:choices,products:[...products.values()].map(p=>{
     const record=byId.get('mapping/'+p.key);
     const mapping=mappingOnDay(record,day);
-    const matched=!mapping && !p.mixedLabels ? uniqueBeerMatch(choices,p.title) : null;
-    const cup=matched ? saleCupSpec(p.sku) : null;
-    const automatic=matched && cup ? {kind:'beer' as const,beerId:matched.id,cupMl:cup.cupMl} : null;
-    return {...p,mapping,automatic,matchedBeerId:matched?.id??null,version:record?.version??0};
+    const match=!p.mixedLabels?classifySale(catalog,p.title,p.sku):null;
+    const automatic:Omit<MappingPeriod,'fromDay'>|null=!mapping&&match
+      ?match.nonDraft?{kind:match.packaged?'packaged':'nonBeer',beerId:null,cupMl:null}
+        :match.beer&&match.cupMl?{kind:'beer',beerId:match.beer.id,cupMl:match.cupMl}:null
+      :null;
+    return {...p,mapping,automatic,sourceMl:match?.sourceMl??null,matchedBeerId:match?.beer?.id??null,version:record?.version??0};
   }).sort((a,b)=>a.title.localeCompare(b.title,'zh-CN')||a.sku.localeCompare(b.sku,'zh-CN'))};
 }
 export async function writeSalesMapping(user:AuthorizedActor,command:Command){

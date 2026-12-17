@@ -5,6 +5,7 @@ import {Button} from '@/components/ui/button';
 import {Input} from '@/components/ui/input';
 import {Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle} from '@/components/ui/dialog';
 import type {SalesAnalysis, SalesIssue} from '@/lib/youzan-sales-analysis';
+import {groupSalesIssues, hoursNote, reportHref, type IssueGroup} from '@/lib/youzan-review';
 import type {SalesSource} from './youzan-sales-analysis';
 import YouzanProductMappings from './youzan-product-mappings';
 import YouzanLineEvidence from './youzan-line-evidence';
@@ -14,12 +15,11 @@ type Section = 'issues' | 'product' | 'evidence';
 type Location = {section: Section; issue?: SalesIssue};
 const sections = {issues: '待核对明细', product: '商品与杯型', evidence: '出杯核对'} as const;
 
-function sourceHint(reason: string) {
-  if (/退款|金额/.test(reason)) return '核对有赞原单和退款单，随后同步该日订单。';
-  if (/覆盖|营业日订单/.test(reason)) return '请在日报同步该日订单，再查看结果。';
-  if (/供应|在售|多个桶/.test(reason)) return '请核对该桶的上枪、暂停和下枪时间。';
-  if (/杯型|映射/.test(reason)) return '原单缺少可识别的商品或规格编号，请先核对有赞商品明细。';
-  return '请核对原始订单和相关业务记录。';
+function sourceHint(row:SalesIssue) {
+  if(row.area==='supply') return '查看上枪、暂停和下枪时间。该问题影响酒桶归属和成本，已确认的出酒量仍然计入。';
+  if(row.area==='amount') return '对照有赞原单和成功退款明细。';
+  if(row.area==='product') return '原单缺少稳定的商品或规格编号，请核对有赞商品信息。';
+  return '请核对原始订单和业务记录。';
 }
 
 export default function SalesReviewDialog({day, target, analysis, source, canMap, canViewInventory, orderIds, openOrder, refreshing, error, refresh, close, restoreFocus}: {
@@ -38,15 +38,15 @@ export default function SalesReviewDialog({day, target, analysis, source, canMap
   const issues = analysis.issues.filter(matchesScope);
   const beer = scoped ? analysis.beers.find(matchesScope) : undefined;
   const needle = query.trim().toLocaleLowerCase();
-  const filtered = issues.filter(row => [row.beerName, row.orderId, row.lineId, row.reason, ...row.kegIds]
+  const filtered = issues.filter(row => [row.beerName, row.orderId, row.lineId, row.skuName??'', row.day??'', row.reason, ...row.kegIds]
     .some(value => value.toLocaleLowerCase().includes(needle)));
+  const groups=groupSalesIssues(filtered);
   const notes = new Set<string>();
-  if (!source.orderCoverage) notes.add('营业日订单覆盖不完整');
-  if (!source.refundCoverage) notes.add('该营业日的退款记录尚未完整同步');
-  for (const reason of beer?.reasons ?? []) {
-    if (!issues.some(row => row.reason === reason)) notes.add(reason);
-  }
-  const historyChecks = scoped ? [] : analysis.beers.filter(row => row.reasons.includes('有效在售时长待核对'));
+  if (!source.cutoffs.items) notes.add('缺少商品同步记录，仅计已收到的订单。');
+  else if(!source.orderCoverage) notes.add('商品已同步至 '+source.cutoffs.items+'，后续订单未计入。');
+  if (!source.cutoffs.refunds) notes.add('尚未收到该营业日的退款同步记录。');
+  else if (!source.refundCoverage) notes.add('退款已同步至 '+source.cutoffs.refunds+'。');
+  if(beer?.hoursStatus) notes.add(hoursNote(beer.hoursStatus)+'，暂不计算销售速度。');
   function canLeave() {
     return edit === 'idle' || (edit === 'editing' && window.confirm('要放弃当前编辑的内容吗？'));
   }
@@ -61,6 +61,33 @@ export default function SalesReviewDialog({day, target, analysis, source, canMap
     setLocation({section:'issues'}); setQuery(''); setLimit(20);
   }
 
+  function detail(row:SalesIssue,index:number) {
+    return <small key={index}>
+      {row.scope==='cycle'&&row.day&&row.day!==day?<a href={reportHref(row.day)}>{row.day} 营业日报</a>:null}
+      {' '}{orderIds.includes(row.orderId)?<a href={'#report-payment-'+row.orderId} onClick={event=>{
+        event.preventDefault(); if(canLeave())openOrder(row.orderId);
+      }}>订单 {row.orderId}</a>:'订单 '+row.orderId} · 明细 {row.lineId}
+      {row.kegIds.map(id=><span key={id}> · {canViewInventory?
+        <a href={'/?view=stock&kegId='+encodeURIComponent(id)}>桶 {id}</a>:'桶 '+id}</span>)}
+    </small>;
+  }
+  function groupList(list:IssueGroup[]) {
+    return <ul className="yz-review-list">{list.slice(0,limit).map(({key,issue:row,reasons,rows})=>
+      <li key={key}>
+        <div><strong>{row.beerName||'未命名商品'}</strong>
+          {row.area!=='supply'&&row.skuName&&<span> · {row.skuName}</span>}
+          <p>{reasons.join('、')}</p>
+          {rows.length===1?detail(row,0):<details>
+            <summary>涉及 {new Set(rows.map(r=>r.orderId)).size} 笔订单 · {rows.length} 条明细</summary>
+            {rows.map(detail)}
+          </details>}
+          {row.review==='source'&&row.area!=='supply'&&<small>{sourceHint(row)}</small>}
+        </div>
+        {canMap&&row.scope!=='cycle'&&row.review!=='source'&&
+          <Button type="button" variant="outline" onClick={()=>go({section:row.review==='product'?'product':'evidence',issue:row})}>
+            {row.review==='product'?'核对商品与杯型':'核对订单行'}</Button>}
+      </li>)}</ul>;
+  }
   return <Dialog open onOpenChange={open=>{if (!open && canLeave()) close();}}>
     <DialogContent className="yz-review-dialog" onCloseAutoFocus={event=>{event.preventDefault(); restoreFocus();}}>
       <DialogHeader>
@@ -80,35 +107,25 @@ export default function SalesReviewDialog({day, target, analysis, source, canMap
           <Button type="button" variant="outline" onClick={refresh}>重新读取</Button></div>}
         {location.section==='issues' && <>
           {!canMap && <p className="muted">当前账号可查看核对明细。维护记录需要日报更新和酒款查看权限。</p>}
-          {[...notes].map(note=><p className="youzan-hint" key={note}>{note}。{sourceHint(note)}</p>)}
-          {historyChecks.length>0 && <details className="yz-history-checks">
-            <summary>有效在售时长待核对 · {historyChecks.length} 款</summary>
-            <p>{historyChecks.map(row=>row.beerName || '酒款待核对').join('、')}</p>
-            <small>{sourceHint('在售')}</small>
-          </details>}
+          {[...notes].map(note=><p className="youzan-hint" key={note}>{note}</p>)}
           {issues.length>0 ? <>
-            <label className="yz-review-search">查找待核对明细
-              <Input type="search" value={query} placeholder="酒款、问题、订单号或桶号" onChange={event=>{setQuery(event.target.value); setLimit(20);}}/>
+            <label className="yz-review-search">查找核对记录
+              <Input type="search" value={query} placeholder="酒款、规格、日期、订单号或桶号" onChange={event=>{setQuery(event.target.value); setLimit(20);}}/>
             </label>
-            <p className="yz-review-count">共 {filtered.length} 项</p>
-            <ul className="yz-review-list">{filtered.slice(0,limit).map(row=>
-              <li key={JSON.stringify([row.orderId,row.lineId,row.reason])}>
-                <div><strong>{row.beerName || '酒款待核对'}</strong><p>{row.reason}</p>
-                  <small>
-                    {orderIds.includes(row.orderId)?<a href={'#report-payment-'+row.orderId} onClick={event=>{
-                      event.preventDefault(); if(canLeave())openOrder(row.orderId);
-                    }}>订单 {row.orderId}</a>:`订单 ${row.orderId}`} · 明细 {row.lineId}
-                    {row.kegIds.map(id=><span key={id}> · {canViewInventory?
-                      <a href={'/?view=stock&kegId='+encodeURIComponent(id)}>桶 {id}</a>:`桶 ${id}`}</span>)}
-                  </small>
-                  {row.review==='source' && <small>{sourceHint(row.reason)}</small>}
-                </div>
-                {canMap && row.review!=='source' && <Button type="button" variant="outline" onClick={()=>go({section:row.review==='product'?'product':'evidence',issue:row})}>
-                  {row.review==='product'?'核对商品与杯型':'核对订单行'}</Button>}
-              </li>)}</ul>
+            <p className="yz-review-count">当日需核对 {groups.day.length} 项 · 同一商品规格合并显示</p>
+            {groupList(groups.day)}
+            {groups.supply.length>0&&<details className="yz-history-checks" open={!!needle||scoped||undefined}>
+              <summary>上枪与换桶记录 · {groups.supply.length} 款</summary>
+              <p>{sourceHint(groups.supply[0].issue)}</p>{groupList(groups.supply)}
+            </details>}
+            {groups.cycle.length>0&&<details className="yz-history-checks" open={!!needle||undefined}>
+              <summary>整桶历史追溯 · {groups.cycle.length} 组</summary>
+              <p>仅影响售罄结算。请到原营业日核对，未计入当日待办。</p>{groupList(groups.cycle)}
+            </details>}
             {!filtered.length && <p>没有匹配的明细，请调整搜索条件。</p>}
-            {filtered.length>limit && <Button type="button" variant="outline" onClick={()=>setLimit(n=>n+20)}>查看更多明细</Button>}
-          </> : <p>{notes.size ? '没有可逐行列出的待核对明细。' : '当前范围没有待核对的订单明细。'}</p>}
+            {Math.max(groups.day.length,groups.supply.length,groups.cycle.length)>limit &&
+              <Button type="button" variant="outline" onClick={()=>setLimit(n=>n+20)}>查看更多明细</Button>}
+          </> : <p>当前范围没有待核对的订单明细。</p>}
         </>}
         {canMap && location.section==='product' && <YouzanProductMappings key={location.issue?.productKey ?? 'products'}
           day={day} embedded initialProductKey={location.issue?.productKey ?? undefined}

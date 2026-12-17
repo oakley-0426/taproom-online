@@ -79,7 +79,6 @@
 .yz-empty { padding: 10px 14px 16px; color: var(--muted-foreground); }
 @container daily-analysis (min-width: 900px) {
   .yz-overview:has(.yz-hourly) { grid-template-columns: minmax(0,1.65fr) minmax(280px,1fr); }
-  .yz-beer-metrics { grid-template-columns: repeat(6,minmax(0,1fr)); }
 }
 @container daily-analysis (max-width: 575px) {
   .yz-sales-totals { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; }
@@ -95,7 +94,6 @@
   .yz-track { margin-inline-start: 0; }
   .yz-col-label { display: block; position: static; clip-path: none; width: auto; height: auto; white-space: normal; font-size: .72rem; font-weight: 450; color: #566452; }
   .yz-analysis-subhead { padding: 8px 12px; }
-  .yz-beer-metrics { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
 .yz-settlement, .yz-issues { border: 1px solid var(--border); border-radius: .55rem; padding: .65rem .85rem; overflow-wrap: anywhere; }
 .yz-analysis summary { cursor: pointer; padding-block: .25rem; }
@@ -158,3 +156,34 @@
 .yz-supply-gaps summary { cursor:pointer; min-height:44px; line-height:1.6; padding-block:10px; color:var(--nm-green,#275b42); font-weight:600; }
 .yz-supply-gaps p { margin:0; border-top:1px solid var(--nm-line,#dce3dc); }
 .yz-supply-gaps a { display:block; padding:10px 0; }
+
+.yz-analysis .yz-sales-totals { grid-template-columns:repeat(4,minmax(0,1fr)); }
+.yz-profit,.yz-serving-math {
+  display:flex; align-items:baseline; flex-wrap:wrap; font-variant-numeric:tabular-nums;
+  gap:.3rem 1.1rem; padding:.7rem 0; font-size:.9rem; color:#405440;
+}
+.yz-profit { border-bottom:1px solid #dce3d7; }
+.yz-profit strong { margin-left:.35em; color:#204f3c; font-size:1.13rem; }
+.yz-profit small { margin-left:auto; color:#626c5e; }
+.yz-serving-math + .yz-beer-metrics { margin-top:.75rem; }
+.yz-rank-note { font-size:.8rem; line-height:1.6; padding:.1rem .95rem .6rem; color:#5c6858; }
+.yz-rank-note span { display:block; }
+.yz-serving-math { padding:0; gap:.2rem .6rem; font-size:.85rem; }
+.yz-serving-math span+span::before { content:'+'; margin-right:.6rem; color:#758474; }
+.yz-serving-math strong { color:#235339; }
+.yz-review-list summary,.yz-history-checks summary { cursor:pointer; }
+.yz-review-list small { overflow-wrap:anywhere; line-height:1.55; }
+.yz-review-list a { text-decoration:underline; text-underline-offset:.15em; }
+.yz-history-checks { padding:.7rem 0; border-top:1px solid var(--border); }
+.yz-history-checks > p { font-size:.85rem; color:var(--muted-foreground); margin:.4rem 0; }
+@container (max-width:780px) {
+  .yz-analysis .yz-sales-totals {grid-template-columns:repeat(2,minmax(0,1fr));}
+  .yz-profit small {margin-left:0; flex-basis:100%;}
+  .yz-kpi-netFen {grid-column:auto;}
+  .yz-profit {font-size:.78rem; gap:.25rem .8rem;}
+  .yz-profit strong {font-size:1rem;}
+  .yz-rank-note {padding-inline:.75rem;}
+}
+@container (max-width:410px) {
+  .yz-kpi .yz-kpi-value {font-size:clamp(1rem,5.6cqi,1.4rem);}
+}

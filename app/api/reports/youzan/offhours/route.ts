@@ -13,9 +13,10 @@ export async function GET(request:Request) {
     if(!can(user,'report.view'))return reply({error:'未获日报查看权限'},403);
     const query=new URL(request.url).searchParams,day=query.get('day')??'';
     if(query.size!==1||!validReportDay(day))return reply({error:'请选择有效且已开始的营业日。'},400);
-    const data=await readYouzanOffHours(await getDb(),day);
+    const employees=can(user,'employee.view');
+    const data=await readYouzanOffHours(await getDb(),day,employees);
     const fresh=await actor(request);
-    if(!fresh||user.id!==fresh.id||user.authSessionId!==fresh.authSessionId||user.permissionVersion!==fresh.permissionVersion||
+    if(!fresh||can(fresh,'employee.view')!==employees||user.id!==fresh.id||user.authSessionId!==fresh.authSessionId||user.permissionVersion!==fresh.permissionVersion||
        !can(fresh,'report.view'))return reply({error:'权限已发生变化，请重新登录。'},403);
     return reply(data);
   } catch(error) {

@@ -1,7 +1,7 @@
 'use client';
 
 import {draftImage} from '@/lib/preorder-draft-images';
-import {amountCents,moneyText} from '@/lib/preorder-recognition';
+import {amountCents,moneyText,suggestedImageBeers} from '@/lib/preorder-recognition';
 import type {ImageOrderHeader} from '@/lib/manual-beer-image';
 import {useEffect,useRef,useState} from 'react';
 import {Plus,Trash2} from 'lucide-react';
@@ -9,6 +9,7 @@ import {dayOf,type Store} from '@/lib/domain';
 import {can,type Permission} from '@/lib/permissions';
 import {Button} from '@/components/ui/button';
 import {Input} from '@/components/ui/input';
+import {OrderAmountEntry,orderTotalNote} from './order-amount-entry';
 import PurchaseMasterFields,{purchaseMasterIssue,type PurchaseMasterDraft} from './purchase-master-fields';
 import PurchaseCorrectionFields,{purchaseCorrectionIssue,correctionPayload,type PurchaseCorrectionDraft} from './purchase-correction';
 import {confirmDiscardChanges,useUnsavedChanges} from './use-unsaved-changes';
@@ -23,9 +24,9 @@ import './lifecycle.css';
 import './preorder.css';
 import './purchase-order-create.css';
 
-type Supplier={_id:string;name:string;version:number;status:string;settlementTerms?:string};
+type Supplier={_id:string;name:string;version:number;status:string;beerIds?:string[];settlementTerms?:string};
 type CapacitySource={kind:'manual'|'image';checkBeer?:boolean}|PreorderCapacityHistory;
-type Line=PurchaseMasterDraft&{capacitySource?:CapacitySource;imageSourceId?:string;imageGroupId?:string;recognizedBeer?:{name:string;brewery:string};id:string;lineAmount?:string;amountConflict?:string;liters:string;count:string;purchasePrice:string;labelPrice:string;expectedArrival:string};
+type Line=PurchaseMasterDraft&{capacitySource?:CapacitySource;imageSourceId?:string;imageGroupId?:string;chatText?:string;recognizedBeer?:{name:string;brewery:string};id:string;lineAmount?:string;amountConflict?:string;liters:string;count:string;purchasePrice:string;labelPrice:string;expectedArrival:string};
 type Draft={number:string;orderDate:string;orderNote:string;commonDate:string;header:PurchaseMasterDraft;lines:Line[];correction:PurchaseCorrectionDraft;imageTotals?:Record<string,string>;imageNames?:Record<string,string>;imageSupplierNames?:Record<string,string>;supplierSelection?:'image'|'manual';afterSave?:SaveIntent};
 type SaveIntent='prepare'|'payment';
 type Submission={key:string;json:string;intent?:SaveIntent};
@@ -44,7 +45,6 @@ function readPaymentContinuation(value:unknown):PaymentContinuation|null{
 const paymentHref=(orderId:string)=>'/orders?bookingOrder='+encodeURIComponent(orderId)+'&paymentApproval=1#booking-original';
 const makeLine=():Line=>({id:crypto.randomUUID(),beerId:'',supplierId:'',liters:'',count:'1',purchasePrice:'',labelPrice:'',expectedArrival:''});
 const makeDraft=():Draft=>({number:'',orderDate:dayOf(new Date().toISOString()),orderNote:'',commonDate:'',header:{beerId:'',supplierId:''},lines:[makeLine()],correction:{}});
-const lineTotal=(row:Line)=>Number(row.lineAmount||0);
 export type SavedPurchaseOrder={orderId:string;orderNumber:string;purchaseIds:string[]};
 type Props={state:Store;revision:number;me:{id?:string;permissions:Permission[]};onSaved:(result:SavedPurchaseOrder)=>void;onCreated?:(receipt:PurchaseOrderReceipt)=>void;draftScope?:'preparation';disabled?:boolean;onActiveChange?:(active:boolean)=>void};
 export default function PurchaseOrderCreate({state,revision,me,onSaved,onCreated,draftScope,disabled=false,onActiveChange}:Props){
@@ -275,10 +275,30 @@ export default function PurchaseOrderCreate({state,revision,me,onSaved,onCreated
    return [[key,{name,isNew:!!row.newBeer}] as const];
  })).values()):[];
  if(!draft)return <>{error&&<p role="alert">{error}</p>}{paymentSaved&&<section className="preorder-payment-next" aria-label="订购单已保存，可继续付款"><div><h3>订购单已保存</h3><p><strong>{paymentSaved.order.orderNumber}</strong> · 共 {paymentSaved.order.purchaseIds.length} 条酒款明细</p><p>金额已从订购单带入，可查看本单审批进度。</p></div>{paymentError&&<p role="alert">{paymentError}</p>}{canStartPayment?<a className="preorder-payment-link" href={paymentHref(paymentSaved.order.orderId)}>查看付款审批</a>:<p role="status">当前账号未获付款审批权限，请由有权限的人员继续处理。</p>}</section>}<Button id="preorder-create" disabled={disabled} onClick={()=>begin()}><Plus size={15}/>新建订购单</Button>{canRestore&&<Button variant="outline" disabled={disabled} onClick={()=>begin(true)}>查看上次草稿</Button>}</>;
+ const supplierId=draft.header.supplierId;
+ const linked=new Set(suppliers.find(s=>s._id===supplierId)?.beerIds||[]);
+ if(supplierId)for(const p of state.purchases)if(p.supplierId===supplierId&&p.count>(p.booking?.cancelled??0))linked.add(p.beerId);
+ const chatRows=draft.lines.filter(row=>row.chatText);
+ function imageChoices(row:Line,index:number){
+   const recognized=row.recognizedBeer;
+   const options=recognized&&!locked?suggestedImageBeers(recognized,state.beers,linked):[];
+   if(!row.chatText&&!options.length)return null;
+   return <div className="preorder-image-choices" aria-label={'明细 '+(index+1)+' 识别核对'}>
+    {row.chatText&&<p>微信原文 · <strong>{row.chatText}</strong></p>}
+    {options.length>0&&<>
+     <small>请选择对应酒款</small>
+     <div>{options.map(({beer,linked})=><button key={beer.id} type="button" disabled={recognizing.includes(row.id)}
+      onClick={()=>selectBeer(row,{beerId:beer.id,newBeer:undefined})}>
+       <b>{beer.name}</b><span>{[linked?'本供应商':'',beer.brewery!=='待核实'?beer.brewery:'',beer.styleLabel||beer.style].filter(Boolean).join(' · ')}</span>
+     </button>)}</div>
+    </>}
+   </div>;
+ }
  return <section className="lifecycle-order-builder preorder-form" aria-label="多酒款订购单" ref={panel} tabIndex={-1}>
    {(!draftScope||review)&&<h3>{review?'核对整张订购单':'新建订购单'}</h3>}{error&&<p role="alert" className="error-box">{error}{unknown&&' · 请重试并核对原提交。'}</p>}
    {canRestore&&draft===emptyDraft.current&&<Button variant="outline" disabled={disabled} onClick={()=>begin(true)}>查看上次草稿</Button>}
    <PreorderImagePreview sources={imageSourceIds.flatMap(id=>draft.imageNames?.[id]?[{id,name:draft.imageNames[id],file:imageFiles[id]||null,lines:draft.lines.flatMap((row,index)=>preorderImageSourceId(row)===id?[index+1]:[])}]:[])} onRestore={restoreImage}/>
+   {chatRows.length>0&&<p className="preorder-chat-summary" role="status">微信简写 · {chatRows.length} 条 · {chatRows.filter(row=>!row.beerId&&!row.newBeer).length} 条待选酒。原图仅有酒名和桶数，请核对规格并补充进价。</p>}
    {supplierNotice&&<p className="preorder-supplier-recognition" role="status">{supplierNotice}</p>}
    {loading&&<p role="status">正在读取供应商…</p>}{readError&&<div role="alert">{readError} <Button variant="outline" onClick={()=>setRead(n=>n+1)}>重新读取供应商</Button></div>}
    <fieldset disabled={locked}><div className="preorder-header-fields">
@@ -291,6 +311,7 @@ export default function PurchaseOrderCreate({state,revision,me,onSaved,onCreated
     {Object.entries(draft.imageTotals||{}).filter(([id,total])=>imageSourceIds.includes(id)&&total).map(([id,total])=><label key={id}>原图实付合计（元）<Input type="number" min="0.01" step="0.01" value={total} onChange={e=>patch({imageTotals:{...draft.imageTotals,[id]:e.target.value}})}/></label>)}
    <div className="lifecycle-builder-lines">{draft.lines.map((row,index)=><article key={row.id}><header><b>明细 {index+1}</b><Button type="button" variant="ghost" aria-label={'移除明细 '+(index+1)} disabled={locked||draft.lines.length===1} onClick={()=>patch({lines:draft.lines.filter(r=>r.id!==row.id)})}><Trash2 size={15}/></Button></header>
      {preorderImageSourceId(row)!==row.id?<p className="preorder-shared-image">{sharedImageHint(row)}</p>:!locked&&<PreorderBeerImage beers={state.beers} canCreate={can(me,'beer.edit')} canRecognize={can(me,'model.call')} file={imageFiles[row.id]||null} onFileChange={file=>imageFile(row.id,file)} onApply={(values,supplierName,header)=>applyImage(row.id,values,supplierName,header)} onBusyChange={busy=>imageBusy(row.id,busy)}/>}
+     {imageChoices(row,index)}
      <div className="preorder-line-fields">
      <PurchaseMasterFields fields="beer" value={row} beers={state.beers} suppliers={suppliers} canCreateBeer={can(me,'beer.edit')} canCreateSupplier={false} beerHint={row.recognizedBeer?<span>识别酒款：<strong>{[row.recognizedBeer.brewery,row.recognizedBeer.name].filter(Boolean).join(' · ')}</strong>。请在此选择已有酒款{can(me,'beer.edit')?'或新增酒款':''}。</span>:undefined} createBeerDraft={row.recognizedBeer} labelPrefix={'明细 '+(index+1)+' '} disabled={locked||recognizing.includes(row.id)} onChange={value=>selectBeer(row,value)}/>
      {([['liters','每桶容量（L）','容量'],['count','订购桶数','桶数']] as const).map(([key,label,short])=><label key={key}>{label}<Input disabled={recognizing.includes(row.id)} type="number" min={key==='count'?1:0} step={key==='count'?1:'any'} aria-label={'明细 '+(index+1)+' '+short} value={row[key]} onChange={e=>patchLine(row.id,key==='liters'?{liters:e.target.value,capacitySource:{kind:'manual'}}:{count:e.target.value})}/>
@@ -298,15 +319,14 @@ export default function PurchaseOrderCreate({state,revision,me,onSaved,onCreated
          ?'已带入'+(row.capacitySource.kind==='purchase'?'历史订购单':'实际收货桶')+' '+row.capacitySource.reference+'（'+row.capacitySource.date+'），可修改。'
          :row.capacitySource.checkBeer?'已保留本次容量，请核对与所选酒款是否对应。':null}</small>}
      </label>)}
-     <label className="preorder-paid-amount"><span>本款实付金额（元）</span>
-       <Input disabled={recognizing.includes(row.id)} type="number" inputMode="decimal" min="0.01" step="0.01" aria-label={'明细 '+(index+1)+' 实付金额'} value={row.lineAmount??''} onChange={e=>patchLine(row.id,{lineAmount:e.target.value,amountConflict:''})}/>
-     </label>
+     <OrderAmountEntry key={recognizing.includes(row.id)?'recognizing':'amount'} line={index+1} disabled={recognizing.includes(row.id)} review={locked}
+       count={Number(row.count)} value={row.lineAmount??''} onChange={lineAmount=>patchLine(row.id,{lineAmount,amountConflict:''})}/>
      </div>
      {row.amountConflict&&<p role="alert">{row.amountConflict}</p>}</article>)}</div>
    {!review&&<Button className="preorder-add-line" variant="outline" disabled={locked||draft.lines.length>=20} onClick={()=>patch({lines:[...draft.lines,makeLine()]})}><Plus size={14}/>添加一款明细</Button>}
      <PurchaseCorrectionFields state={state} value={draft.correction} allowed={can(me,'history.write')} disabled={locked} onChange={correction=>patch({correction})}/>
    </fieldset>
-   {review&&<p className="info-box">共 {draft.lines.length} 款，{draft.lines.reduce((n,row)=>n+Number(row.count),0)} 桶 · 实付金额合计 ¥{draft.lines.reduce((n,row)=>n+lineTotal(row),0).toFixed(2)}（保存后仍需单独登记付款）</p>}
+   {review&&<p className="info-box">共 {draft.lines.length} 款，{draft.lines.reduce((n,row)=>n+Number(row.count),0)} 桶 · {orderTotalNote(draft.lines.map(row=>amountCents(row.lineAmount)))}（保存后仍需单独登记付款）</p>}
    <div className="lifecycle-actions">
    {(!review||unknown||draft.afterSave!=='payment')&&<Button disabled={disabled||busy||recognizing.length>0||!unknown&&(loading||!!readError)} onClick={()=>void save()}>{busy?'处理中…':unknown?'重试并核对原提交':review?'确认保存整张订购单':'保存订购单'}</Button>}
    {!unknown&&canStartPayment&&<Button variant={review&&draft.afterSave==='payment'?'default':'outline'} disabled={disabled||busy||recognizing.length>0||loading||!!readError} onClick={()=>void save('payment')}>{busy?'处理中…':'保存并进入付款审批'}</Button>}

@@ -74,6 +74,9 @@ try {
   assert.match(beerHtml, /aria-label="店内与店外库存汇总"/);
   assert.match(beerHtml, /店内实物 4 桶 · 整桶 1 桶/, 'presentation keeps physical inventory separate from historical records');
   assert.match(beerHtml, /店外预定 0 桶/);
+  assert.match(beerHtml, /href="\/\?view=stock&amp;beerId=fixed-normal">查看本款实物库存/);
+  const purchaseOnly = renderToStaticMarkup(<BeersPanel s={state} initialBeerId="fixed-normal" admin={false} busy={false} act={act} purchaseAllowed/>);
+  assert.doesNotMatch(purchaseOnly, /查看本款实物库存|店内实物 4 桶/);
   const restricted = renderToStaticMarkup(<BeersPanel s={state} initialBeerId="fixed-normal" admin={false} busy={false} act={act}/>);
   assert.match(restricted, /aria-label="风味标签"/);
   assert.doesNotMatch(restricted, /店内与店外库存汇总|店内实物 4 桶/, 'flavor grouping does not expose unauthorized inventory totals');

@@ -1,7 +1,8 @@
+import {attachOrderOperators} from './youzan-operators';
 import {randomUUID} from 'node:crypto';
 import type {ClientSession, Db} from 'mongodb';
 import {authorizedTransaction, PermissionError, type AuthorizedActor} from './authorization';
-import {fetchYouzanPaidOrders, isYouzanConfigured, type YouzanOrder} from './youzan-client';
+import {reportYouzanFailure,fetchYouzanPaidOrders, isYouzanConfigured, type YouzanOrder} from './youzan-client';
 import {fixedYouzanWindow,outsideYouzanWindow,YOUZAN_WINDOW_POLICY} from './store-business-hours';
 import {syncYouzanSalesDay} from './youzan-sales-sync';
 import {getClient} from '../scripts/mongo.mjs';
@@ -25,7 +26,7 @@ type Row = {_id:string;day:string;order:YouzanOrder};
 type Lock = {_id:string;owner:string;until:Date};
 
 export async function youzanReportWindow(_db:Db,day:string,now:number) {return paymentWindow(day,now);}
-export async function readYouzanDay(db:Db,day:string) {
+export async function readYouzanDay(db:Db,day:string,canViewEmployees=false) {
   const configured=await isYouzanConfigured();
   const session=(await getClient()).startSession();
   try {
@@ -38,7 +39,9 @@ export async function readYouzanDay(db:Db,day:string) {
       const {syncedAt,orderCount,paymentFen,recentWindow,window}=header;
       const outside=await db.collection<OutsideHeader>('youzan_report_days').findOne({_id:'offhours/'+day},{session});
       const outsideHours=outside?{start:outside.start,end:outside.end,orderCount:outside.orderCount,paymentFen:outside.paymentFen}:undefined;
-      return {day,configured,window:{...window,phase:current.phase,basis:current.basis},report:{syncedAt,orderCount,paymentFen,recentWindow,outsideHours,orders:rows.map(row=>row.order)}};
+      const orders=rows.map(row=>row.order);
+      const visible=canViewEmployees&&orders.length?await attachOrderOperators(db,session,orders):orders;
+      return {day,configured,window:{...window,phase:current.phase,basis:current.basis},report:{syncedAt,orderCount,paymentFen,recentWindow,outsideHours,orders:visible}};
     },{readConcern:{level:'snapshot'}});
   } finally {await session.endSession();}
 }
@@ -59,6 +62,7 @@ export async function syncYouzanDay(db:Db,day:string,user?:AuthorizedActor) {
     let offhours:'ok'|'failed'='ok';
     try {await syncOffHours(db,day,now,user);} catch(error) {
       if(error instanceof PermissionError) throw error;
+      reportYouzanFailure('offhours',error);
       offhours='failed';
     }
     if(window.phase==='upcoming') return {orders:'upcoming',refunds:'upcoming',offhours} as const;
@@ -114,13 +118,15 @@ async function syncOffHours(db:Db,day:string,now:number,user?:AuthorizedActor) {
     try {await session.withTransaction(()=>write(db,session));} finally {await session.endSession();}
   }
 }
-export async function readYouzanOffHours(db:Db,day:string) {
+export async function readYouzanOffHours(db:Db,day:string,canViewEmployees=false) {
   const key='offhours/'+day,window=outsideYouzanWindow(day);
   const session=(await getClient()).startSession();
   try {return await session.withTransaction(async()=>{
     const head=await db.collection<OutsideHeader>('youzan_report_days').findOne({_id:key},{session});
     if(!head)return {day,start:window.start,end:window.end,report:null};
     const rows=await db.collection<Row>('youzan_report_orders').find({day:key},{session}).sort({'order.paidAt':-1,_id:1}).toArray();
-    return {day,start:head.start,end:head.end,report:{syncedAt:head.syncedAt,orderCount:head.orderCount,paymentFen:head.paymentFen,orders:rows.map(r=>r.order)}};
+    const orders=rows.map(r=>r.order);
+    return {day,start:head.start,end:head.end,report:{syncedAt:head.syncedAt,orderCount:head.orderCount,paymentFen:head.paymentFen,
+      orders:canViewEmployees?await attachOrderOperators(db,session,orders):orders}};
   },{readConcern:{level:'snapshot'}});} finally {await session.endSession();}
 }

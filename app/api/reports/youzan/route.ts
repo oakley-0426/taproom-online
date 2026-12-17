@@ -18,9 +18,10 @@ async function handle(request:Request, sync:boolean) {
     if(params.size!==1 || !validReportDay(day)) return response({error:'请选择有效且已开始的日期。'},400);
     const db=await getDb();
     const salesSync=sync?await syncYouzanDay(db,day,user):undefined;
-    const data=await readYouzanDay(db,day);
+    const employees=can(user,'employee.view');
+    const data=await readYouzanDay(db,day,employees);
     const fresh=await actor(request);
-    if(!fresh||!can(fresh,'report.view')||fresh.id!==user.id||fresh.authSessionId!==user.authSessionId||
+    if(!fresh||can(fresh,'employee.view')!==employees||!can(fresh,'report.view')||fresh.id!==user.id||fresh.authSessionId!==user.authSessionId||
       fresh.permissionVersion!==user.permissionVersion) throw new PermissionError('登录或权限已变化，请重新读取。');
     return response(salesSync?{...data,salesSync}:data);
   } catch(error) {

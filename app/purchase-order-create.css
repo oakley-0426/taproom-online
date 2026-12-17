@@ -231,3 +231,11 @@
 }
 .preorder-approval-options legend { font-weight: 650; margin-bottom: 8px; }
 .preorder-approval-options p { grid-column: 1 / -1; margin: 0; overflow-wrap: anywhere; color: var(--nm-muted, #52655a); }
+
+.preorder-form .preorder-chat-summary {border-radius:8px;padding:10px 12px;color:#23553c;background:#edf5ed;font-size:14px}
+.preorder-form .preorder-image-choices {display:grid;gap:6px;min-width:0;margin:8px 0 12px;text-align:left}
+.preorder-form .preorder-image-choices p {margin:0;overflow-wrap:anywhere;color:#354a3e;font-size:14px}
+.preorder-form .preorder-image-choices>div {display:grid;gap:6px;grid-template-columns:repeat(auto-fit,minmax(min(185px,100%),1fr))}
+.preorder-form .preorder-image-choices button {display:grid;min-height:44px;white-space:normal;overflow-wrap:anywhere;gap:2px;align-content:center;text-align:left;justify-items:start;padding:9px 12px;border:1px solid #b5ccba;background:#f5faf5;color:#155438;border-radius:8px;line-height:1.45;cursor:pointer}
+.preorder-form .preorder-image-choices button:hover {background:#e1efe4;border-color:#438461}
+.preorder-form .preorder-image-choices span {font-size:12px;color:#52655a}

@@ -189,3 +189,75 @@ test('末晚 4 L 与售罄一桶归当晚，20 L 桶跨三晚销售共 18 L', ()
   const last=analyzeYouzanSales(input(lines,spans,kegs,{startMs:48*H,endMs:72*H}));
   assert.deepEqual([last.totals.litres,last.settlements.length,last.settlements[0].litres,last.settlements[0].lossL],[4,1,18,2]);
 });
+
+test('会员折扣440、收腰拉格杯270只匹配实际单杯，特殊品名不误判',async()=>{
+  const {classifySale,storeServing,storeNonBeer,uniqueBeerMatch}=await import('../lib/youzan-product-match');
+  for(const label of ['会员折扣440','会员折扣 440ml','规格：会员折扣（４４０毫升）'])
+    assert.equal(storeServing(label)?.cupMl,440);
+  for(const label of ['会员折扣440×2','组合会员折扣440','会员折扣440优惠','会员折扣400','440','小收腰杯小250','收腰拉格杯440'])
+    assert.equal(storeServing(label),null,label);
+  assert.equal(storeServing('收腰拉格杯270')?.cupMl,270);
+  const beers=[{id:'beer',name:'金色回声',brewery:'勿幕',style:'捷克浅色拉格'}];
+  assert.equal(uniqueBeerMatch(beers,'勿幕 金色回声 捷克浅色拉格')?.id,'beer');
+  assert.equal(uniqueBeerMatch(beers,'勿幕 金色回声 德式拉格'),null);
+  for(const [sale,catalog] of [
+    ['艾根伯格堡 酒花 德式皮尔森','艾根伯格堡 酒花之王 德式皮尔森'],
+    ['双桅船 索尔斯伯里船长 浑浊IPA','双桅船 索尔斯伯里船长 新英格兰IPA'],
+    ['18号 菲林湖 巧克力奥利奥世涛','18号 菲林湖 牛奶世涛'],
+  ]) {
+    const result=classifySale([{id:'candidate',name:catalog}],sale,'会员折扣440');
+    assert.equal(result.beer,null);
+    assert.equal(result.cupMl,440);
+  }
+  assert.equal(uniqueBeerMatch([...beers,{id:'other',name:'勿幕 金色回声 捷克浅色拉格'}],'勿幕金色回声捷克浅色拉格'),null);
+  const fixed={kind:'beer' as const,beerId:'beer',cupMl:375};
+  assert.equal(classifySale(beers,'金色回声','会员折扣440',fixed).cupMl,440);
+  assert.equal(classifySale(beers,'金色回声','收腰拉格杯270',fixed).cupMl,270);
+  assert.equal(classifySale(beers,'罐装 金色回声','会员折扣440').nonDraft,true);
+  assert.equal(classifySale(beers,'金色回声','小收腰杯小250').allowPrepared,false);
+  assert.equal(classifySale(beers,'金色回声','小收腰杯小250').cupMl,null);
+  assert.equal(classifySale(beers,'金色回声','会员折扣440',{kind:'packaged',beerId:null,cupMl:null}).cupMl,null);
+  for(const name of ['石头','小郭-分项','补单-不打','香辣酥','餐具','炸鸡翅（小份）'])assert(storeNonBeer(name,''));
+  assert.equal(storeNonBeer('石头','特酷杯'),null);
+  assert.equal(storeNonBeer('石头 IPA',''),null);
+  assert.equal(storeNonBeer('VIP会员身份证','VIP会员身份证'),'会员服务');
+  assert.equal(storeNonBeer('临时商品',''),null);
+  assert.equal(classifySale(beers,'金色回声','易拉罐（330）').packaged,true);
+  assert.equal(classifySale(beers,'金色回声','易拉罐（330）').cupMl,null);
+});
+
+test('有赞操作员按账户精确关联，分项去重，补单不指定操作员',async()=>{
+  const {orderOperators}=await import('../lib/youzan-operators');
+  const items=['石头','石头-分项','石头','小郭-分项','补单-不打'].map((title,i)=>({title,quantity:1,oid:String(i),paymentFen:0}));
+  const employees=[{_id:'A',username:'liushaotong'},{_id:'B',username:'guoying'}];
+  assert.deepEqual(orderOperators(items,employees),[
+    {alias:'石头',username:'liushaotong',employeeId:'A',whole:true,part:true,markers:['石头','石头-分项']},
+    {alias:'小郭',username:'guoying',employeeId:'B',whole:false,part:true,markers:['小郭-分项']},
+  ]);
+  assert.deepEqual(orderOperators(items.slice(-1),employees),[]);
+  const closing=['小郭-收桌','小郭-500款','小郭-收桌','小郭-未知','石头-收桌'].map((title,i)=>({title,quantity:1,oid:String(i),paymentFen:0}));
+  assert.deepEqual(orderOperators(closing,employees),[
+    {alias:'小郭',username:'guoying',employeeId:'B',whole:false,part:false,markers:['小郭-收桌','小郭-500款']},
+  ]);
+  const {classifySale}=await import('../lib/youzan-product-match');
+  for(const row of closing.slice(0,2))assert.equal(classifySale([],row.title,'').nonDraft,true);
+  assert.equal(classifySale([],'小郭-未知','').nonDraft,false);
+  assert.equal(orderOperators(items,[])[1].employeeId,null);
+  assert.equal(orderOperators(items,[...employees,...employees])[0].employeeId,null);
+});
+
+test('2 L 与 0.99 L 小计补上会员杯，缺上枪时间不影响升数，历史核对单列',async()=>{
+  const {groupSalesIssues}=await import('../lib/youzan-review');
+  const lines=[line('金色回声','a',H,5,400),line('金色回声','b',2*H,2,440),
+    line('偏航','a1',H,3,330),line('偏航','b1',2*H,2,440)];
+  const r=analyzeYouzanSales(input(lines,[],[]));
+  assert.deepEqual(r.beers.map(b=>[b.litres,b.hours,b.hoursStatus]),[[2.88,null,'missing'],[1.87,null,'missing']]);
+  assert.equal(groupSalesIssues(r.issues).day.length,0);
+  assert.equal(groupSalesIssues(r.issues).supply.length,2);
+  const unknown=lines.map(l=>({...l,beerId:null,beerName:'未对应单杯',productKey:'same-sku'}));
+  const second=analyzeYouzanSales(input(unknown,[span('A','k',0,3*H)],[keg('k','A',3*H)]));
+  assert.equal(second.settlements[0].lossL,null);
+  const groups=groupSalesIssues([...second.issues,{...r.issues[0],scope:'cycle'}]);
+  assert.deepEqual([groups.day.length,groups.day[0].rows.length,groups.cycle.length,groups.supply.length],[1,4,1,0]);
+  assert.equal(second.totals.litres,4.75);
+});

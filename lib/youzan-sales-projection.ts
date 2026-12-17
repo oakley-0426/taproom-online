@@ -1,19 +1,26 @@
 import {activeReportDay, fixedYouzanWindow} from './store-business-hours';
 import {currentLineEvidence,lineEvidenceKey,type LineEvidenceRecord} from './youzan-line-evidence';
 import { mappingOnDay, salesMappingKey, type MappingRecord } from './youzan-sales-mappings';
-import type { Beer, Event, Keg, Session } from './domain';
+import {paidUnitPrice} from './paid-unit-price';
+import type { Beer, Event, Keg, Session, Store } from './domain';
 import type { YouzanSalesOrder, YouzanRefund } from './youzan-client';
-import { packagedSale, ambiguousSale } from './youzan-product-match';
+import { classifySale } from './youzan-product-match';
 import { analyzeYouzanSales, type SalesLine } from './youzan-sales-analysis';
 import { salesSupplyHistory } from './monthly-supply';
 import { purchaseAmountCents } from './procurement';
-import {explicitCupMl,saleCupSpec,uniqueBeerMatch} from './youzan-product-match';
 import { pricingConfiguration, type StoreCupId } from './pricing';
 
 import { salesSourceWindow, type SalesWindow } from './youzan-sales-window';
 export type SaleVersion = {order:YouzanSalesOrder;lineSeen?:{oid:string;quantity:number;latestAt:string}[];refundCoverage?:{orderUpdatedAt:string;complete:boolean;refundIds:string[];checkedAt?:string}};
 export type CupHistory = {at:number;beerId:string;purchaseId:string;cupId:StoreCupId};
-type Inventory = {beers:Beer[];kegs:Keg[];sessions:Session[];events:Event[]};
+type Inventory = {beers:Beer[];kegs:Keg[];sessions:Session[];events:Event[];purchases?:Store['purchases']};
+export function purchaseCost(keg:Keg, purchases:Map<string,Store['purchases'][number]>) {
+  const row = keg.purchaseId && purchases.get(keg.purchaseId);
+  const linked = row && row.receiptIds?.includes(keg.id) && row.beerId===keg.beerId && row.liters===keg.liters;
+  return purchaseAmountCents(keg.purchasePrice) ?? (linked && row ? purchaseAmountCents(paidUnitPrice(row)) : null);
+}
+
+
 export const asTime = (text:string|null|undefined) => text ? Date.parse(text.replace(' ','T')+'+08:00') : NaN;
 const cups = pricingConfiguration().cups;
 function covered(start:number,end:number,ranges:{start:number;end:number}[]) {
@@ -25,7 +32,7 @@ function covered(start:number,end:number,ranges:{start:number;end:number}[]) {
   }
   return false;
 }
-function historicCup(beerId:string,from:number,to:number,history:CupHistory[],purchaseIds:Set<string>) {
+export function historicCup(beerId:string,from:number,to:number,history:CupHistory[],purchaseIds:Set<string>) {
   if(!Number.isFinite(from)||!Number.isFinite(to)||from>to)return null;
   const past=history.filter(row=>row.beerId===beerId&&purchaseIds.has(row.purchaseId)&&row.at<=to);
   const candidates=new Set<StoreCupId>();
@@ -38,8 +45,12 @@ function historicCup(beerId:string,from:number,to:number,history:CupHistory[],pu
   }
   return candidates.size===1?[...candidates][0]:null;
 }
-export function projectYouzanSales(input:{day:string;start:string;end:string;now:number;inventory:Inventory;windows:SalesWindow[];orders:SaleVersion[];
-  refunds:YouzanRefund[];evidence?:LineEvidenceRecord[];mappings:MappingRecord[];cupHistory:CupHistory[];canViewCosts:boolean;changeAt:string|null;cutoffs?:{payments:string|null;items:string|null;refunds:string|null}}) {
+export type SalesProjectionInput = {day:string;start:string;end:string;now:number;inventory:Inventory;windows:SalesWindow[];orders:SaleVersion[];
+  refunds:YouzanRefund[];evidence?:LineEvidenceRecord[];mappings:MappingRecord[];cupHistory:CupHistory[];canViewCosts:boolean;changeAt:string|null;cutoffs?:{payments:string|null;items:string|null;refunds:string|null}};
+
+// Keep attribution inputs private. Both readers use the same paid order revisions,
+// refund evidence, SKU history, and uninterrupted supply intervals.
+export function prepareYouzanSales(input:SalesProjectionInput) {
   const {day,inventory}=input;
   const orderVersions=new Map<string,SaleVersion>();
   for(const row of input.orders){
@@ -59,8 +70,9 @@ export function projectYouzanSales(input:{day:string;start:string;end:string;now
   const orderCoverage=coversDay(ranges),refundCoverage=coversDay(refundRanges);
   const histories=salesSupplyHistory(inventory,input.now);
   const intervals=histories.flatMap(h=>h.intervals.map(s=>({kegId:s.kegId,beerId:s.beerId,startMs:s.start,endMs:s.end,complete:h.historyComplete})));
+  const purchases=new Map((inventory.purchases??[]).map(p=>[p.id,p]));
   const kegs=histories.map(h=>({kegId:h.keg.id,beerId:h.keg.beerId,beerName:inventory.beers.find(b=>b.id===h.keg.beerId)?.name??h.keg.beerId,
-    capacityL:h.keg.liters,costFen:input.canViewCosts?purchaseAmountCents(h.keg.purchasePrice):null,soldOutAtMs:h.soldOutAtMs,historyComplete:h.historyComplete}));
+    capacityL:h.keg.liters,costFen:input.canViewCosts?purchaseCost(h.keg,purchases):null,soldOutAtMs:h.soldOutAtMs,historyComplete:h.historyComplete}));
   const refundCoveredKegs=new Set(histories.filter(h=>h.intervals.length&&h.intervals.every(s=>covered(s.start,s.end,refundRanges))).map(h=>h.keg.id));
   const coveredKegs=histories.filter(h=>h.intervals.length&&h.intervals.every(s=>covered(s.start,s.end,ranges))).map(h=>h.keg.id);
   const lines:SalesLine[]=[];
@@ -134,30 +146,33 @@ export function projectYouzanSales(input:{day:string;start:string;end:string;now
       const key=(!item.skuId&&item.skuName)?null:salesMappingKey(item.itemId,item.skuId);
       const period=refDay&&key?mappingOnDay(mappingsByKey.get('mapping/'+key),refDay):null;
       const sku=item.skuName??'';
-      const description=sku+' '+item.title;
-      const ambiguous=!period&&(ambiguousSale(sku)||(!saleCupSpec(sku)&&ambiguousSale(item.title)));
-      const packaged=period?.kind==='packaged'||(period?.kind!=='nonBeer'&&!ambiguous&&packagedSale(description));
-      const nonDraft=packaged||period?.kind==='nonBeer';
-      const beer=nonDraft?null:period?.kind==='beer'?inventory.beers.find(b=>b.id===period.beerId):!period&&!nonDraft&&!ambiguous?uniqueBeerMatch(inventory.beers,item.title):null;
+      const product=classifySale(inventory.beers,item.title,sku,period);
+      const {beer,nonDraft,packaged,ambiguous}=product;
       if(maybeDay&&packaged)packagedUnits+=item.quantity;
-      const sourceMl=saleCupSpec(sku)?.cupMl??explicitCupMl(sku)??explicitCupMl(item.title);
-      const serving=beer?intervals.filter(s=>s.beerId===beer.id&&s.complete&&s.startMs<=latest&&s.endMs>earliest):[];
+      const serving=beer && product.cupMl===null && product.allowPrepared?intervals.filter(s=>s.beerId===beer.id&&s.complete&&s.startMs<=latest&&s.endMs>earliest):[];
       const purchaseIds=new Set(serving.map(s=>inventory.kegs.find(k=>k.id===s.kegId)?.purchaseId??''));
-      const mappedMl=period?.kind==='beer'?period.cupMl:null;
-      const historic=!sourceMl&&!mappedMl&&beer?historicCup(beer.id,earliest,latest,input.cupHistory,purchaseIds):null;
-      const cupMl=sourceMl??mappedMl??(historic?cups[historic].nominalMl:null);
-      const cupName=Object.values(cups).find(c=>c.nominalMl===cupMl)?.name;
+      const historic=beer&&purchaseIds.size?historicCup(beer.id,earliest,latest,input.cupHistory,purchaseIds):null;
+      const cupMl=product.cupMl??(historic?cups[historic].nominalMl:null);
+      const cupName=product.cupName??(cupMl===null?sku||'规格未填':Object.values(cups).find(c=>c.nominalMl===cupMl&&c.selectable)?.name);
       const related=linked.flatMap(r=>r.lines.filter(l=>l.oid===item.oid));
       const verifiedAmount=hasMoneyEvidence&&linked.every(r=>r.complete)&&related.every(r=>r.refundFen!==null);
       const netFen=verifiedAmount?item.paymentFen-related.reduce((n,r)=>n+(r.refundFen??0),0):null;
       const uncertainPour=uncertainRefund||related.length>0||linked.some(r=>!r.complete)||['TRADE_CLOSED','TRADE_CLOSE'].includes(order.status);
       const quantity=nonDraft?0:uncertainPour?confirmation?.poured??null:(!ambiguous&&(beer||cupMl))?item.quantity:null;
       if(maybeDay&&!nonDraft&&!beer)unmatchedLines++;
-      lines.push({orderDayAtMs:hasOrderDay?orderDayAt:undefined,day:onDay,productKey:key,orderId:order.tid,lineId:item.oid,revisionMs:updated,beerId:beer?.id??null,beerName:beer?.name??item.title,
+      lines.push({orderDayAtMs:hasOrderDay?orderDayAt:undefined,day:onDay,productKey:key,skuName:sku,orderId:order.tid,lineId:item.oid,revisionMs:updated,beerId:beer?.id??null,beerName:beer?.name??item.title,
         quantity,cupMl,cupName,netFen,
         atMs:hasTime?precise:null,precisionMs:hasTime?precision:null,nonDraft,earliestMs:Number.isFinite(earliest)?earliest:undefined,latestMs:Number.isFinite(latest)?latest:undefined});
     }
   }
+  return {startMs,endMs,orderCoverage,refundCoverage,coveredKegs,refundCoveredKegs,lines,kegs,intervals,
+    payments,unpaid,packagedUnits,unmatchedLines};
+}
+
+export function projectYouzanSales(input:SalesProjectionInput,prepared=prepareYouzanSales(input)) {
+  const {day}=input;
+  const {startMs,endMs,orderCoverage,refundCoverage,coveredKegs,refundCoveredKegs,lines,kegs,intervals,
+    payments,unpaid,packagedUnits,unmatchedLines}=prepared;
   const analysis=analyzeYouzanSales({day,startMs,endMs,coverage:{daily:orderCoverage,kegs:coveredKegs},lines,kegs,intervals});
   const reconciliation={
     orders:payments, unpaid,
@@ -167,6 +182,10 @@ export function projectYouzanSales(input:{day:string;start:string;end:string;now
     netFen:(!!input.cutoffs?.payments||orderCoverage)&&payments.every(row=>row.netFen!==null)
       ? payments.reduce((sum,row)=>sum+row.netFen!,0) : null,
   };
+  if(payments.some(p=>p.issues.includes('缺商品明细'))) {
+    analysis.totals.cups=null;
+    analysis.totals.litres=null;
+  }
   analysis.totals.netFen=reconciliation.netFen;
   analysis.totals.knownNetFen=payments.reduce((sum,row)=>sum+(row.netFen??0),0);
   analysis.totals.partial=analysis.totals.netFen===null||analysis.totals.cups===null||analysis.totals.litres===null;

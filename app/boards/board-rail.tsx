@@ -9,7 +9,7 @@ export function BoardRail({label,children}:{label:string;children:ReactNode}){
 
   function startDrag(event: PointerEvent<HTMLDivElement>) {
     dragged.current = false;
-    if (event.pointerType !== 'mouse' || event.button !== 0 || (event.target as Element).closest('.board-swap-handle')) return;
+    if (event.pointerType !== 'mouse' || event.button !== 0 || (event.target as Element).closest('.board-swap-handle, [data-movable]')) return;
     const rail = event.currentTarget;
     if (rail.scrollWidth > rail.clientWidth && event.clientY < rail.getBoundingClientRect().top + rail.clientHeight) {
       drag.current = {x: event.clientX, left: rail.scrollLeft};

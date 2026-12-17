@@ -1,5 +1,6 @@
 'use client';
 
+import {useQuickOrderReceipt} from './quick-order-receipt';
 import {SourceDataButton} from './source-data-button';
 import {OrderBaseEditor} from './order-base-editor';
 import {canEditOrderBase} from '@/lib/order-base-edit';
@@ -22,11 +23,31 @@ import {purchasePaymentProgress} from '@/lib/procurement';
 import pending from './pending-reservations.module.css';
 
 type Line=PurchaseOrderLine&{orderId:string;number:string};
-type Props={state:Store;me:{id:string;permissions:Permission[]};revision:number;mode:'calendar'|'orders';disabled?:boolean;onManageOrder?:(orderId:string)=>void;renderPurchaseDetails?:(purchaseId:string,closeDetails:(restoreFocus?:boolean)=>boolean)=>ReactNode;onReceive?:(purchaseId:string)=>void};
+type Props={state:Store;me:{id:string;permissions:Permission[]};revision:number;mode:'calendar'|'orders';disabled?:boolean;onManageOrder?:(orderId:string)=>void;renderPurchaseDetails?:(purchaseId:string,closeDetails:(restoreFocus?:boolean)=>boolean)=>ReactNode;onReceive?:(purchaseId:string)=>void;onReceived?:(ids:string[])=>void};
 type Slice=Line['calendar'][number]&{line:Line};
 type Read={revision:number;orders:PurchaseOrderGroup[];pendingReservations:PendingReservation[]};
 const cash=(cents:number|null|undefined)=>cents==null?'待核对':'¥'+(cents/100).toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2});
 const arrival=(date:string)=>date?(date.length===7?date+' · 日期待定':date):'预计时间待补';
+function DeliveryTiming({line,detail=false}:{line:PurchaseOrderLine;detail?:boolean}){
+ const info=line.delivery,received=!!line.received,waiting=!!line.remaining;
+ const eta=line.expectedArrival?arrival(line.expectedArrival):arrivalRangeLabel(info?.range);
+ const shipping=!eta&&/^[\d年月日底中旬初左右约至\-~ ]{1,25}发货$/.test(line.orderNote)?line.orderNote:'';
+ return <>
+  {received&&<div><dt>实际到货</dt><dd>{info?.actual||'日期待补'}</dd></div>}
+  {(!received||detail&&(waiting||eta))&&<div><dt>{shipping?'发货安排':'预计到货'}</dt>
+   <dd>{eta||shipping||(waiting?'预计时间待补':'—')}
+    {detail&&line.originalArrival&&line.originalArrival!==line.expectedArrival&&<small> · 首次预计 {arrival(line.originalArrival)}</small>}
+   </dd></div>}
+  {detail&&<div><dt>物流状态</dt><dd>{waiting?received?'部分到店':info?.transit?'在途':'已订货':received?'已到店':'已取消'}</dd></div>}
+ </>;
+}
+function LogisticsSource({line}:{line:PurchaseOrderLine}){
+ const checked=line.delivery?.checked;
+ if(!checked)return null;
+ return <p className="ow-logistics-source">飞书核对 · {dayOf(checked.checkedAt)} · {checked.status}
+  {checked.name.trim()!==line.beerName.trim()&&<span> · 飞书酒名「{checked.name}」</span>}
+ </p>;
+}
 function orderBeerNames(order:PurchaseOrderGroup){
  return [...new Set(order.lines.map(line=>line.beerName))].join('、');
 }
@@ -292,7 +313,7 @@ export default function PreorderWorkspace(props:Props){
  return props.mode==='calendar'?<CalendarPreorderWorkspace {...props}/>:<UnifiedOrdersWorkspace key={JSON.stringify([props.me.id,[...props.me.permissions].sort()])} {...props}/>;
 }
 
-function UnifiedOrdersWorkspace({state,me,revision,disabled=false,onManageOrder,renderPurchaseDetails,onReceive}:Props){
+function UnifiedOrdersWorkspace({state,me,revision,disabled=false,onManageOrder,renderPurchaseDetails,onReceive,onReceived}:Props){
  const [read,setRead]=useState<Read|null>(null),[error,setError]=useState(''),[loading,setLoading]=useState(true),[counter,refresh]=useState(0);
  const [query,setQuery]=useState(''),[supplier,setSupplier]=useState(''),[from,setFrom]=useState(''),[to,setTo]=useState(''),[filter,setFilter]=useState<OrderFilter>('all'),[view,setView]=useState<OrderView>('orders');
  const [orderId,setOrderId]=useState(''),[focusId,setFocusId]=useState(''),[tab,setTab]=useState<DetailTab>('items'),[approvalEntry,setApprovalEntry]=useState(false);
@@ -308,6 +329,9 @@ function UnifiedOrdersWorkspace({state,me,revision,disabled=false,onManageOrder,
  const pendingRows=read?.pendingReservations||[];
  const refreshAll=()=>window.dispatchEvent(new Event('taproom:refresh'));
  const guard=()=>!disabled&&!invoice&&window.dispatchEvent(new Event('taproom:navigate',{cancelable:true}));
+ const quick=useQuickOrderReceipt({group,revision:read?.revision??revision,actorId:me.id,closed:state.closedDays.includes(state.businessDay),
+  allowed:canReceive&&(!state.closedDays.includes(state.businessDay)||can(me,'history.write')),disabled:disabled||!!invoice||loading||!!error,
+  guard,onRefresh:()=>refresh(n=>n+1),onReceived});
  useEffect(()=>{const update=()=>refresh(value=>value+1);window.addEventListener('taproom:refresh',update);return()=>window.removeEventListener('taproom:refresh',update);},[]);
  useEffect(()=>{
   const abort=new AbortController();setLoading(true);setError('');
@@ -460,15 +484,16 @@ function UnifiedOrdersWorkspace({state,me,revision,disabled=false,onManageOrder,
     {error&&<p role="alert" className="error-box">{error}<Button variant="outline" disabled={loading} onClick={()=>refresh(value=>value+1)}>重新读取</Button></p>}
     <div className="ow-detail-tabs" role="group" aria-label="订单详情栏目">{detailTabs.map(item=><button key={item.id} type="button" aria-pressed={tab===item.id} disabled={disabled||!!invoice} onClick={()=>switchTab(item.id)}>{item.label}</button>)}</div>
     <div className="ow-detail-body" id="booking-original" key={editVersion}>
-     {tab==='items'&&groupLines.map(line=><article key={line.purchaseId} className="ow-detail-line ow-product" data-workspace-line={line.purchaseId} tabIndex={-1}><header><div><h3>{line.beerName}</h3><small>{line.liters} L / 桶 · 明细 {line.lineId}</small>{line.beerId&&<SourceDataButton me={me} beerId={line.beerId} purchaseId={line.purchaseId} disabled={disabled||!!invoice||loading}/>}</div><strong><small>订购金额{line.cancelled>0?'（取消前）':''}</small> {cash(line.originalEstimateCents)}</strong></header>
+     {(tab==='items'||tab==='arrival')&&quick.toolbar}
+     {tab==='items'&&groupLines.map(line=><article key={line.purchaseId} className="ow-detail-line ow-product" data-workspace-line={line.purchaseId} tabIndex={-1}><header>{quick.checkbox(line)}<div><h3>{line.beerName}</h3><small>{line.liters} L / 桶 · 明细 {line.lineId}</small>{line.beerId&&<SourceDataButton me={me} beerId={line.beerId} purchaseId={line.purchaseId} orderId={group.id} disabled={disabled||!!invoice||loading||quick.working}/>}</div><strong><small>订购金额{line.cancelled>0?'（取消前）':''}</small> {cash(line.originalEstimateCents)}</strong></header>
       <dl>
        <div><dt>订购单价</dt><dd>{line.purchaseCost?'¥'+line.purchaseCost+' / 桶':'待核对'}</dd></div>
        <div><dt>订购数量</dt><dd>{line.ordered} 桶{line.cancelled>0&&<small> · 已取消 {line.cancelled} 桶</small>}</dd></div>
        <div><dt>实际收货</dt><dd>{line.received} 桶{line.remaining>0&&<small> · 待收 {line.remaining} 桶</small>}</dd></div>
-       <div><dt>预计到货</dt><dd>{arrival(line.expectedArrival)}</dd></div>
-      </dl>{line.orderNote&&<p>订购备注：{line.orderNote}</p>}<div className="supplier-actions">{canReceive&&line.remaining>0&&<Button disabled={disabled||!!invoice} onClick={()=>receive(line)}>到店收货</Button>}<Button variant="outline" disabled={disabled||!!invoice} onClick={()=>{if(guard()){setFocusId(line.purchaseId);setTab('files');}}}>查看原始明细</Button></div></article>)}
-     {tab==='arrival'&&<>{groupLines.map(line=><article key={line.purchaseId} className="ow-detail-line ow-arrival"><header><h3>{line.beerName}</h3><span className={'ow-status'+(line.remaining?' is-pending':'')}>{line.remaining?'待收 '+line.remaining+' 桶':line.ordered===line.cancelled?'已取消':'已收齐'}</span></header>
-       <dl><div><dt>实际收货</dt><dd>已收 {line.received} 桶 · 未收 {line.remaining} 桶 · 取消 {line.cancelled} 桶</dd></div><div><dt>预计到货</dt><dd>{arrival(line.expectedArrival)}{line.originalArrival&&line.originalArrival!==line.expectedArrival&&<small> · 首次预计 {arrival(line.originalArrival)}</small>}</dd></div></dl>{line.planned&&canEdit&&line.remaining>0&&!disabled&&<PlanChange line={line} revision={read!.revision} onDone={refreshAll}/>}<div className="supplier-actions">{canReceive&&line.remaining>0&&<Button disabled={disabled||!!invoice} onClick={()=>receive(line)}>到店收货</Button>}<Button variant="outline" disabled={disabled||!!invoice} onClick={()=>{if(guard()){setFocusId(line.purchaseId);setTab('files');}}}>物流记录与原始凭证</Button></div></article>)}</>}
+       <DeliveryTiming line={line}/>
+      </dl>{line.orderNote&&<p>订购备注：{line.orderNote}</p>}<div className="supplier-actions">{canReceive&&line.remaining>0&&<Button disabled={disabled||!!invoice||quick.working} onClick={()=>receive(line)}>到店收货</Button>}<Button variant="outline" disabled={disabled||!!invoice} onClick={()=>{if(guard()){setFocusId(line.purchaseId);setTab('files');}}}>查看原始明细</Button></div></article>)}
+     {tab==='arrival'&&<>{groupLines.map(line=><article key={line.purchaseId} className="ow-detail-line ow-arrival"><header>{quick.checkbox(line)}<h3>{line.beerName}</h3><span className={'ow-status'+(line.remaining?' is-pending':'')}>{line.remaining?'待收 '+line.remaining+' 桶':line.ordered===line.cancelled?'已取消':'已收齐'}</span></header>
+       <dl><div><dt>实际收货</dt><dd>已收 {line.received} 桶 · 未收 {line.remaining} 桶 · 取消 {line.cancelled} 桶</dd></div><DeliveryTiming line={line} detail/></dl><LogisticsSource line={line}/>{line.planned&&canEdit&&line.remaining>0&&!disabled&&!quick.working&&<PlanChange line={line} revision={read!.revision} onDone={refreshAll}/>}<div className="supplier-actions">{canReceive&&line.remaining>0&&<Button disabled={disabled||!!invoice||quick.working} onClick={()=>receive(line)}>到店收货</Button>}<Button variant="outline" disabled={disabled||!!invoice} onClick={()=>{if(guard()){setFocusId(line.purchaseId);setTab('files');}}}>物流记录与原始凭证</Button></div></article>)}</>}
      {tab==='payment'&&<>
       {canPay&&<OrderApprovalPanel key={'approval:'+group.id+identity} orderId={group.id} identity={identity} initialOpen={approvalEntry} disabled={disabled||!!invoice} canConfigure={can(me,'supplier.view')&&can(me,'purchase.view')&&canPay} onConfigure={()=>closeDetails(false)} onSaved={refreshAll}/>}
       {groupLines.some(line=>line.planned)&&<h3 className="ow-subheading">按酒款核对付款单</h3>}

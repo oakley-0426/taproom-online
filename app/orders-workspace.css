@@ -227,3 +227,25 @@
  .ow-detail-dialog>.feedback-widget-trigger-slot {position:relative}
 }
 @media(prefers-reduced-motion:reduce){.ow-detail-dialog *{scroll-behavior:auto!important}}
+
+.ow-detail-body .ow-quick-receive {display:grid;gap:9px;margin-bottom:14px;padding:13px 15px;border:1px solid #cadaC9;border-radius:12px;background:#f2f7ee;color:#204833}
+.ow-quick-receive>div {display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.ow-quick-receive>div>:first-child {flex:1 1 170px;min-width:0}
+.ow-quick-receive small {display:block;font-size:13px;color:#536453;margin-top:3px}
+.ow-quick-receive p {margin:0;overflow-wrap:anywhere;font-size:14px;font-weight:600}
+.ow-quick-receive [role=alert] {color:#92371d}
+.ow-quick-receive input {width:100%;min-height:44px;display:block;background:white;border-radius:7px;border:1px solid #bdcabc;padding:8px}
+.ow-quick-receive button {min-height:44px}
+.ow-detail-dialog label.ow-quick-date {display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0;font-size:12px;color:#425a47}
+.ow-quick-receive .ow-quick-date input {min-width:0;width:158px;color:#1f4734;font-size:15px}
+.ow-detail-line .ow-logistics-source {margin-top:12px;font-size:13px;color:#456149;line-height:1.6}
+.ow-detail-dialog .ow-detail-line .ow-receive-check {display:flex;align-items:center;cursor:pointer;min-height:44px;gap:7px;font-size:14px;font-weight:600;color:#27563f;margin:0;white-space:nowrap}
+.ow-detail-dialog .ow-receive-check input {width:19px;height:19px;min-height:0;accent-color:#215f45;margin:0}
+.ow-detail-body>.ow-detail-line:has(.ow-receive-check input:checked) {border-color:#5e9276;box-shadow:inset 3px 0 #286d4a;background:#fbfdf9}
+@media(max-width:500px){
+ .ow-quick-receive>div>:first-child {flex-basis:100%}
+ .ow-quick-receive>div>button:last-child {flex:1}
+ .ow-detail-dialog .ow-detail-line header label.ow-receive-check {flex-basis:100%;flex-direction:row;justify-content:flex-start}
+ .ow-detail-dialog label.ow-quick-date {flex-basis:100%;flex-direction:row;align-items:center;justify-content:space-between}
+ .ow-quick-receive .ow-quick-date input {font-size:16px;max-width:68%}
+}

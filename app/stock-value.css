@@ -1,0 +1,35 @@
+.stock-value {
+  margin: 0 0 14px;
+  padding: 16px 18px;
+  border: 1px solid var(--nm-line);
+  border-radius: 14px;
+  color: var(--nm-ink);
+  background: var(--nm-surface);
+  font-variant-numeric: tabular-nums;
+}
+.stock-value header {display:flex; align-items:center; flex-wrap:wrap; gap:4px 12px}
+.stock-value h3 {font-size:15px; margin:0}
+.stock-value header span, .stock-value dt, .stock-value p {color:var(--nm-muted); font-size:13px; line-height:1.6}
+.stock-value dl {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,185px),1fr)); gap:10px; margin:14px 0 12px}
+.stock-value dl div {min-width:0; padding:10px 12px; background:#f4f5ef; border-radius:9px}
+.stock-value dl div:last-child {background:#eaf0de}
+.stock-value dd {font-size:clamp(17px,1.45vw,23px); font-weight:650; letter-spacing:-.01em; line-height:1.4; margin:3px 0 0; overflow-wrap:anywhere}
+.stock-value p {margin:3px 0}
+.stock-value button {cursor:pointer; font:inherit; color:#395236}
+.stock-value button:focus-visible {outline:2px solid var(--nm-focus); outline-offset:3px}
+.stock-value .stock-value-count {text-decoration:underline; text-underline-offset:3px; padding:2px 4px; background:transparent; border:0}
+.stock-value-filters {display:flex; flex-wrap:wrap; gap:8px; margin:12px 0 0}
+.stock-value-filters button {font-size:13px; border:1px solid var(--nm-line); border-radius:9px; padding:8px 12px; min-height:38px; background:var(--nm-surface)}
+.stock-value-filters button[aria-pressed=true] {background:#404e36; border-color:#404e36; color:white}
+.stock-group-title .stock-group-value {color:#375036; font-weight:600}
+.stock-cost-detail {display:grid; gap:3px; color:#375036; font-weight:500; margin-top:4px; line-height:1.55; overflow-wrap:anywhere}
+.stock-cost-detail .stock-old-price, .stock-value .stock-review-note {color:#884410}
+@media(max-width:700px) {
+  .stock-value {padding:12px}
+  .stock-value dl {grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:10px 0}
+  .stock-value dl div {padding:8px}
+  .stock-value dt {font-size:12px}
+  .stock-value-filters button {padding:8px 10px;min-height:44px}
+  .stock-expiry .stock-cost-detail {gap:2px}
+}
+@media(max-width:350px) {.stock-value dl {grid-template-columns:1fr}}

@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { dailySupplyGapText, type DailySupplyGap } from '@/lib/daily-board-report';
 import { salesBoardHref } from '@/lib/sales-board-link';
+import {rate} from './overview/format';
+import {groupSalesIssues, hoursNote, unknownServings} from '@/lib/youzan-review';
 import type { DailySalesSnapshot } from '@/lib/daily-report-snapshot';
 import type { SalesTotals, BeerSales, KegSettlement } from '@/lib/youzan-sales-analysis';
 import SalesReviewDialog, {type ReviewTarget} from './youzan-sales-review';
@@ -24,10 +26,10 @@ const decimal = new Intl.NumberFormat('zh-CN', {maximumFractionDigits: 3});
 const money = new Intl.NumberFormat('zh-CN', {style: 'currency', currency: 'CNY'});
 const amount = (fen: number) => money.format(fen / 100);
 const units = (n: number, unit: string) => decimal.format(n) + ' ' + unit;
-const metric = (n: number | null | undefined, unit: string) => n == null ? '待核对' : units(n, unit);
-const percent = (n: number | null | undefined) => n == null ? '待核对' : decimal.format(Math.round(n * 100) / 100) + '%';
-const fee = (n: number | null | undefined) => n == null ? '待核对' : amount(n);
-const labels = {cups:'总杯数', litres:'折算售出升数', netFen:'订单净销售额'};
+const metric = (n: number | null | undefined, unit: string) => n == null ? '—' : units(n, unit);
+const percent = (n: number | null | undefined) => n == null ? '—' : decimal.format(Math.round(n * 100) / 100) + '%';
+const fee = (n: number | null | undefined) => n == null ? '—' : amount(n);
+const labels = {cups:'总杯数', litres:'折算售出升数', netFen:'商品净销售额'};
 const metrics = ['netFen', 'cups', 'litres'] as const;
 type PaymentSnapshot = { orders: {paidAt: string}[]; orderCount: number; end: string };
 const orderings = [
@@ -41,7 +43,21 @@ function SalesMetric({row, field, incomplete = false}: {row: SalesTotals; field:
   const format = (n: number) => field === 'netFen' ? amount(n) : units(n, field === 'cups' ? '杯' : 'L');
   const value = row[field];
   if (!incomplete && value != null) return <>{format(value)}</>;
-  return <><span>待核对</span>{known != null && known !== 0 && <small>已核实 {format(known)}</small>}</>;
+  const missing=field==='litres'?unknownServings(row as BeerSales):0;
+  const message=missing?missing+' 杯缺容量':field==='netFen'?'金额未齐':field==='cups'?'杯数未齐':'出酒记录未齐';
+  return <><span>{known?format(known):'—'}</span><small>{known?'已计入 · ':''}{message}</small></>;
+}
+
+function ServingBreakdown({beer}:{beer:BeerSales}) {
+  const sizes=[...(beer.cupSizes??[])].sort((a,b)=>(a.ml??Infinity)-(b.ml??Infinity));
+  if(!sizes.length)return null;
+  return <div className="yz-serving-math">
+    {sizes.map(({name,ml,cups},index)=><span key={index}>
+      {ml===null?<>{name} · {cups} 杯缺容量</>:<>
+        {name&&name!==ml+' mL'?name+' ':''}{cups} × {ml} mL
+      </>}</span>)}
+    {beer.knownLitres>0&&<strong>{beer.litres===null?'已计 ':'合计 '}{units(beer.knownLitres,'L')}</strong>}
+  </div>;
 }
 
 function Settlement({row, canViewCosts}: {row: KegSettlement; canViewCosts: boolean}) {
@@ -74,17 +90,19 @@ function SalesOverview({snapshot}: {snapshot: DailySalesSnapshot}) {
   const {analysis,reconciliation,packagedUnits,source}=snapshot;
   const {payments,items,refunds}=source.cutoffs;
   // An absent sync watermark cannot establish a zero. Keep any known figures.
-  const count=(cutoff:string|null,n:number,unit:string)=>cutoff||n?units(n,unit):'待核对';
+  const count=(cutoff:string|null,n:number,unit:string)=>cutoff||n?units(n,unit):'—';
+  const profit=snapshot.canViewCosts?snapshot.profit:null;
+  const missing=analysis.beers.reduce((n,row)=>n+unknownServings(row),0);
   const noSalesData=!payments&&!items&&!refunds&&!reconciliation.orderCount&&!reconciliation.refundFen&&
     !analysis.totals.knownCups&&!analysis.totals.knownLitres&&!packagedUnits&&reconciliation.netFen==null;
-  if(noSalesData)return <p className="youzan-hint">暂无同步记录，收款和销量待核对。已记录售罄 {analysis.settlements.length} 桶。</p>;
+  if(noSalesData)return <p className="youzan-hint">暂无同步记录。已记录售罄 {analysis.settlements.length} 桶。</p>;
   const values=[
     ['收款（退款前）',fee(payments||reconciliation.orderCount?reconciliation.paymentFen:null)],
     ['已确认退款',fee(refunds||reconciliation.refundFen?reconciliation.refundFen:null)],
     ['整单净额',fee(reconciliation.netFen)],
     ['付款订单',count(payments,reconciliation.orderCount,'笔')],
-    ['生啤杯数',count(items,analysis.totals.knownCups,'杯')],
-    ['生啤升数',count(items,analysis.totals.knownLitres,'L')],
+    [analysis.totals.cups===null?'已计生啤杯数':'生啤杯数',count(analysis.totals.cups===null?null:items,analysis.totals.knownCups,'杯')],
+    [analysis.totals.litres===null?'已计生啤升数':'生啤升数',count(analysis.totals.litres===null?null:items,analysis.totals.knownLitres,'L')],
     ['瓶罐销量',count(items,packagedUnits,'件')],
     ['当晚售罄',units(analysis.settlements.length,'桶')],
   ];
@@ -93,10 +111,19 @@ function SalesOverview({snapshot}: {snapshot: DailySalesSnapshot}) {
     <dl className="yz-sales-totals">{values.map(([label,value],index)=><div key={label} className={index===2?'yz-kpi yz-kpi-netFen':'yz-kpi'}>
       <dt>{label}</dt><dd><strong className="yz-kpi-value">{value}</strong></dd>
     </div>)}</dl>
+    {profit&&<div className="yz-profit">
+      <span>生啤毛利额 <strong>{fee(profit.gross)}</strong></span>
+      <span>毛利率 <strong>{rate(profit.margin)}</strong></span>
+      <small>{profit.gross===null?'暂缺可匹配的销售及进价记录':<>
+        {profit.partial?'仅含已匹配酒桶 · ':''}{profit.estimated?'含未售罄预估 · ':''}
+        生啤净额 {amount(profit.matched)} − 成本 {fee(profit.cost)}
+      </>}</small>
+    </div>}
+    {missing>0&&<p className="youzan-hint">另有 {missing} 杯缺少容量，杯数已计入，升数暂未计入。</p>}
     <p className="youzan-hint">{payments||items||refunds
       ?<>同步截至 · 收款 {cutoff(payments)} · 商品 {cutoff(items)} · 退款 {cutoff(refunds)}
         {(!payments||!items||!refunds||payments!==items||items!==refunds||payments!==source.syncEnd)&&'。数据尚不完整。'}</>
-      :'暂无同步记录，收款和销量待核对。'}</p>
+      :'暂无完整同步记录，当前只列已收到的订单。'}</p>
   </>;
 }
 
@@ -181,10 +208,15 @@ function RankValue({beer, field}: {beer: BeerSales; field: Ordering}) {
   return <SalesMetric row={beer} field={field}/>;
 }
 
-function BeerRanking({beers, openReview}: {beers: BeerSales[]; openReview: (beer?: BeerSales) => void}) {
-  const [sort, setSort] = useState<Ordering>('cups');
+function BeerRanking({analysis, openReview}: {analysis:Result['analysis']; openReview: (beer?: BeerSales) => void}) {
+  const {beers,issues}=analysis;
+  const noHours=beers.filter(b=>b.hours===null).length;
+  const hasSpeed=noHours<beers.length;
+  const [requested, setSort] = useState<Ordering>('cups');
+  const sort=!hasSpeed&&(requested==='cupsPerHour'||requested==='litresPerHour')?'cups':requested;
   const rows = [...beers].sort((a,b) => (b[sort] ?? -Infinity) - (a[sort] ?? -Infinity) || a.beerName.localeCompare(b.beerName, 'zh-CN'));
   const columns = [sort, ...metrics.filter(key => key !== sort)].slice(0,3) as Ordering[];
+  const extraMetrics=metrics.filter(field=>!columns.includes(field));
   const maximum = Math.max(rows[0]?.[sort] ?? 0, 0);
   let rank = 0;
   return <section className="yz-ranking" aria-labelledby="yz-rank-heading">
@@ -193,16 +225,21 @@ function BeerRanking({beers, openReview}: {beers: BeerSales[]; openReview: (beer
       <div className="yz-ranking-actions">
       <Button type="button" variant="outline" onClick={()=>openReview()}>待核对信息</Button>
       {rows.length > 1 && <label>排序<select value={sort} onChange={event => setSort(event.target.value as Ordering)}>
-        {orderings.map(([key, label]) => <option key={key} value={key}>{label}从高到低</option>)}
+        {orderings.filter(([key])=>hasSpeed||!key.endsWith('PerHour')).map(([key, label]) => <option key={key} value={key}>{label}从高到低</option>)}
       </select></label>}
       </div>
     </div>
     {rows.length ? <>
+      <p className="yz-rank-note">会员杯按 440 mL 折算。净销售额按有赞商品实付扣除已确认的退款。
+        {noHours>0&&<span>{noHours} 款暂缺可核实的在售时段，仅展示销量和金额。</span>}</p>
       <div className="yz-rank-grid yz-rank-head" aria-hidden="true">
         <span>酒款</span>{columns.map(field => <span key={field}>{rankLabels[field]}</span>)}<span/>
       </div>
       <ul className="yz-beer-list">{rows.map((beer, i) => {
         const value = beer[sort];
+        const unresolved=issues.filter(r=>r.scope!=='cycle'&&r.area!=='supply'&&
+          (beer.beerId?r.beerId===beer.beerId:!r.beerId&&r.beerName===beer.beerName));
+        const reasons=[...new Set(unresolved.map(r=>r.reason))];
         if (!i || value !== rows[i - 1][sort]) rank = i + 1;
         return <li key={JSON.stringify([beer.beerId, beer.beerName])}><details className="yz-rank-item">
           <summary className="yz-rank-grid">
@@ -215,13 +252,18 @@ function BeerRanking({beers, openReview}: {beers: BeerSales[]; openReview: (beer
             <span aria-hidden="true" className="yz-rank-chevron">⌄</span>
           </summary>
           <div className="yz-rank-detail">
-            <dl className="yz-beer-metrics">
-              {metrics.map(field => <div key={field}><dt>{labels[field]}</dt><dd><SalesMetric row={beer} field={field}/></dd></div>)}
-              <div><dt>有效在售</dt><dd>{metric(beer.hours, '小时')}</dd></div>
-              <div><dt>每小时杯数</dt><dd>{metric(beer.cupsPerHour, '杯')}</dd></div>
-              <div><dt>每小时升数</dt><dd>{metric(beer.litresPerHour, 'L')}</dd></div>
-            </dl>
-            {!!beer.reasons.length && <div className="yz-rank-review"><p>{beer.reasons.join('。')}</p>
+            <ServingBreakdown beer={beer}/>
+            {(beer.hours!==null||extraMetrics.length>0)&&<dl className="yz-beer-metrics">
+              {extraMetrics.map(field=><div key={field}><dt>{labels[field]}</dt><dd><SalesMetric row={beer} field={field}/></dd></div>)}
+              {beer.hours!==null&&<>
+                <div><dt>有效在售</dt><dd>{metric(beer.hours,'小时')}</dd></div>
+                {sort!=='cupsPerHour'&&<div><dt>每小时杯数</dt><dd>{metric(beer.cupsPerHour,'杯')}</dd></div>}
+                {sort!=='litresPerHour'&&<div><dt>每小时升数</dt><dd>{metric(beer.litresPerHour,'L')}</dd></div>}
+              </>}
+            </dl>}
+            {!beer.cupSizes?.length&&beer.cups===0&&<p>当前已同步的明细中没有出杯记录。</p>}
+            {beer.hoursStatus&&hasSpeed&&<p>{hoursNote(beer.hoursStatus)}，暂不计算销售速度。</p>}
+            {reasons.length>0&&<div className="yz-rank-review"><p>{reasons.join('。')}</p>
               <Button type="button" variant="outline" onClick={()=>openReview(beer)}>核对这款酒</Button></div>}
           </div>
         </details></li>;
@@ -232,14 +274,22 @@ function BeerRanking({beers, openReview}: {beers: BeerSales[]; openReview: (beer
 
 function AnalysisBody({paymentSnapshot, openReview, supplyGaps, ...snapshot}: Result & {paymentSnapshot: PaymentSnapshot | null; openReview: (beer?: BeerSales) => void; supplyGaps?: DailySupplyGap[]}) {
   const {analysis,reconciliation,day,canViewCosts}=snapshot;
+  const groups=groupSalesIssues(analysis.issues);
+  const hasItems=!!snapshot.source.cutoffs.items||reconciliation.orders.some(o=>!o.issues.includes('缺商品明细'));
   const moneyIssues=reconciliation.orders.filter(row=>row.issues.length);
   return <>
     <SalesOverview snapshot={snapshot}/>
     <section className="yz-ranking">
       <div className="yz-analysis-subhead">
         <h5>交班待办</h5>
-        {analysis.issues.length>0&&<Button type="button" variant="outline" onClick={()=>openReview()}>核对订单商品与酒桶</Button>}
+        {analysis.issues.length>0&&<Button type="button" variant="outline" onClick={()=>openReview()}>
+          {groups.day.length?'核对 '+groups.day.length+' 项明细':'查看核对记录'}</Button>}
       </div>
+      {groups.day.length>0&&<p>{[...new Set(groups.day.flatMap(g=>g.reasons))].join(' · ')}</p>}
+      {(groups.supply.length>0||groups.cycle.length>0)&&<p className="muted">
+        {groups.supply.length>0&&<>另有 {groups.supply.length} 款需核实上枪或换桶记录，影响分桶与成本。</>}
+        {groups.cycle.length>0&&<>整桶历史追溯 {groups.cycle.length} 组，未计入当日待办。</>}
+      </p>}
       {moneyIssues.map(row=><p key={row.tid}>
         <a href={'#report-payment-'+row.tid} onClick={event=>{event.preventDefault();showPayment(row.tid);}}>{row.tid} · {amount(row.paymentFen)}</a> · {row.issues.join('、')}
       </p>)}
@@ -250,7 +300,7 @@ function AnalysisBody({paymentSnapshot, openReview, supplyGaps, ...snapshot}: Re
       {!moneyIssues.length&&!analysis.issues.length&&!supplyGaps?.length&&<p className="muted">暂无交班待办。</p>}
     </section>
     {paymentSnapshot&&<HourlyPayments day={day} snapshot={paymentSnapshot}/>}
-    <BeerRanking beers={analysis.beers} openReview={openReview}/>
+    {hasItems?<BeerRanking analysis={analysis} openReview={openReview}/>:<p className="muted">暂无可统计的商品明细，暂不展示酒款排名。</p>}
     <h5>整桶售罄结算</h5>
     {analysis.settlements.length ? analysis.settlements.map(row=><Settlement key={row.kegId} row={row} canViewCosts={canViewCosts}/>)
       : <p className="muted">该营业日没有已记录售罄的酒桶。</p>}
@@ -298,8 +348,8 @@ export default function YouzanSalesAnalysis({day, paymentSnapshot, canMap, canVi
     <h4 id="yz-sales-heading">每日销售分析</h4>
     {error && <div className="youzan-hint youzan-error" role="alert">{error}
       <Button type="button" variant="outline" onClick={()=>setAttempt(n=>n+1)}>重新读取分析</Button></div>}
-    {data ? <AnalysisBody {...data} openReview={openReview} paymentSnapshot={paymentSnapshot} supplyGaps={supplyGaps}/> : !error && <p role="status" className="muted">正在汇总点酒明细与酒桶记录…</p>}
-    {target && data && <SalesReviewDialog day={day} target={target} analysis={data.analysis} source={data.source}
+    {data?.day===day ? <AnalysisBody {...data} openReview={openReview} paymentSnapshot={paymentSnapshot} supplyGaps={supplyGaps}/> : !error && <p role="status" className="muted">正在汇总点酒明细与酒桶记录…</p>}
+    {target && data?.day===day && <SalesReviewDialog day={day} target={target} analysis={data.analysis} source={data.source}
       canMap={canMap} canViewInventory={canViewInventory}
       orderIds={data.reconciliation.orders.map(row=>row.tid)}
       openOrder={tid=>{setTarget(null);requestAnimationFrame(()=>showPayment(tid));}}

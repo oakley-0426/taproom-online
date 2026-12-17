@@ -84,9 +84,9 @@ export async function checkSwapUI({cookies,read,records}){
     const box=await locator.boundingBox();assert(box);
     return {x:box.x+box.width/2,y:box.y+box.height/2};
   };
-  const screen=async(page,name)=>{
+  const screen=async(page,name,fullPage=true)=>{
     await page.evaluate(()=>Promise.all(Array.from(document.images,img=>img.decode().catch(()=>{}))));
-    await page.screenshot({path:join(folder,name+'.png'),fullPage:true});
+    await page.screenshot({path:join(folder,name+'.png'),fullPage});
     images.push(name);
   };
   const settled=async page=>{
@@ -106,27 +106,35 @@ export async function checkSwapUI({cookies,read,records}){
     });
     assert(snapshot.opacity>.6&&snapshot.opacity<1);
     assert.notEqual(snapshot.shadow,'none');
-    assert.equal(snapshot.route,from+' → '+to);
+    const exchange=from[0]!==to[0];
+    assert.equal(snapshot.route,from+(exchange?' ↔ ':' → ')+to);
     const pairs={A1:['聊天记录','聊天记录'],A2:['正常人','跳东湖'],A3:['青柠小麦','青柠小麦'],A4:['麦田日落','麦田日落']};
     assert.deepEqual([snapshot.main,snapshot.reserve],pairs[from]);
     const tracks=await page.locator('[data-motion="lift"] > [data-slot-id]').evaluateAll(nodes=>nodes.map(node=>({
       id:node.dataset.slotId,top:node.getBoundingClientRect().top,height:node.getBoundingClientRect().height,
       card:node.querySelector('.board-live-card').getBoundingClientRect().top,
+      left:node.getBoundingClientRect().left,cardX:node.querySelector('.board-live-card').getBoundingClientRect().left,
       badge:node.querySelector('[data-swap-id]').dataset.previewId,
       shifted:node.hasAttribute('data-replacing')
     })));
     const start=tracks.findIndex(t=>t.id===from),end=tracks.findIndex(t=>t.id===to);
     const ordered=tracks.slice();
-    ordered.splice(end,0,...ordered.splice(start,1));
+    if(exchange)[ordered[start],ordered[end]]=[ordered[end],ordered[start]];
+    else ordered.splice(end,0,...ordered.splice(start,1));
+    assert.equal(await page.locator('[data-well]').count(),1);
+    assert.equal(await page.locator('[data-well] [data-swap="target"]').getAttribute('data-slot-id'),to);
     let y=tracks[0].top;
     for(const [i,item] of ordered.entries()){
       const destination=tracks[i].id;
+      if(i&&tracks[i].left!==tracks[i-1].left)y=tracks[i].top;
+      if(item.id!==from)assert(Math.abs(tracks[i].left-item.cardX)<5,item.id+' should slide horizontally to '+destination);
+      else if(from[0]!==to[0])assert(Math.abs(tracks[i].left-item.cardX)<24,'floating row should follow onto '+destination);
       assert.equal(item.badge??item.id,destination);
       assert.equal(item.shifted,item.id!==from&&item.id!==destination);
       if(item.id!==from)assert(Math.abs(y-item.card)<7,item.id+' should slide to '+destination+' at '+y+', got '+item.card);
       y+=item.height;
     }
-    assert.equal(await page.locator('[data-motion="lift"] [data-replacing]').count(),Math.abs(start-end));
+    assert.equal(await page.locator('[data-motion="lift"] [data-replacing]').count(),exchange?1:Math.abs(start-end));
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),true);
   };
   const pair=async(page,id,main,next)=>{
@@ -140,20 +148,21 @@ export async function checkSwapUI({cookies,read,records}){
   const drag=async(page,from,to,preview=false,grip='.board-swap-handle')=>{
     await settled(page);
     const a=await center(card(page,from).locator(grip)),b=await center(card(page,to));
-    if(grip!=='.board-swap-handle')b.x=a.x;
+    const count=writes.length;
+    if(grip!=='.board-swap-handle'&&from[0]===to[0])b.x=a.x;
     await page.mouse.move(a.x,a.y);await page.mouse.down();await page.mouse.move(b.x,b.y,{steps:12});
     if(preview){
       assert.equal(await card(page,from).getAttribute('data-swap'),'source');
       assert.equal(await card(page,to).getAttribute('data-swap'),'target');
       await checkLift(page,from,to);
-      assert.equal(writes.length,0,'preview must not save intermediate rows');
-      await screen(page,'02-drag');
+      assert.equal(writes.length,count,'preview must not save intermediate rows');
+      await screen(page,from[0]===to[0]?'02-drag':'06-cross-drag',false);
     }
     await page.mouse.up();
   };
   const facts=async()=>{
     const view=await read(),root=await records();
-    return {revision:view.revision,positions:view.boards[0].live.map(({slot,current,waiting,reserve,plan})=>({
+    return {revision:view.revision,positions:view.boards.flatMap(board=>board.live).map(({slot,current,waiting,reserve,plan})=>({
       slot:slot.id,main:current?.beer.name??null,keg:current?.kegId??null,tap:current?.tap??null,paused:current?.paused??null,
       waiting:waiting?.kegId??null,reserve:reserve?.beer.name??null,reserveKeg:reserve?.kegId??null,linked:!!plan?.supplyLinked,
     })),physical:root.store.state.kegs.map(({id,slot,status})=>({id,slot,status})),
@@ -168,10 +177,31 @@ export async function checkSwapUI({cookies,read,records}){
     const before=await facts();
     await pair(desktop,'A2','正常人','跳东湖');
     await pair(desktop,'A1','聊天记录','聊天记录');
-    await screen(desktop,'01-before');
-    await drag(desktop,'A2','B1');
+    const cursor=async target=>{
+      await target.hover();
+      return target.evaluate(el=>getComputedStyle(el).cursor);
+    };
+    for(const selector of ['.board-live-name','.board-next-name']){
+      assert.equal(await cursor(card(desktop,'A2').locator(selector)),'pointer');
+    }
+    assert.equal(await cursor(handle(desktop,'A2')),'grab');
+    assert.equal(await cursor(card(desktop,'A2').locator('.board-live-meta')),'grab');
+    await card(desktop,'A2').locator('.board-live-name').click();
+    await desktop.getByRole('dialog').getByText('正常人',{exact:true}).first().waitFor();
+    await desktop.keyboard.press('Escape');
+    await desktop.getByRole('dialog').waitFor({state:'hidden'});
     assert.equal(writes.length,0);
-    assert.match(await desktop.locator('.board-swap-hint').innerText(),/同一酒板/);
+    console.log('PASS pointer on clickable main and reserve names, grab on badge and metadata, title click opens detail');
+    await screen(desktop,'01-before');
+    const source=await center(handle(desktop,'A2')),other=await center(card(desktop,'B2'));
+    await desktop.mouse.move(source.x,source.y);await desktop.mouse.down();
+    await desktop.mouse.move(other.x,other.y,{steps:12});
+    await checkLift(desktop,'A2','B2');
+    await desktop.mouse.move(source.x,source.y,{steps:12});
+    await desktop.mouse.up();
+    await settled(desktop);
+    assert.equal(await desktop.locator('[data-preview-id],[data-well],[data-dragging]').count(),0);
+    assert.equal(writes.length,0);
     await drag(desktop,'A2','A2');
     assert.equal(writes.length,0);
     await settled(desktop);
@@ -191,6 +221,8 @@ export async function checkSwapUI({cookies,read,records}){
     await desktop.emulateMedia({reducedMotion:'reduce'});
     await desktop.mouse.move(a.x,a.y);await desktop.mouse.down();await desktop.mouse.move(b.x,b.y,{steps:8});
     assert.equal(await card(desktop,'A1').getAttribute('data-swap'),'target');
+    await desktop.mouse.move(other.x,other.y,{steps:9});
+    assert.equal(await card(desktop,'B2').getAttribute('data-swap'),'target');
     assert.equal(await desktop.locator('[data-motion]').count(),0);
     await desktop.keyboard.press('Escape');await desktop.mouse.up();
     await desktop.emulateMedia({reducedMotion:'no-preference'});
@@ -250,7 +282,7 @@ export async function checkSwapUI({cookies,read,records}){
       if(await cancel.isVisible())await cancel.click();
     }
     await desktop.context().close();
-    console.log('PASS desktop A1 to A4 from beer name, reverse hover from artwork and backup, no cross-board/self/Escape writes, detail and picker reachable, page reopen and raw records match');
+    console.log('PASS desktop A1 to A4 from beer name, reverse hover from artwork and backup, cross-board reversal, no self/Escape writes, detail and picker reachable, page reopen and raw records match');
     const keys=await contextFor('admin',1450);
     loseReply=true;
     await handle(keys,'A4').press('Enter');
@@ -298,7 +330,25 @@ export async function checkSwapUI({cookies,read,records}){
     await phone.waitForFunction(()=>document.querySelector('[data-floating]'));
     for(let step=1;step<=10;step++)await touch('touchMove',{x:start.x+(end.x-start.x)*step/10,y:start.y+(end.y-start.y)*step/10});
     await checkLift(phone,'A1','A4');
-    await screen(phone,'05-touch-lift');
+    // A viewport change can put another slot under a stationary finger.
+    // Reproduce this without depending on a browser's full-page screenshot behaviour.
+    await phone.evaluate(({y})=>{
+      const row=document.querySelector('[data-slot-id=A3]').getBoundingClientRect();
+      window.scrollBy(0,row.top+row.height/2-y);
+    },end);
+    assert.equal(await phone.evaluate(({x,y})=>document.elementFromPoint(x,y)?.closest('[data-slot-id]')?.dataset.slotId,end),'A3');
+    await touch('touchEnd');
+    await settled(phone);
+    await phone.getByText('落点已变化，已取消移动',{exact:true}).waitFor();
+    assert.equal(writes.length,3);
+    assert.deepEqual((await facts()).positions,before.positions);
+    console.log('PASS a viewport shift between preview and release never saves an unpreviewed slot');
+    await card(phone,'A1').evaluate(el=>window.scrollBy(0,el.getBoundingClientRect().top-120));
+    await touch('touchStart',start);
+    await phone.waitForFunction(()=>document.querySelector('[data-floating]'));
+    await touch('touchMove',end);
+    await checkLift(phone,'A1','A4');
+    await screen(phone,'05-touch-lift',false);
     await touch('touchEnd');
     await pair(phone,'A4','聊天记录','聊天记录');
     await pair(phone,'A1','正常人','跳东湖');
@@ -354,11 +404,102 @@ export async function checkSwapUI({cookies,read,records}){
     await drag(staff,'A3','A5',false,'.board-live-name');
     await settled(staff);
     assert.match(await staff.locator('.board-swap-hint').innerText(),/A4.*受限/);
+    await drag(staff,'B2','A4',false,'.board-live-name');
+    await settled(staff);
+    assert.match(await staff.locator('.board-swap-hint').innerText(),/A4.*受限/);
     await staff.context().close();
     const readonly=await contextFor('viewer',1280);
     assert.equal(await readonly.locator('[data-swap-id]').count(),0);
     await readonly.context().close();
     assert.equal(writes.length,7);
+    const cross=await contextFor('developer',1536);
+    await pair(cross,'A2','正常人','跳东湖');
+    const prior=await facts();
+    await drag(cross,'A2','B2',true,'.board-live-name');
+    await pair(cross,'B2','正常人','跳东湖');
+    await settled(cross);
+    await cross.reload({waitUntil:'domcontentloaded'});
+    await pair(cross,'B2','正常人','跳东湖');
+    const formerB2=prior.positions.find(p=>p.slot==='B2');
+    await pair(cross,'A2',formerB2.main,formerB2.reserve);
+    await screen(cross,'07-cross-reopened');
+    const moved=await facts();
+    assert.equal(writes.length,8);
+    assert.equal(moved.revision,prior.revision+1);
+    assert.equal(moved.auditCount,prior.auditCount+1);
+    assert.equal(moved.eventCount,prior.eventCount+1);
+    const expected=prior.positions.slice();
+    [expected[1],expected[6]]=[expected[6],expected[1]];
+    assert.deepEqual(moved.positions,expected.map((p,i)=>({...p,slot:prior.positions[i].slot})));
+    assert.equal(moved.plans.find(p=>p.slotId==='B2').linkedKeg,'K-000003');
+    assert.equal(moved.active.find(s=>s.slot==='B2').tap,11);
+    assert.equal(moved.physical.find(k=>k.id==='K-000003').slot,'B2');
+    await drag(cross,'B2','A2',false,'.board-next-name');
+    await pair(cross,'A2','正常人','跳东湖');
+    await settled(cross);
+    assert.deepEqual((await facts()).positions,prior.positions);
+    await handle(cross,'A2').press('Enter');
+    await handle(cross,'B3').press('Space');
+    await pair(cross,'B3','正常人','跳东湖');
+    assert.equal(await card(cross,'A2').locator('.board-live-name').count(),0);
+    assert.equal((await facts()).positions[1].reserveKeg,null);
+    await handle(cross,'B3').press('Enter');
+    await handle(cross,'A2').press('Space');
+    await pair(cross,'A2','正常人','跳东湖');
+    assert.deepEqual((await facts()).positions,prior.positions);
+    await cross.context().close();
+    console.log('PASS desktop horizontal drag from beer name A2↔B2, linked plan, reload, reverse drag from backup, keyboard exchange with empty B3');
+    const narrow=await contextFor('admin',390,true);
+    const session=await narrow.context().newCDPSession(narrow);
+    const point=(type,p)=>session.send('Input.dispatchTouchEvent',{type,touchPoints:p?[p]:[]});
+    const rail=narrow.locator('.board-live-rail');
+    const bounds=await rail.boundingBox();
+    const from=await center(card(narrow,'A2').locator('.board-live-name'));
+    await point('touchStart',from);
+    await narrow.waitForFunction(()=>document.querySelector('[data-floating]'));
+    await point('touchMove',{x:bounds.x+bounds.width-16,y:from.y});
+    await narrow.waitForFunction(()=>Math.abs(document.querySelector('[data-slot-id=B2]').getBoundingClientRect().right-
+      document.querySelector('.board-live-rail').getBoundingClientRect().right)<3);
+    assert.equal(await card(narrow,'B2').getAttribute('data-swap'),'target');
+    await point('touchMove',await center(card(narrow,'B2')));
+    await checkLift(narrow,'A2','B2');
+    await screen(narrow,'08-cross-phone-drag',false);
+    assert.equal(writes.length,11);
+    await point('touchEnd');
+    await pair(narrow,'B2','正常人','跳东湖');
+    await settled(narrow);
+    await screen(narrow,'09-cross-phone-saved',false);
+    const saved=await card(narrow,'B2').boundingBox();
+    assert(saved.x>=bounds.x&&saved.x+saved.width<=bounds.x+bounds.width+1,'the destination must remain visible');
+    assert.deepEqual((await facts()).positions,moved.positions);
+    await handle(narrow,'B2').tap();
+    await narrow.getByRole('button',{name:'查看A板'}).first().click();
+    await handle(narrow,'A2').tap();
+    await pair(narrow,'A2','正常人','跳东湖');
+    assert.equal(writes.length,13);
+    // Traverse two hidden boards, then turn back without lifting. A
+    // cancelled gesture may neither submit an intermediate stop nor leave
+    // a floating card behind.
+    await settled(narrow);
+    await point('touchStart',await center(card(narrow,'A2').locator('.board-next-name')));
+    await narrow.waitForFunction(()=>document.querySelector('[data-floating]'));
+    const y=(await center(card(narrow,'A2'))).y;
+    await point('touchMove',{x:bounds.x+bounds.width-10,y});
+    await narrow.waitForFunction(()=>Math.abs(document.querySelector('[data-slot-id=D1]').getBoundingClientRect().right-
+      document.querySelector('.board-live-rail').getBoundingClientRect().right)<3);
+    await point('touchMove',await center(card(narrow,'D2')));
+    await checkLift(narrow,'A2','D2');
+    await point('touchMove',{x:bounds.x+12,y});
+    await narrow.waitForFunction(()=>Math.abs(document.querySelector('[data-slot-id=C1]').getBoundingClientRect().left-
+      document.querySelector('.board-live-rail').getBoundingClientRect().left)<3);
+    await point('touchMove',await center(card(narrow,'C2')));
+    await checkLift(narrow,'A2','C2');
+    await point('touchCancel');
+    await settled(narrow);
+    assert.equal(await narrow.locator('[data-preview-id],[data-well],[data-dragging],[role=dialog]').count(),0);
+    assert.equal(writes.length,13);
+    await narrow.context().close();
+    console.log('PASS phone long hold, horizontal edge scroll, A2↔B2, reverse via two taps, A→D→C cancellation');
     assert(writes.every(item=>item.status===200));
     assert.deepEqual(failures,[]);
     const final=await facts();
@@ -367,7 +508,7 @@ export async function checkSwapUI({cookies,read,records}){
     assert.deepEqual(final.physical,before.physical);
     assert.deepEqual(final.plans,before.plans);
     await writeFile(join(folder,'verification.json'),JSON.stringify({build,site:site===origin?'isolated':site,
-      business:'isolated',before,after,final,requests:writes.map(w=>({status:w.status,reused:!!w.response.reused})),images},null,2));
+      business:'isolated',before,after,prior,moved,final,requests:writes.map(w=>({status:w.status,reused:!!w.response.reused})),images},null,2));
     console.log('PASS 390px touch hold from beer and backup, A1→A4, move to empty slot, tap-to-select, rail nav, read-only controls hidden, final assignments restored');
   }catch(error){
     if(browser)for(const context of browser.contexts())for(const page of context.pages()){

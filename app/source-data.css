@@ -25,3 +25,12 @@ body .source-data-dialog :is(input:not([type=checkbox]),select){min-height:44px;
 body .source-data-dialog input[type=checkbox]{width:18px;height:18px;flex:none}
 body .source-data-dialog .source-data-event{padding:10px 0;overflow-wrap:anywhere}
 @media(max-width:640px){body button.source-data-trigger{min-height:44px}body .source-data-head,body .source-data-footer,body .source-data-body{padding-inline:14px}}
+
+body .source-data-dialog .source-order-line {display:grid;gap:10px;min-width:0;padding:14px;border:1px solid #cfddce;background:#f6f9f3;border-radius:10px}
+body .source-data-dialog .source-order-line fieldset {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}
+body .source-data-dialog .source-order-line input:disabled {background:#ecf0e8;color:#546353}
+body .source-data-dialog .source-order-line input:focus-visible {outline:2px solid #337754;outline-offset:1px}
+body .source-data-dialog .source-order-actions {display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+body .source-data-dialog .source-order-actions button:last-child {background:#19563b;color:white}
+@media(max-width:375px){body .source-data-dialog .source-order-line{padding:10px}body .source-data-dialog .source-order-line label{font-size:13px}}
+.source-order-quote {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:13px;color:#345a45;}

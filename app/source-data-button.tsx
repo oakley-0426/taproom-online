@@ -13,9 +13,11 @@ import {publishStoreRefresh,subscribeStoreRefresh} from '@/lib/store-refresh';
 import {storeActionFailure} from '@/lib/store-action-feedback';
 import {useUnsavedChanges,confirmDiscardChanges} from './use-unsaved-changes';
 import {observationFetch} from './operations-observation-client';
+import {SourceOrderLine} from './source-order-line';
+import {canEditOrderBase} from '@/lib/order-base-edit';
 import './source-data.css';
 
-type Props={me:SourceUser;beerId:string;kegId?:string;purchaseId?:string;slotId?:string;onEditKeg?:()=>void;onEditBoard?:()=>void;disabled?:boolean};
+type Props={me:SourceUser;beerId:string;kegId?:string;purchaseId?:string;orderId?:string;slotId?:string;onEditKeg?:()=>void;onEditBoard?:()=>void;disabled?:boolean};
 type Snapshot={me:SourceUser;state:Store;revision:number};
 type Attempt={key:string;body:string};
 export const sourceOrderHref=(purchaseId:string)=>'/orders?'+new URLSearchParams({purchaseId});
@@ -37,14 +39,16 @@ function SourceLink({href,children}:{href:string;children:React.ReactNode}){
  return <a href={href} target="_blank" rel="noopener noreferrer">{children}<ArrowUpRight size={15} aria-hidden="true"/><span className="sr-only">（新标签页打开）</span></a>;
 }
 
-function SourceDialog({me,beerId,kegId,purchaseId,slotId,onEditKeg,onEditBoard,onClose}:Props&{onClose:()=>void}){
+function SourceDialog({me,beerId,kegId,purchaseId,orderId,slotId,onEditKeg,onEditBoard,onClose}:Props&{onClose:()=>void}){
  const dialog=useRef<HTMLDialogElement>(null);
  const [data,setData]=useState<Snapshot|null>(null),[loadError,setLoadError]=useState(''),[version,reload]=useState(0);
  const [mode,setMode]=useState<'add'|'void'|null>(null),[dirty,setDirty]=useState(false),[busy,setBusy]=useState(false);
  const [error,setError]=useState(''),[notice,setNotice]=useState(''),[uncertain,setUncertain]=useState(false);
  const saving=useRef(false),pending=useRef<Attempt|null>(null),seq=useRef(0),editing=useRef(false);
  const [count,setCount]=useState('1'),[liters,setLiters]=useState(''),[correctionId,setCorrectionId]=useState(''),[reason,setReason]=useState('');
- useUnsavedChanges(dirty||uncertain,busy,'库存更正');
+ const [editingLine,setEditingLine]=useState(false),[lineVersion,setLineVersion]=useState(0);
+ const editLabel=editingLine?'订购明细':'库存更正';
+ useUnsavedChanges(dirty||uncertain,busy,editLabel);
  useEffect(()=>{const d=dialog.current!;d.showModal();return ()=>{d.close();};},[]);
  useEffect(()=>{
   const refresh=()=>{if(!editing.current&&!saving.current&&!pending.current)reload(i=>i+1);};
@@ -69,7 +73,7 @@ function SourceDialog({me,beerId,kegId,purchaseId,slotId,onEditKeg,onEditBoard,o
   return ()=>controller.abort();
  },[me.id,beerId,purchaseId,kegId,version]);
  function leave(close:boolean){
-  if(saving.current||((dirty||uncertain)&&!confirmDiscardChanges(uncertain?'提交结果仍需核对，库存更正':'库存更正')))return;
+  if(saving.current||((dirty||uncertain)&&!confirmDiscardChanges(uncertain?'提交结果仍需核对，'+editLabel:editLabel)))return;
   if(close||!mode){onClose();return;}
   editing.current=false;pending.current=null;setMode(null);setError('');setUncertain(false);setDirty(false);reload(i=>i+1);
  }
@@ -87,6 +91,14 @@ function SourceDialog({me,beerId,kegId,purchaseId,slotId,onEditKeg,onEditBoard,o
  const events=s?.events.filter(e=>e.kegId&&ids.has(e.kegId)||can(user,'beer.view')&&e.sourceBeerId===beerId).reverse()||[];
  const slots=[...new Set([slotId,...stock.map(row=>row.slot),...(s?.mountArrangements||[]).filter(plan=>plan.nextBeerId===beerId).map(plan=>plan.slotId)].filter(validSalesSlot))];
  const purchases=s?.purchases.filter(p=>p.beerId===beerId).sort((a,b)=>Number(b.id===purchaseId)-Number(a.id===purchaseId)||b.createdAt.localeCompare(a.createdAt))||[];
+ const current=purchases.find(p=>p.id===purchaseId);
+ function lineState(active:boolean,inFlight:boolean,unknown:boolean){
+  editing.current=active;saving.current=inFlight;setEditingLine(active);setBusy(inFlight);setDirty(active);setUncertain(unknown);
+  if(active)setNotice('');
+ }
+ function resetLine(){
+  lineState(false,false,false);setLineVersion(n=>n+1);setData(null);reload(n=>n+1);
+ }
  const after=stock.length+(mode==='add'?Number(count):-1);
  function edit(next:'add'|'void'){
   editing.current=true;setNotice('');setError('');setCount('1');setLiters(k?String(k.liters):'');setCorrectionId('');setReason('');setMode(next);
@@ -146,11 +158,14 @@ function SourceDialog({me,beerId,kegId,purchaseId,slotId,onEditKeg,onEditBoard,o
       {k&&can(user,'inventory.dates')&&onEditKeg?<Button type="button" variant="outline" onClick={()=>{onClose();onEditKeg();}}>编辑本桶资料</Button>:k&&<SourceLink href={stockHref(beerId,k.id)}>本桶资料</SourceLink>}
       {can(user,'inventory.view')&&slots.map(slot=>onEditBoard&&slot===slotId?<Button key={slot} type="button" variant="outline" onClick={()=>{onClose();onEditBoard();}}>{slot} 酒板安排</Button>:<SourceLink key={slot} href={salesBoardHref(slot)}>{slot} 酒板安排</SourceLink>)}
      </div>
+     {current&&data&&orderId&&canEditOrderBase(user)&&<SourceOrderLine key={current.id+':'+data.revision+':'+lineVersion}
+      item={current} revision={data.revision} actorId={user.id} orderId={orderId} onChange={lineState} onReload={resetLine}
+      onDone={(message,revision)=>{setNotice(message+'，库存和实际付款未变。');resetLine();publishStoreRefresh({scope:'purchase',beerId,purchaseId,revision});}}/>}
      {can(user,'inventory.view')&&<>
       {(canAdjustSource(user,false)||canAdjustSource(user,true))&&<h3>库存更正</h3>}
       <div className="source-data-links">
-       {canAdjustSource(user,false)&&<Button type="button" variant="outline" onClick={()=>edit('add')}>补录实物</Button>}
-       {canAdjustSource(user,true)&&<Button type="button" variant="outline" disabled={!correctable.length} onClick={()=>edit('void')}>撤销误录</Button>}
+       {canAdjustSource(user,false)&&<Button type="button" variant="outline" disabled={editingLine} onClick={()=>edit('add')}>补录实物</Button>}
+       {canAdjustSource(user,true)&&<Button type="button" variant="outline" disabled={editingLine||!correctable.length} onClick={()=>edit('void')}>撤销误录</Button>}
       </div>
       {canAdjustSource(user,true)&&!correctable.length&&<p>没有可撤销的手工入库记录。</p>}
       <details><summary>酒桶资料与异常处理 · {stock.length} 桶</summary>{stock.map(row=><SourceLink key={row.id} href={stockHref(beerId,row.id)}>{row.id} · {row.liters} L · {s.sessions.some(r=>r.kegId===row.id&&!r.end&&r.paused)?'暂停供应':statusNames[row.status]}</SourceLink>)}</details>

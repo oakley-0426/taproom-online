@@ -11,8 +11,33 @@ function variants(text:string,makers:string[]){
 type Identification={name:string;brewery:string};
 export type ImageBeerMatch={beerId:string;newBeer?:Identification;recognizedBeer?:Identification};
 
+// A style is a search hint, never sufficient evidence of a catalog identity.
+const styleHints:Record<string,RegExp>={
+ '黑啤':/黑啤|黑生|黑拉格|世涛|波特|schwarzbier|darklager|stout|porter/u,
+ '白啤':/白啤|小麦|witbier|weissbier/u,
+ '小麦':/小麦|weizen|wheat|witbier/u,
+ '拉格':/拉格|lager/u,
+ '世涛':/世涛|stout/u,
+ 'ipa':/ipa|印度淡色艾尔/u,
+};
+export function suggestedImageBeers(input:Identification,beers:Beer[],linked:ReadonlySet<string>){
+ const key=cleanName(input.name),maker=makerKeys(input.brewery);
+ if(key.length<2)return [];
+ const hint=Object.hasOwn(styleHints,key)?styleHints[key]:undefined;
+ return beers.flatMap(beer=>{
+  const makers=[...makerKeys(beer.brewery),...makerKeys(beer.breweryEnglishName||'')];
+  if(maker.length&&!makers.some(m=>maker.includes(m)))return [];
+  const labels=[beer.name,beer.catalog?.['5']||''];
+  const names=labels.flatMap(n=>variants(n,makers));
+  const style=compact([beer.name,beer.style,beer.styleLabel].join(' '));
+  const score=names.includes(key)?100:labels.some(n=>n.split(/[\s·•/()（）-]+/).map(compact).includes(key))?80:
+    names.some(n=>n.includes(key))?60:hint?.test(style)?20:0;
+  return score?[{beer,linked:linked.has(beer.id),score:score+(linked.has(beer.id)?(hint?90:15):0)}]:[];
+ }).sort((a,b)=>b.score-a.score||a.beer.name.localeCompare(b.beer.name,'zh-CN')).slice(0,4);
+}
+
 /** Only an unambiguous catalog identity may bind a line. Keep vintage and version in the name. */
-export function imageBeerMatch(input:Identification,beers:Beer[],canCreate:boolean):ImageBeerMatch{
+export function imageBeerMatch(input:Identification,beers:Beer[],canCreate:boolean,shorthand=false):ImageBeerMatch{
  const original={name:input.name.trim(),brewery:input.brewery.trim()};
  const requested=makerKeys(input.brewery);
  const exact:Beer[]=[];
@@ -26,9 +51,10 @@ export function imageBeerMatch(input:Identification,beers:Beer[],canCreate:boole
   if(same&&compatible)exact.push(beer);
   else if(same||compatible&&inputs.some(name=>names.some(candidate=>name.length>=2&&candidate.length>=2&&(name.includes(candidate)||candidate.includes(name)))))uncertain=true;
  }
- if(exact.length===1)return {beerId:exact[0].id,newBeer:undefined,recognizedBeer:undefined};
+ const generic=!requested.length&&Object.hasOwn(styleHints,cleanName(original.name));
+ if(!generic&&exact.length===1)return {beerId:exact[0].id,newBeer:undefined,recognizedBeer:undefined};
  const identifiable=!!original.name&&!/^(?:未知|待核实|未识别|不详|unknown|[?？-]+)$/i.test(original.name);
- return canCreate&&identifiable&&!exact.length&&!uncertain
+ return canCreate&&identifiable&&!exact.length&&!uncertain&&!generic&&!shorthand
    ?{beerId:'',newBeer:original,recognizedBeer:undefined}
    :{beerId:'',newBeer:undefined,recognizedBeer:original};
 }
@@ -52,7 +78,7 @@ export function recognizedLine(row:ManualBeerImageRow,beers:Beer[],canCreate:boo
  const explicit=stated??amountCents(onlyRowTotal);
  const conflict=!!(stated&&calculated&&row.purchasePrice&&stated!==calculated);
  // Keep a printed line total exact. Never divide and round-trip it through the barrel count.
- return {...imageBeerMatch(row,beers,canCreate),count:row.count,liters:row.liters,
+ return {...imageBeerMatch(row,beers,canCreate,!!row.chatText),count:row.count,liters:row.liters,chatText:row.chatText,
    lineAmount:moneyText(explicit??calculated),unitPrice:explicit===null?row.purchasePrice||row.labelPrice:'',
    amountConflict:conflict?'原图的折后单价与本款合计不一致，请修正实付金额或留空。':''};
 }

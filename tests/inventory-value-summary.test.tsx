@@ -1,0 +1,75 @@
+import React from 'react';
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {renderToStaticMarkup} from 'react-dom/server';
+import {command,initial} from '../lib/domain';
+import {inventoryValuation} from '../lib/inventory-valuation';
+import {matchingStock} from '../lib/inventory-display';
+import type {Purchase} from '../lib/procurement';
+import PreparationArrival from '../app/preparation/preparation-arrival';
+
+const require=createRequire(import.meta.url);
+const css=require.extensions['.css'],fetch=globalThis.fetch;
+require.extensions['.css']=()=>{};
+globalThis.fetch=async()=>{throw Error('Unexpected I/O during component test')};
+try {
+  const {OrderAmountEntry,lineCheck,orderTotalNote}=require('../app/order-amount-entry.tsx') as typeof import('../app/order-amount-entry');
+  assert.equal(orderTotalNote([null,null]),'2 款金额待补');
+  assert.equal(orderTotalNote([null,196000]),'1 款金额待补，已填金额小计 ¥1960.00');
+  assert.equal(orderTotalNote([98000,98000]),'实付金额合计 ¥1960.00');
+  const hint=lineCheck('980',2,{typed:'980'});
+  assert.match(hint!.text,/2 桶合计 ¥980.00，折合 ¥490.00\/桶/);
+  assert.equal(hint!.next,'1960.00');
+  const applied={typed:'980',converted:hint!.next,atCount:2};
+  assert.equal(lineCheck('1960.00',2,applied)?.next,'980');
+  assert.match(lineCheck('1960.00',2,applied)!.text,/折合 ¥980.00\/桶/);
+  assert.match(lineCheck('1960.00',1,applied)!.text,/桶数已改/);
+  assert.equal(lineCheck('1960.00',2)?.next,undefined,'saved and recognized totals must not have a multiplier');
+  assert.equal(lineCheck('980',2,applied)?.next,undefined,'stale state never multiplies a different amount');
+  assert.equal(lineCheck('1215.50',2,{typed:'1215.50'})?.next,'2431.00');
+  assert.match(lineCheck('10',3)!.text,/约 ¥3.33/);
+  for(const count of [0,1,-1,1.3,101,Infinity])assert.equal(lineCheck('980',count,{typed:'980'}),null);
+  for(const typed of ['','1e2','0','-1','1.999','99999999'])assert.equal(lineCheck(typed,2,{typed})?.next,undefined);
+  const staticPrice=renderToStaticMarkup(<OrderAmountEntry line={1} count={2} value="1960" review onChange={()=>assert.fail()}/>);
+  assert.match(staticPrice,/明细 1 实付金额.*折合 ¥980.00\/桶/);
+  assert.doesNotMatch(staticPrice,/button/);
+  console.log('PASS order amounts: explicit and reversible multiplication, persisted totals, count changes, decimal bounds');
+  const {ValueSummary,KegCost,GroupValue,valuesInScope}=require('../app/stock-value.tsx') as typeof import('../app/stock-value');
+  const {default:StockGroups}=require('../app/stock-groups.tsx') as typeof import('../app/stock-groups');
+  const owner={id:'owner',name:'样本'},now='2026-05-01T10:00:00.000Z',day=now.slice(0,10);
+  const purchase={beerId:'a/b&x',count:1,receiptIds:['K-000001']} as Purchase;
+  const focused=renderToStaticMarkup(<PreparationArrival purchase={purchase} permissions={['inventory.view']}/>);
+  assert.match(focused,/view=stock&amp;beerId=a%2Fb%26x/);
+  assert.doesNotMatch(renderToStaticMarkup(<PreparationArrival purchase={purchase} permissions={[]}/>),/view=stock/);
+  const state=command(initial(owner.id,now),'receive',{beerId:'fixed-normal',liters:20,count:4,purchasePrice:'617.25'},owner,now).state;
+  state.kegs[0].status='empty';state.kegs[1].status='active';state.kegs[2].purchasePrice='';
+  const {rows}=inventoryValuation(state,null);
+  const map=new Map(rows.map(r=>[r.kegId,r]));
+  const scope=valuesInScope(matchingStock(state.kegs,state.beers,'all','',day),map);
+  assert.equal(scope.length,3);
+  assert.equal(valuesInScope(matchingStock(state.kegs,state.beers,'all',state.kegs[0].id,day),map).length,0);
+  const mixed=renderToStaticMarkup(<ValueSummary scoped rows={scope} importedAt={null} current="all" change={()=>{}}/>);
+  assert.match(mixed,/当前筛选采购成本估算/);assert.match(mixed,/缺价 1 桶/);assert.match(mixed,/余量待测/);
+  assert.match(mixed,/已计价部分合计 .1,234\.50/);assert.doesNotMatch(mixed,/剩余成本估算<\/dt><dd>[^待余异]/);
+  const single=renderToStaticMarkup(<ValueSummary scoped rows={scope} importedAt={null} current="unmeasured" change={()=>{}}/>);
+  assert.match(single,/上枪时整桶成本 · 1 桶/);assert.doesNotMatch(single,/1,234\.50/);
+  const fixed={...rows[2],source:'order' as const,previousCents:49100};
+  const diff=renderToStaticMarkup(<KegCost value={fixed}/>);
+  assert.match(diff,/订单分摊 .617\.25/);assert.match(diff,/原价 .491\.00/);
+  const check=renderToStaticMarkup(<KegCost value={{...fixed,checkAgainst:['K-000999']}}/>);
+  assert.match(check,/与 K-000999 核对期初和收货记录/);
+  const estimate=renderToStaticMarkup(<ValueSummary rows={[{...rows[2],source:'arrival'}]} importedAt={now} current="all" scoped={false} change={()=>{}}/>);
+  assert.match(estimate,/飞书估价 1 桶/);assert.match(estimate,/2026-05-01 导入快照/);
+  assert.equal(renderToStaticMarkup(<GroupValue rows={[]}/>),'');
+  const staff=renderToStaticMarkup(<StockGroups me={{id:'staff',permissions:['inventory.view']}} state={state} today={day}
+    onOpen={()=>{}} filter="physical" query="" revision={1}/>);
+  assert.doesNotMatch(staff,/617\.25|成本|估值|采购价|飞书估价/);
+  const loading=renderToStaticMarkup(<StockGroups me={{id:'owner',permissions:['inventory.view','purchase.view']}}
+    state={state} today={day} onOpen={()=>{}} filter="physical" query="" revision={1}/>);
+  assert.match(loading,/正在核对库存成本/);assert.doesNotMatch(loading,/617\.25/);
+  console.log('PASS stock value summary: filtered and historic rows, missing prices, pending measures, dated estimates, owner loading, hidden staff prices');
+} finally {
+  globalThis.fetch=fetch;
+  if(css)require.extensions['.css']=css;
+  else delete require.extensions['.css'];
+}

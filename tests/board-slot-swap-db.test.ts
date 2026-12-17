@@ -113,7 +113,13 @@ try{
   await json(await board.POST(mismatch),403);
   const foreign=req('/api/boards',body);foreign.headers.set('Origin','https://other.invalid');
   await json(await board.POST(foreign),403);
-  await json(await swap(input(original,'A1','B2')),400);
+  const across=input(original,'A1','B2');
+  await json(await swap({...across,action:'insert'}),400);
+  await json(await swap({...across,between:[body.to]}),400);
+  await json(await swap({...across,to:{...across.to,version:7}}),409);
+  await json(await swap(across,'staff'),403);
+  await json(await swap(input(original,'B2','A1'),'staff'),403);
+  await json(await swap({...across,padding:'x'.repeat(4096)}),413);
   await json(await swap(input(original,'A2','A2')),400);
   await json(await swap({...body,from:{...body.from,reserveId:'stale'}}),409);
   await json(await swap({...body,revision:body.revision-1}),409);
@@ -128,10 +134,10 @@ try{
   await json(await swap(input(staff,'A2','A5'),'staff'),403);
   const insert=Collection.prototype.insertOne;
   (Collection.prototype as any).insertOne=async function(this:Collection,doc:any,options:any){
-    if(this.collectionName==='permission_audit'&&doc.action==='board.move')throw Error('synthetic failure after all four position writes');
+    if(this.collectionName==='permission_audit'&&doc.action==='board.move')throw Error('synthetic failure after all position writes');
     return insert.call(this,doc,options);
   };
-  try{await json(await swap(full,'developer',key),503);}finally{Collection.prototype.insertOne=insert;}
+  try{await json(await swap(full,'developer',key),503);await json(await swap(across,'developer',key),503);}finally{Collection.prototype.insertOne=insert;}
   assert.deepEqual(await records(),before,'no partial assignment, plan, action or replay after rollback');
   const findOne=Collection.prototype.findOne;
   (Collection.prototype as any).findOne=async function(this:Collection,filter:any,options:any){
@@ -140,7 +146,7 @@ try{
   };
   try{await json(await swap(input(original,'B2','B1'),'staff'),403);}finally{Collection.prototype.findOne=findOne;}
   assert.deepEqual(await records(),before,'permission revoked during commit');
-  console.log('PASS scoped permissions, identity, stale facts, same/cross-board rejection and transaction rollback');
+  console.log('PASS scoped permissions, identity, stale facts, same-slot and invalid cross-board rejection and transaction rollback');
   const first=await json(await swap(body,'developer',key));
   assert.equal(first.revision,body.revision+1);
   assert.equal((await json(await swap(body,'developer',key))).reused,true);
@@ -210,10 +216,59 @@ try{
   assert.deepEqual(undo.plans,after.plans);
   assert.deepEqual(undo.store.state.boardSlotOrder,now.boardSlotOrder);
   console.log('PASS A1→A4→A1 insertion, four main/reserve pairs, all 20 rows, linked plans, stock, kegs, active taps, once-only receipt and audit');
-  const racing=input(restored,'B2','B1');
-  const results=await Promise.all([swap(racing,'staff'),swap(input(restored,'B2','B3'),'staff')]);
+  const crossKey=randomUUID(),cross=input(restored,'A2','B2');
+  const result=await json(await swap(cross,'developer',crossKey));
+  assert.equal(result.revision,restored.revision+1);
+  assert.match(result.message,/A2 ↔ B2.*互换/);
+  assert.equal((await json(await swap(cross,'developer',crossKey))).reused,true);
+  const crossView=await read(),saved=await records();
+  assert.equal(saved.audit,undo.audit+1);
+  assert.equal(saved.store.state.events.length,undo.store.state.events.length+1);
+  assert.deepEqual(saved.store.state.purchases,undo.store.state.purchases);
+  assert.deepEqual(saved.store.state.beers,undo.store.state.beers);
+  const crossRoute:Record<string,string>={A2:'B2',B2:'A2'};
+  for(const board of (restored as BoardOverview).boards)for(const prev of board.live){
+    const slot=crossRoute[prev.slot.id]??prev.slot.id,next=row(crossView,slot);
+    assert.deepEqual(next,{...prev,slot:next.slot,current:prev.current?{...prev.current,slot}:null});
+  }
+  assert.equal(row(crossView,'B2').current?.tap,11);
+  assert.equal(saved.plans.find(p=>p.slotId==='B2')?.supply.kegId,'K-000003');
+  assert.equal(saved.store.state.kegs.find(k=>k.id==='K-000003')?.slot,'B2');
+  assert.equal(row(crossView,'A2').current?.tap,2);
+  assert.equal(row(crossView,'A2').reserve?.kegId,'K-000008');
+  assert.equal(row(crossView,'B1').current,null);
+  await json(await swap(input(crossView,'B2','A2')));
+  const back=await records();
+  assert.deepEqual(back.plans,undo.plans);
+  assert.deepEqual(back.store.state.kegs,undo.store.state.kegs);
+  assert.deepEqual(back.store.state.sessions,undo.store.state.sessions);
+  assert.deepEqual(back.store.state.boardSlotOrder,undo.store.state.boardSlotOrder);
+  assert.deepEqual((await read()).boards,restored.boards);
+  const latest=await read();
+  await json(await swap(input(latest,'A1','D5')));
+  const distant=await read();
+  assert.equal(row(distant,'D5').current?.tap,7);
+  assert.equal(row(distant,'D5').current?.paused,true);
+  assert.equal(row(distant,'D5').reserve?.kegId,'K-000005');
+  assert.equal(row(distant,'A1').current,null);
+  assert.equal(row(distant,'A1').reserve,null);
+  assert.equal(row(distant,'D3').plan?.supplyLinked,true);
+  await json(await swap(input(distant,'D5','A1')));
+  const roundTrip=await read();
+  assert.deepEqual(roundTrip.boards,restored.boards);
+  console.log('PASS A2↔B2, A1↔D5 cross-board exchanges, all 20 slots, linked stock, plans, taps, one receipt, undo');
+  // A4 is restricted to managers. It is not part of A3 ↔ B2.
+  await json(await swap(input(roundTrip,'A3','B2'),'staff'));
+  const exchanged=await read();
+  assert.equal(row(exchanged,'A3').current?.kegId,'K-000007');
+  assert.deepEqual(row(exchanged,'A4'),row(roundTrip,'A4'));
+  await json(await swap(input(exchanged,'B2','A3'),'staff'));
+  const previous=await read();
+  assert.deepEqual(previous.boards,roundTrip.boards);
+  const racing=input(previous,'B2','B1');
+  const results=await Promise.all([swap(racing,'staff'),swap(input(previous,'B2','C2'),'staff')]);
   assert.deepEqual(results.map(r=>r.status).sort(),[200,409]);
-  const winner=results[0].ok?'B1':'B3';
+  const winner=results[0].ok?'B1':'C2';
   const relocated=await read();
   assert.equal(row(relocated,winner).reserve?.kegId,'K-000008');
   assert.equal(row(relocated,'B2').current,null);
@@ -229,24 +284,25 @@ try{
     const {checkSwapUI}=await import('./board-slot-swap-ui.test.mjs');
     await checkSwapUI({cookies,read,records});
   }
+  await json(await swap(input(await read(),'A2','C2')));
   const ready=await read();
-  const position=row(ready,'A2');
+  const position=row(ready,'C2');
   assert.equal(position.current?.kegId,'K-000001');
   const mount=req('/api/store',{type:'boardReserveMount',revision:ready.revision,payload:{
-    boardSlot:'A2',sessionId:position.current!.id,kegId:position.reserve!.kegId,boardWaitingId:'',tap:11,
+    boardSlot:'C2',sessionId:position.current!.id,kegId:position.reserve!.kegId,boardWaitingId:'',tap:11,
     soldOutConfirmed:true,connectionConfirmed:true,assignForBoard:true,ruleConfirmed:true}});
   await json(await store.POST(mount));
   const mounted=await read();
-  assert.equal(row(mounted,'A2').current?.kegId,'K-000003');
-  assert.equal(row(mounted,'A2').current?.tap,11);
-  assert.equal(row(mounted,'A2').plan?.nextBeerId,'');
+  assert.equal(row(mounted,'C2').current?.kegId,'K-000003');
+  assert.equal(row(mounted,'C2').current?.tap,11);
+  assert.equal(row(mounted,'C2').plan?.nextBeerId,'');
   assert.equal(row(mounted,'A1').reserve?.kegId,'K-000005');
-  await json(await swap(input(mounted,'A2','A3')));
+  await json(await swap(input(mounted,'C2','A3')));
   const state=(await readStore('admin')).state;
-  assert.equal(state.sessions.find(r=>r.kegId==='K-000001')?.slot,'A2');
+  assert.equal(state.sessions.find(r=>r.kegId==='K-000001')?.slot,'C2');
   assert.equal(state.sessions.find(r=>r.kegId==='K-000003')?.slot,'A3');
   await verifyBackup();
-  console.log('PASS real follow-up reserve mount at A2, original tap 11, correct plan consumed, immutable closed session, backup and restore round-trip');
+  console.log('PASS follow-up reserve mount at C2 after cross-board move, original tap 11, correct plan consumed, immutable closed session, backup and restore round-trip');
 }finally{
   await db.dropDatabase();
   await client.db(backupName).dropDatabase();

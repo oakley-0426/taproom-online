@@ -1,6 +1,6 @@
 import type { Db } from "mongodb";
 import { getDb } from "../scripts/mongo.mjs";
-import { isYouzanConfigured } from "./youzan-client";
+import { isYouzanConfigured, reportYouzanFailure } from "./youzan-client";
 import {activeReportDay, latestClosedReportDay} from "./store-business-hours";
 import { hasFinalSalesWindow, syncYouzanChanges, syncYouzanSalesDay } from "./youzan-sales-sync";
 import { syncYouzanDay, youzanReportWindow } from "./youzan-sync";
@@ -66,7 +66,7 @@ export async function syncCompletedYouzanDays(db: Db, now = new Date(), sync: (d
         const status = await sales.syncDay(db, day, window, now);
         incomplete ||= status.orders !== "ok" || status.refunds !== "ok";
       }
-    } catch { incomplete = true; }
+    } catch (error) { reportYouzanFailure('payments',error); incomplete = true; }
   }
   const active = activeReportDay(now);
   if (active) {
@@ -78,7 +78,7 @@ export async function syncCompletedYouzanDays(db: Db, now = new Date(), sync: (d
         const progress = await sales.syncActive(db, active);
         incomplete ||= progress.orders !== "ok" || progress.refunds !== "ok";
       }
-    } catch { incomplete = true; }
+    } catch (error) { reportYouzanFailure('active',error); incomplete = true; }
   }
   const status = await sales.changes(db, firstStart, now);
   if (incomplete || status.orders !== "ok" || status.refunds !== "ok") throw new Error("部分有赞营业日或增量数据等待重试。");
